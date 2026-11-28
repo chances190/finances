@@ -39,10 +39,10 @@ import {
 } from './chart-config'
 
 const PACE_STATUS: Record<PaceStatus, { label: string; color: string }> = {
-  'on-track': { label: 'On track', color: 'text-green-600 dark:text-green-400' },
+  'on-track': { label: 'On track', color: 'text-positive' },
   caution: { label: 'Caution', color: 'text-amber-600 dark:text-amber-400' },
   ahead: { label: 'Ahead of pace', color: 'text-amber-600 dark:text-amber-400' },
-  over: { label: 'Over budget', color: 'text-red-600 dark:text-red-400' },
+  over: { label: 'Over budget', color: 'text-negative' },
 }
 
 const financeState = $derived(finance.state)
@@ -119,11 +119,11 @@ const paymentPie = $derived(buildPaymentPie(paymentMethodData, palette))
 </script>
 
 {#snippet incomeIcon()}
-  <HugeiconsIcon icon={TrendingUpIcon} size={12} class="size-3 text-green-500" />
+  <HugeiconsIcon icon={TrendingUpIcon} size={12} class="size-3 text-positive" />
 {/snippet}
 
 {#snippet expenseIcon()}
-  <HugeiconsIcon icon={TrendingDownIcon} size={12} class="size-3 text-red-500" />
+  <HugeiconsIcon icon={TrendingDownIcon} size={12} class="size-3 text-negative" />
 {/snippet}
 
 {#snippet balanceIcon()}
@@ -188,17 +188,13 @@ const paymentPie = $derived(buildPaymentPie(paymentMethodData, palette))
         label="Net Spending"
         icon={balanceIcon}
         value={formatCurrency(monthData.balance)}
-        valueClass="font-mono {monthData.balance >= 0
-          ? 'text-green-600 dark:text-green-400'
-          : 'text-red-600 dark:text-red-400'}"
+        valueClass="font-mono {monthData.balance >= 0 ? 'text-positive' : 'text-negative'}"
       />
       <StatCard
         label="Net Voucher"
         icon={voucherIcon}
         value={formatCurrency(monthData.mealVoucher)}
-        valueClass="font-mono {monthData.mealVoucher >= 0
-          ? 'text-green-600 dark:text-green-400'
-          : 'text-red-600 dark:text-red-400'}"
+        valueClass="font-mono {monthData.mealVoucher >= 0 ? 'text-positive' : 'text-negative'}"
       />
     </div>
 
@@ -228,7 +224,7 @@ const paymentPie = $derived(buildPaymentPie(paymentMethodData, palette))
         <div>
           <p
             class="font-mono text-2xl font-bold {pace.remainingBudget < 0
-              ? 'text-red-600 dark:text-red-400'
+              ? 'text-negative'
               : 'text-foreground'}"
           >
             {formatCurrency(pace.remainingBudget)}
@@ -252,7 +248,7 @@ const paymentPie = $derived(buildPaymentPie(paymentMethodData, palette))
         <div class="space-y-1">
           <div class="h-2 w-full bg-muted">
             <div
-              class="h-full {pace.spentSoFar > pace.limit ? 'bg-destructive' : 'bg-primary'}"
+              class="h-full {pace.spentSoFar > pace.limit ? 'bg-negative' : 'bg-primary'}"
               style="width: {Math.min(100, (pace.spentSoFar / pace.limit) * 100)}%"
             ></div>
           </div>

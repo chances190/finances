@@ -8,6 +8,7 @@ import {
   paymentLabelOf,
 } from '@/components/transactions/movement-display'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import {
   categoryOf,
   expenseAmount,
@@ -107,38 +108,38 @@ function formatDate(date: string): string {
 
   <div class="mt-3 grid grid-cols-2 gap-2">
     {#if canEdit}
-      <button
-        type="button"
-        class="tx-secondary py-2 text-xs font-semibold"
+      <Button
+        variant="outline"
+        class="rounded-[calc(var(--radius)*0.8)] py-2 text-xs font-semibold"
         onclick={() => onEdit(movement)}
       >
         Edit entry
-      </button>
+      </Button>
     {/if}
     {#if refundable > 0.004}
-      <button
-        type="button"
-        class="tx-secondary py-2 text-xs font-semibold"
+      <Button
+        variant="outline"
+        class="rounded-[calc(var(--radius)*0.8)] py-2 text-xs font-semibold"
         onclick={() => onRefund(movement)}
       >
         Reimbursed
-      </button>
+      </Button>
     {/if}
     {#if hasDebt}
-      <button
-        type="button"
-        class="tx-secondary py-2 text-xs font-semibold"
+      <Button
+        variant="outline"
+        class="rounded-[calc(var(--radius)*0.8)] py-2 text-xs font-semibold"
         onclick={() => onGoToDebt(movement)}
       >
         Go to debt
-      </button>
+      </Button>
     {/if}
-    <button
-      type="button"
-      class="tx-secondary py-2 text-xs font-semibold text-destructive"
+    <Button
+      variant="outline"
+      class="rounded-[calc(var(--radius)*0.8)] py-2 text-xs font-semibold text-destructive"
       onclick={() => onDelete(movement.id)}
     >
       Delete
-    </button>
+    </Button>
   </div>
 </div>

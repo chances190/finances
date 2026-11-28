@@ -109,11 +109,11 @@ const yearBudgetChart = $derived(buildBudgetChart(yearlyBudgetVsActual, palette)
 </script>
 
 {#snippet incomeIcon()}
-  <HugeiconsIcon icon={ArrowUp01Icon} size={12} class="size-3 text-green-500" />
+  <HugeiconsIcon icon={ArrowUp01Icon} size={12} class="size-3 text-positive" />
 {/snippet}
 
 {#snippet spendingIcon()}
-  <HugeiconsIcon icon={ArrowDown01Icon} size={12} class="size-3 text-red-500" />
+  <HugeiconsIcon icon={ArrowDown01Icon} size={12} class="size-3 text-negative" />
 {/snippet}
 
 {#snippet balanceIcon()}
@@ -178,9 +178,7 @@ const yearBudgetChart = $derived(buildBudgetChart(yearlyBudgetVsActual, palette)
         label="Income − spending"
         icon={balanceIcon}
         value={formatCurrency(yearData.totalBalance)}
-        valueClass="font-mono {yearData.totalBalance >= 0
-          ? 'text-green-600 dark:text-green-400'
-          : 'text-red-600 dark:text-red-400'}"
+        valueClass="font-mono {yearData.totalBalance >= 0 ? 'text-positive' : 'text-negative'}"
       />
       <StatCard
         label="Savings Rate"

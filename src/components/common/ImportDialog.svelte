@@ -303,7 +303,7 @@ const matched = $derived(
 
 <Dialog {open} {onOpenChange}>
   <DialogContent
-    class="grid grid-rows-[auto_minmax(0,1fr)] sm:max-h-[calc(100svh-2rem)] sm:overflow-hidden sm:max-w-2xl"
+    class="form-surface grid grid-rows-[auto_minmax(0,1fr)] sm:max-h-[calc(100svh-2rem)] sm:overflow-hidden lg:max-w-2xl"
   >
     <DialogHeader>
       <DialogTitle>{mode === 'transactions' ? 'Import transactions' : 'Import backup'}</DialogTitle>

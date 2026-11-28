@@ -294,7 +294,7 @@ function commit(movements: Movement[]) {
 </script>
 
 <Dialog {open} {onOpenChange}>
-  <DialogContent class="sm:max-h-[calc(100dvh-2rem)] sm:overflow-y-auto sm:max-w-md">
+  <DialogContent class="form-surface sm:max-h-[calc(100dvh-2rem)] sm:overflow-y-auto lg:max-w-md">
     <DialogHeader>
       <DialogTitle>
         {isGroupedInstallment
@@ -535,8 +535,7 @@ function commit(movements: Movement[]) {
       {#if editMovement && onDelete}
         <Button
           variant="ghost"
-          size="sm"
-          class="mr-auto text-xs text-destructive hover:bg-destructive/10"
+          class="mr-auto text-destructive hover:bg-destructive/10 hover:text-destructive"
           onclick={() => {
             const id = editRoot?.id ?? editMovement.id
             onOpenChange(false)

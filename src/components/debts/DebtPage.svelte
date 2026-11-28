@@ -8,10 +8,10 @@ import {
 import { HugeiconsIcon } from '@hugeicons/svelte'
 import { MediaQuery } from 'svelte/reactivity'
 import EmptyState from '@/components/common/EmptyState.svelte'
+import SearchInput from '@/components/common/SearchInput.svelte'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Input } from '@/components/ui/input'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/ui/select'
 import {
@@ -240,11 +240,7 @@ function targetFor(person: PersonData, rows: OutstandingMovement[]): SettleTarge
       aria-label={`Undo settlement for ${row.counterparty}`}
       onclick={() => revokeSettlement(row)}
     >
-      <HugeiconsIcon
-        icon={CheckmarkCircle02Icon}
-        size={16}
-        class="size-4 text-green-600 dark:text-green-400"
-      />
+      <HugeiconsIcon icon={CheckmarkCircle02Icon} size={16} class="size-4 text-positive" />
     </Button>
   {:else}
     <Button
@@ -606,19 +602,19 @@ function targetFor(person: PersonData, rows: OutstandingMovement[]): SettleTarge
   </div>
 
   <div class="flex flex-wrap items-center gap-2">
-    <Input
+    <SearchInput
       value={search}
       oninput={(event) => updateParam('search', event.currentTarget.value || null)}
       placeholder="Search debts..."
       aria-label="Search debts"
-      class="h-10 min-w-0 flex-1 text-xs sm:h-7 sm:w-44 sm:flex-none"
+      class="min-w-0 flex-1 sm:w-44 sm:flex-none"
     />
     <Select
       type="single"
       value={sort}
       onValueChange={(value) => updateParam('sort', value === 'due' ? null : value)}
     >
-      <SelectTrigger class="h-10 w-24 text-xs sm:h-7" aria-label="Sort debts">
+      <SelectTrigger class="w-24 text-xs" aria-label="Sort debts">
         {SORT_LABELS[sort]}
       </SelectTrigger>
       <SelectContent>
@@ -629,7 +625,7 @@ function targetFor(person: PersonData, rows: OutstandingMovement[]): SettleTarge
     </Select>
     <label
       for="show-settled"
-      class="flex min-h-10 shrink-0 cursor-pointer items-center gap-2 text-xs text-muted-foreground sm:min-h-7"
+      class="flex min-h-8 shrink-0 cursor-pointer items-center gap-2 text-xs text-muted-foreground"
     >
       <Checkbox
         id="show-settled"

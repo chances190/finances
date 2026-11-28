@@ -186,7 +186,7 @@ function handleSave() {
 </script>
 
 <Dialog open {onOpenChange}>
-  <DialogContent class="sm:max-h-[calc(100dvh-2rem)] sm:overflow-y-auto sm:max-w-lg">
+  <DialogContent class="form-surface sm:max-h-[calc(100dvh-2rem)] sm:overflow-y-auto lg:max-w-lg">
     <DialogHeader>
       <DialogTitle>
         {#if editingMonth}
@@ -371,7 +371,7 @@ function handleSave() {
 
         {#if budgetOverage > 0}
           <p
-            class="mt-2 rounded-lg border border-red-200 p-2 text-xs text-red-700 dark:border-red-900 dark:text-red-400"
+            class="mt-2 rounded-lg border border-destructive/30 p-2 text-xs text-destructive"
             role="alert"
           >
             Monthly category limits exceed the amount available to spend (planned income after
@@ -427,7 +427,7 @@ function handleSave() {
         {#if editingMonth}
           <Button
             variant="ghost"
-            class="mr-auto h-10 text-destructive hover:bg-destructive/10 hover:text-destructive"
+            class="mr-auto text-destructive hover:bg-destructive/10 hover:text-destructive"
             onclick={onDelete}
           >
             Delete budget

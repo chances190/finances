@@ -32,6 +32,7 @@ let showClearConfirm = $state(false)
         <Button
           variant="ghost"
           size="xs"
+          class="text-destructive hover:text-destructive"
           onclick={() => {
             showClearConfirm = true
           }}

@@ -17,7 +17,7 @@ import {
 import annotationPlugin from 'chartjs-plugin-annotation'
 import type { FutureCommitment, SpendingPaceResult } from '@/domain/calculations'
 import { CATEGORY_COLORS, CHART_COLORS } from '@/domain/constants'
-import { type DisplayPaymentMethod, PAYMENT_METHOD_COLORS } from '@/domain/ledger'
+import type { DisplayPaymentMethod } from '@/domain/ledger'
 import { formatAxisCurrency, formatCurrency } from '@/lib/currency'
 import { type Accent, appearance, type InkAccent } from '@/lib/stores/appearance.svelte'
 
@@ -79,17 +79,6 @@ const CATEGORY_COLORS_DARK = [
   '#e879f9',
 ]
 
-const PAYMENT_METHOD_COLORS_DARK: Record<DisplayPaymentMethod, string> = {
-  'Debit/PIX': '#2dd4bf',
-  Credit: '#a78bfa',
-  'Voucher Debit': '#fb7185',
-  Cash: '#38bdf8',
-  Salary: '#facc15',
-  Transfer: '#60a5fa',
-  'Voucher Income': '#fb923c',
-  'Someone else': '#c084fc',
-}
-
 const PAYMENT_METHOD_VARS: Record<DisplayPaymentMethod, string> = {
   'Debit/PIX': '--pay-debit',
   Credit: '--pay-credit',
@@ -121,14 +110,12 @@ export function chartPalette(): ChartPalette {
   const chart = (index: number, fallback: string) => read(`--chart-${index}`, fallback)
   const series = dark ? SERIES_DARK : CHART_COLORS
   const payment = {} as Record<DisplayPaymentMethod, string>
+  const paymentFallback = read('--muted-foreground', dark ? '#b8cbc4' : '#4c616b')
   for (const [method, variable] of Object.entries(PAYMENT_METHOD_VARS) as [
     DisplayPaymentMethod,
     string,
   ][]) {
-    payment[method] = read(
-      variable,
-      dark ? PAYMENT_METHOD_COLORS_DARK[method] : PAYMENT_METHOD_COLORS[method],
-    )
+    payment[method] = read(variable, paymentFallback)
   }
   return {
     dark,

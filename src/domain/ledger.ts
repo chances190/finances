@@ -52,17 +52,6 @@ export const ACCOUNT_LABELS: Record<Account, string> = {
   adjustment: 'Adjustment',
 }
 
-export const PAYMENT_METHOD_COLORS: Record<DisplayPaymentMethod, string> = {
-  'Debit/PIX': '#0f766e',
-  Credit: '#6d28d9',
-  'Voucher Debit': '#be123c',
-  Cash: '#0369a1',
-  Salary: '#a16207',
-  Transfer: '#1d4ed8',
-  'Voucher Income': '#c2410c',
-  'Someone else': '#7e22ce',
-}
-
 export const MOVEMENT_KINDS = [
   'purchase',
   'income',

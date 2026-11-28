@@ -24,7 +24,7 @@ let {
 </script>
 
 <Dialog {open} {onOpenChange}>
-  <DialogContent class="sm:max-w-sm">
+  <DialogContent class="lg:max-w-sm">
     <DialogHeader>
       <DialogTitle>{title}</DialogTitle>
     </DialogHeader>

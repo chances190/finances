@@ -1,6 +1,7 @@
 <script lang="ts">
 import { PlusSignIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/svelte'
+import { Button } from '@/components/ui/button'
 import { localYMD } from '@/domain/calculations'
 import type { PaymentMethod } from '@/domain/ledger'
 import { formatCurrency } from '@/lib/currency'
@@ -67,13 +68,9 @@ function attemptSubmit() {
       aria-label="Quick add"
     >
 
-    <button
-      type="button"
-      class="tx-primary shrink-0 px-3 py-1.5 text-xs font-semibold"
-      onclick={onOpenModal}
-    >
+    <Button type="button" size="sm" class="px-3 text-xs font-semibold" onclick={onOpenModal}>
       Add
-    </button>
+    </Button>
   </form>
 
   {#if raw.trim()}

@@ -71,7 +71,7 @@ function handleSave() {
 </script>
 
 <Dialog open {onOpenChange}>
-  <DialogContent class="sm:max-w-sm">
+  <DialogContent class="form-surface lg:max-w-sm">
     <DialogHeader>
       <DialogTitle>Settle debt</DialogTitle>
       <DialogDescription>

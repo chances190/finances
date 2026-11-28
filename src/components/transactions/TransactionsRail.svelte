@@ -72,11 +72,11 @@ const debtCount = $derived(
     <div class="tx-rail-split">
       <div>
         <span>Income</span>
-        <strong class="text-green-600 dark:text-green-400">{formatCurrency(income)}</strong>
+        <strong class="text-positive">{formatCurrency(income)}</strong>
       </div>
       <div>
         <span>Spending</span>
-        <strong class="text-red-600 dark:text-red-400">{formatCurrency(spent)}</strong>
+        <strong class="text-negative">{formatCurrency(spent)}</strong>
       </div>
     </div>
 
@@ -136,17 +136,13 @@ const debtCount = $derived(
         {#each receivables as row (row.counterparty)}
           <button type="button" onclick={() => onOpenDebt(row.counterparty)}>
             <span>{row.counterparty}</span>
-            <strong class="text-green-600 dark:text-green-400">
-              owes {formatCurrency(row.amount)}
-            </strong>
+            <strong class="text-positive"> owes {formatCurrency(row.amount)} </strong>
           </button>
         {/each}
         {#each payables as row (row.counterparty)}
           <button type="button" onclick={() => onOpenDebt(row.counterparty)}>
             <span>{row.counterparty}</span>
-            <strong class="text-red-600 dark:text-red-400">
-              you owe {formatCurrency(row.amount)}
-            </strong>
+            <strong class="text-negative"> you owe {formatCurrency(row.amount)} </strong>
           </button>
         {/each}
       </div>

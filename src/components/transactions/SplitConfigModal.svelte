@@ -89,7 +89,9 @@ function handleCancel() {
 </script>
 
 <Dialog open {onOpenChange}>
-  <DialogContent class="grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden sm:max-w-md">
+  <DialogContent
+    class="form-surface grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden lg:max-w-md"
+  >
     <DialogHeader>
       <DialogTitle>Split expense</DialogTitle>
       <DialogDescription
@@ -148,7 +150,7 @@ function handleCancel() {
 
       <div
         class="rounded-lg border p-2 text-xs {isOver
-          ? 'border-red-200 text-red-700 dark:border-red-900 dark:text-red-400'
+          ? 'border-destructive/30 text-destructive'
           : ''}"
       >
         <div class="flex items-baseline justify-between gap-3 py-0.5">
@@ -179,7 +181,7 @@ function handleCancel() {
         <Button
           variant="ghost"
           size="sm"
-          class="mr-auto h-10 text-destructive hover:bg-destructive/10 hover:text-destructive"
+          class="mr-auto text-destructive hover:bg-destructive/10 hover:text-destructive"
           onclick={onRemoveAll}
         >
           Remove all splits

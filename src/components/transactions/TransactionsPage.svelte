@@ -1,7 +1,9 @@
 <script lang="ts">
-import { FilterIcon, Search01Icon } from '@hugeicons/core-free-icons'
+import { FilterIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/svelte'
 import { MediaQuery } from 'svelte/reactivity'
+import SearchInput from '@/components/common/SearchInput.svelte'
+import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { currentYM } from '@/domain/calculations'
@@ -53,8 +55,6 @@ let selectedId = $state<string | null>(null)
 let detailOpen = $state(false)
 let deepLinked = $state(false)
 
-const sheetClass =
-  'tx-sheet top-auto right-0 bottom-0 left-0 w-full max-w-none translate-x-0 translate-y-0 gap-0 overflow-y-auto rounded-[4px] border-x-0 border-b-0 p-3 max-h-[82dvh] sm:max-w-none max-sm:max-h-[82dvh] max-sm:rounded-t-[4px] max-sm:pb-[calc(0.75rem+env(safe-area-inset-bottom))] data-open:animate-none data-closed:animate-none'
 const sheetOverlay = 'sheet-overlay data-open:animate-none data-closed:animate-none'
 
 const searchParams = $derived(new URLSearchParams(router.search))
@@ -390,21 +390,15 @@ function handleDelete(id: string) {
       </div>
 
       <div class="tx-filter-bar">
-        <div class="tx-search">
-          <HugeiconsIcon
-            icon={Search01Icon}
-            size={16}
-            class="size-4 shrink-0 text-muted-foreground"
-          />
-          <input
-            placeholder="Search description..."
-            value={localSearch}
-            oninput={(event) => {
-              localSearch = event.currentTarget.value
-            }}
-            aria-label="Search transactions"
-          >
-        </div>
+        <SearchInput
+          class="min-w-0 flex-1"
+          placeholder="Search description..."
+          value={localSearch}
+          oninput={(event) => {
+            localSearch = event.currentTarget.value
+          }}
+          aria-label="Search transactions"
+        />
 
         {#if desktop.current}
           <div class="tx-filter-inline">
@@ -426,16 +420,16 @@ function handleDelete(id: string) {
             <button type="button" class="tx-filter-clear" onclick={clearFilters}>Clear</button>
           {/if}
         {:else}
-          <button
-            type="button"
-            class="tx-secondary tx-filter-button"
+          <Button
+            variant="outline"
+            class="shrink-0 rounded-[calc(var(--radius)*0.8)] text-xs font-semibold"
             onclick={() => {
               showFilters = true
             }}
           >
             <HugeiconsIcon icon={FilterIcon} size={16} class="size-3" />
             Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
-          </button>
+          </Button>
         {/if}
       </div>
 
@@ -469,7 +463,7 @@ function handleDelete(id: string) {
 
 {#if selected && detailOpen}
   <Dialog bind:open={detailOpen}>
-    <DialogContent class={sheetClass} overlayClass={sheetOverlay} showCloseButton={false}>
+    <DialogContent variant="sheet" overlayClass={sheetOverlay} showCloseButton={false}>
       <DialogHeader
         class="flex flex-row items-center justify-between gap-0 border-b border-border px-1 pt-0.5 pb-2"
       >
@@ -501,7 +495,7 @@ function handleDelete(id: string) {
 
 {#if showFilters}
   <Dialog bind:open={showFilters}>
-    <DialogContent class={sheetClass} overlayClass={sheetOverlay} showCloseButton={false}>
+    <DialogContent variant="sheet" overlayClass={sheetOverlay} showCloseButton={false}>
       <DialogHeader
         class="flex flex-row items-center justify-between gap-0 border-b border-border px-1 pt-0.5 pb-2"
       >
@@ -533,9 +527,13 @@ function handleDelete(id: string) {
           wide
         />
       </div>
-      <button type="button" class="tx-secondary mt-3 w-full py-2 text-xs" onclick={clearFilters}>
+      <Button
+        variant="outline"
+        class="mt-3 w-full rounded-[calc(var(--radius)*0.8)] py-2 text-xs"
+        onclick={clearFilters}
+      >
         Clear all filters
-      </button>
+      </Button>
     </DialogContent>
   </Dialog>
 {/if}

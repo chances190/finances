@@ -30,6 +30,8 @@
   --font-heading: "Manrope Variable", system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", monospace;
   --color-brand: var(--brand);
+  --color-positive: var(--positive);
+  --color-negative: var(--negative);
   --color-chart-5: var(--chart-5);
   --color-chart-4: var(--chart-4);
   --color-chart-3: var(--chart-3);
@@ -87,6 +89,8 @@
   --brand: #262b30;
   --state-hover: color-mix(in oklab, var(--brand) 10%, #fff);
   --state-selected: color-mix(in oklab, var(--brand) 15%, #fff);
+  --positive: #16a34a;
+  --negative: #dc2626;
   --surface-solid: #fff;
   --page-bg:
     radial-gradient(1000px 560px at 12% 0%, #e8ecee 0%, transparent 60%),
@@ -140,6 +144,8 @@
   --brand: #c9d6dd;
   --state-hover: color-mix(in oklab, var(--brand) 8%, var(--card));
   --state-selected: color-mix(in oklab, var(--brand) 13%, var(--card));
+  --positive: #4ade80;
+  --negative: #f87171;
   --surface-solid: rgb(26 30 32 / 94%);
   --page-bg:
     radial-gradient(900px 540px at 15% 0%, #232a2d 0%, transparent 60%),
@@ -478,22 +484,20 @@
 }
 
 @layer components {
-  .panel {
+  .panel,
+  .list-panel {
     @apply rounded-xl border border-border bg-card;
     box-shadow: var(--shadow-panel);
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
   }
 
-  .panel-inset {
-    @apply rounded-lg border border-border bg-muted/30;
+  .list-panel {
+    @apply divide-y divide-border overflow-hidden;
   }
 
-  .list-panel {
-    @apply divide-y divide-border overflow-hidden rounded-xl border border-border bg-card;
-    box-shadow: var(--shadow-panel);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
+  .panel-inset {
+    @apply rounded-lg border border-border bg-muted/30;
   }
 
   .surface-solid {
@@ -534,28 +538,26 @@
     -webkit-backdrop-filter: blur(10px);
   }
 
-  .floating-surface {
+  .floating-surface,
+  .dialog-surface {
     border: 1px solid var(--border);
     border-radius: 4px;
     background: color-mix(in srgb, var(--popover) 88%, transparent);
+  }
+
+  .floating-surface {
     box-shadow: var(--shadow-floating);
     backdrop-filter: blur(22px) saturate(1.12);
     -webkit-backdrop-filter: blur(22px) saturate(1.12);
   }
 
-  .dark .floating-surface {
-    background: color-mix(in srgb, var(--popover) 94%, transparent);
-  }
-
   .dialog-surface {
-    border: 1px solid var(--border);
-    border-radius: 4px;
-    background: color-mix(in srgb, var(--popover) 88%, transparent);
     box-shadow: var(--shadow-dialog);
     backdrop-filter: blur(24px) saturate(1.12);
     -webkit-backdrop-filter: blur(24px) saturate(1.12);
   }
 
+  .dark .floating-surface,
   .dark .dialog-surface {
     background: color-mix(in srgb, var(--popover) 94%, transparent);
   }
@@ -623,7 +625,7 @@
 
 @layer utilities {
   /* Scoped field skin: utilities outrank the form primitives' own background and border utilities. */
-  .dialog-surface:not(.tx-sheet)
+  .form-surface
     :is(input, textarea, [data-slot="select-trigger"]):not([type="checkbox"], [type="radio"]) {
     min-height: 38px;
     border-color: color-mix(in srgb, var(--foreground) 18%, var(--border));
@@ -632,13 +634,13 @@
   }
 
   .dark
-    .dialog-surface:not(.tx-sheet)
+    .form-surface
     :is(input, textarea, [data-slot="select-trigger"]):not([type="checkbox"], [type="radio"]) {
     border-color: rgb(255 255 255 / 18%);
     background: color-mix(in srgb, var(--foreground) 9%, var(--popover));
   }
 
-  .dialog-surface:not(.tx-sheet) label {
+  .form-surface label {
     color: var(--foreground);
     font-weight: 500;
   }

@@ -35,11 +35,7 @@ const sheetOverlay = 'sheet-overlay data-open:animate-none data-closed:animate-n
     {/snippet}
   </DialogTrigger>
 
-  <DialogContent
-    class="top-[calc(4rem+env(safe-area-inset-top))] right-2.5 left-2.5 w-auto max-w-none translate-x-0 translate-y-0 gap-0 rounded-[4px] p-0 sm:max-w-none max-sm:top-[calc(4rem+env(safe-area-inset-top))] max-sm:right-2.5 max-sm:bottom-auto max-sm:left-2.5 max-sm:max-h-[calc(100dvh-5rem)] max-sm:w-auto max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-[4px] max-sm:border max-sm:pb-0 data-open:animate-none data-closed:animate-none"
-    overlayClass={sheetOverlay}
-    showCloseButton={false}
-  >
+  <DialogContent variant="top-sheet" overlayClass={sheetOverlay} showCloseButton={false}>
     <div
       class="mx-2.5 mt-2.5 flex items-center justify-between border-b border-border px-1 pt-0.5 pb-2"
     >
