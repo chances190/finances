@@ -6,6 +6,7 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
@@ -176,19 +177,18 @@ function handleCancel() {
       {/if}
     </div>
 
-    <div class="flex gap-2 justify-end border-t border-border bg-popover pt-3">
+    <DialogFooter>
       {#if splits.length > 0}
         <Button
           variant="ghost"
-          size="sm"
           class="mr-auto text-destructive hover:bg-destructive/10 hover:text-destructive"
           onclick={onRemoveAll}
         >
           Remove all splits
         </Button>
       {/if}
-      <Button variant="outline" class="h-10" onclick={handleCancel}>Cancel</Button>
-      <Button class="h-10" onclick={handleSave} disabled={totalAmount > 0 && isOver}>Save</Button>
-    </div>
+      <Button variant="outline" onclick={handleCancel}>Cancel</Button>
+      <Button onclick={handleSave} disabled={totalAmount > 0 && isOver}>Save</Button>
+    </DialogFooter>
   </DialogContent>
 </Dialog>

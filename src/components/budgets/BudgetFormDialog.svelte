@@ -4,7 +4,13 @@ import { HugeiconsIcon } from '@hugeicons/svelte'
 import { untrack } from 'svelte'
 import ConfirmDialog from '@/components/common/ConfirmDialog.svelte'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { MoneyInput } from '@/components/ui/money-input'
@@ -423,7 +429,7 @@ function handleSave() {
         </div>
       </div>
 
-      <div class="flex justify-end gap-2 pt-2">
+      <DialogFooter>
         {#if editingMonth}
           <Button
             variant="ghost"
@@ -435,7 +441,7 @@ function handleSave() {
         {/if}
         <Button variant="outline" onclick={() => onOpenChange(false)}>Cancel</Button>
         <Button onclick={handleSave}>Save Budget</Button>
-      </div>
+      </DialogFooter>
     </div>
   </DialogContent>
 </Dialog>

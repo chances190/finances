@@ -3,7 +3,13 @@ import { Delete02Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/svelte'
 import { untrack } from 'svelte'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { MoneyInput } from '@/components/ui/money-input'
@@ -519,12 +525,11 @@ function commit(movements: Movement[]) {
       {/if}
     </div>
 
-    <div class="flex gap-2 justify-end pt-4">
+    <DialogFooter>
       {#if !editMovement}
         <Button
           variant="outline"
-          size="sm"
-          class="mr-auto text-xs"
+          class="mr-auto"
           onclick={() => {
             showCsvImport = true
           }}
@@ -547,7 +552,7 @@ function commit(movements: Movement[]) {
       {/if}
       <Button variant="outline" onclick={() => onOpenChange(false)}>Cancel</Button>
       <Button onclick={handleSave}>{editMovement ? 'Update' : 'Add'}</Button>
-    </div>
+    </DialogFooter>
   </DialogContent>
 </Dialog>
 

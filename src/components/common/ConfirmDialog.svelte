@@ -1,6 +1,12 @@
 <script lang="ts">
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 
 interface Props {
   open: boolean
@@ -29,7 +35,7 @@ let {
       <DialogTitle>{title}</DialogTitle>
     </DialogHeader>
     <p class="text-sm text-muted-foreground">{message}</p>
-    <div class="flex gap-2 justify-end pt-2">
+    <DialogFooter>
       <Button variant="outline" onclick={() => onOpenChange(false)}>Cancel</Button>
       <Button
         variant={destructive ? 'destructive' : 'default'}
@@ -41,6 +47,6 @@ let {
       >
         {confirmLabel}
       </Button>
-    </div>
+    </DialogFooter>
   </DialogContent>
 </Dialog>
