@@ -85,12 +85,12 @@ export function paymentLabelOf(movement: Movement): string {
 }
 
 export function kindLabelOf(movement: Movement): string | null {
-  if (movement.kind === 'purchase' || movement.kind === 'income') return null
-  if (movement.kind === 'settlement') {
-    const relation = movement.postings.find(
-      (posting) => posting.account === 'receivable' || posting.account === 'payable',
-    )
-    return relation?.account === 'receivable' ? 'Received' : 'Paid'
+  if (
+    movement.kind === 'purchase' ||
+    movement.kind === 'income' ||
+    movement.kind === 'settlement'
+  ) {
+    return null
   }
   return MOVEMENT_KIND_LABELS[movement.kind]
 }
@@ -100,6 +100,19 @@ export function debtStatusOf(rows: OutstandingMovement[]): 'Paid' | 'Partial' | 
   if (rows.every((row) => row.outstanding <= 0.004)) return 'Paid'
   if (rows.some((row) => row.settled > 0.004)) return 'Partial'
   return null
+}
+
+export function debtSummaryOf(movement: Movement, debtRows: OutstandingMovement[]): string {
+  if (movement.kind !== 'purchase') return ''
+  const payable = debtRows.find((row) => row.direction === 'payable')
+  if (payable) return `Paid by ${payable.counterparty}`
+  const receivable = debtRows.filter((row) => row.direction === 'receivable')
+  if (receivable.length === 0) return ''
+  if (receivable.length > 1) return `Split with ${receivable.length} people`
+  const row = receivable[0]
+  return row.total >= grossPurchaseAmount(movement) - 0.01
+    ? `Paid for ${row.counterparty}`
+    : `Split with ${row.counterparty}`
 }
 
 export function detailOf(movement: Movement, debtRows: OutstandingMovement[]): string {

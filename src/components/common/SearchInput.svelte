@@ -11,13 +11,13 @@ let { class: className, ...rest }: Props = $props()
 
 <div
   class={cn(
-    'flex items-center gap-2 rounded-[calc(var(--radius)*0.9)] border border-input bg-card px-2.5 py-[7px]',
+    'flex items-center gap-2 rounded-[calc(var(--radius)*0.9)] border border-input bg-card px-2.5 py-[9px] sm:py-[7px]',
     className,
   )}
 >
   <HugeiconsIcon icon={Search01Icon} size={16} class="size-4 shrink-0 text-muted-foreground" />
   <input
-    class="min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-muted-foreground"
+    class="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground sm:text-xs"
     {...rest}
   >
 </div>

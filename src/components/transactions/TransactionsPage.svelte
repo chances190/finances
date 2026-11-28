@@ -5,7 +5,6 @@ import { MediaQuery } from 'svelte/reactivity'
 import SearchInput from '@/components/common/SearchInput.svelte'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { SegmentedControl } from '@/components/ui/segmented-control'
 import { currentYM } from '@/domain/calculations'
 import { allCategoryNames, categoryOptionsForMonth } from '@/domain/categories'
 import {
@@ -28,6 +27,7 @@ import { navigate, router } from '@/lib/router.svelte'
 import { finance } from '@/lib/stores/finance.svelte'
 import { toast } from '@/lib/stores/toast.svelte'
 import { toastUndo } from '@/lib/undo-toast'
+import { getParamList } from '@/lib/url'
 import './transactions.css'
 import MovementDetail from './MovementDetail.svelte'
 import MovementLedger from './MovementLedger.svelte'
@@ -37,11 +37,6 @@ import SmartTransactionInput from './SmartTransactionInput.svelte'
 import TransactionFilters from './TransactionFilters.svelte'
 import TransactionForm from './TransactionForm.svelte'
 import TransactionsRail from './TransactionsRail.svelte'
-
-function getParamList(params: URLSearchParams, key: string): string[] {
-  const value = params.get(key)
-  return value ? value.split(',').filter(Boolean) : []
-}
 
 const financeState = $derived(finance.state)
 const desktop = new MediaQuery(DESKTOP_QUERY)
@@ -182,16 +177,10 @@ function setView(next: 'spending' | 'activity') {
   applyParams(params)
 }
 
-const filtered = $derived.by(() => {
+const baseFiltered = $derived.by(() => {
   let movements = financeState.movements
   if (filterMovementId) {
     movements = movements.filter((movement) => movement.id === filterMovementId)
-  }
-  if (view === 'spending') {
-    movements = movements.filter(
-      (movement) =>
-        movement.kind === 'purchase' || movement.kind === 'income' || movement.kind === 'refund',
-    )
   }
   if (filterType === 'Expense') {
     movements = movements.filter(
@@ -232,6 +221,15 @@ const filtered = $derived.by(() => {
   }
   return movements
 })
+
+const filtered = $derived(
+  view === 'spending'
+    ? baseFiltered.filter(
+        (movement) =>
+          movement.kind === 'purchase' || movement.kind === 'income' || movement.kind === 'refund',
+      )
+    : baseFiltered,
+)
 
 const activeFilterCount = $derived(
   (filterMovementId ? 1 : 0) +
@@ -364,18 +362,7 @@ function handleDelete(id: string) {
 </script>
 
 <div class="space-y-4">
-  <div class="flex flex-wrap items-center justify-between gap-2">
-    <h2 class="text-lg font-semibold text-foreground">Transactions</h2>
-    <SegmentedControl
-      aria-label="Transaction view"
-      value={view}
-      onValueChange={(value) => setView(value as 'spending' | 'activity')}
-      options={[
-        { value: 'spending', label: 'Spending' },
-        { value: 'activity', label: 'All activity' },
-      ]}
-    />
-  </div>
+  <h2 class="text-lg font-semibold text-foreground">Transactions</h2>
 
   <div class="tx-workspace">
     <div class="tx-workspace-main space-y-4">
@@ -413,6 +400,8 @@ function handleDelete(id: string) {
               {allPaymentMethods}
               {allCounterparties}
               showOtherType={view === 'activity'}
+              showBookkeeping={view === 'activity'}
+              onToggleBookkeeping={() => setView(view === 'activity' ? 'spending' : 'activity')}
               {updateParam}
             />
           </div>
@@ -422,7 +411,7 @@ function handleDelete(id: string) {
         {:else}
           <Button
             variant="outline"
-            class="shrink-0 rounded-[calc(var(--radius)*0.8)] text-xs font-semibold"
+            class="h-10 shrink-0 rounded-[calc(var(--radius)*0.8)] text-xs font-semibold sm:h-8"
             onclick={() => {
               showFilters = true
             }}
@@ -523,6 +512,8 @@ function handleDelete(id: string) {
           {allPaymentMethods}
           {allCounterparties}
           showOtherType={view === 'activity'}
+          showBookkeeping={view === 'activity'}
+          onToggleBookkeeping={() => setView(view === 'activity' ? 'spending' : 'activity')}
           {updateParam}
           wide
         />

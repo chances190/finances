@@ -28,6 +28,7 @@ let raw = $state('')
 
 const categories = $derived(categoriesForMonth(detectDateMonth(raw)))
 const parsed = $derived(parseSmartInput(raw, categories))
+const canAdd = $derived(raw.trim() !== '' && !parsed.error && parsed.amount !== null)
 
 function attemptSubmit() {
   if (!raw.trim() || parsed.error || parsed.amount === null) return
@@ -51,7 +52,12 @@ function attemptSubmit() {
       attemptSubmit()
     }}
   >
-    <button type="submit" class="tx-quick-add-icon" aria-label="Add from input">
+    <button
+      type="submit"
+      class="tx-quick-add-icon disabled:cursor-not-allowed disabled:opacity-40"
+      aria-label="Add from input"
+      disabled={!canAdd}
+    >
       <HugeiconsIcon icon={PlusSignIcon} size={16} class="size-4" />
     </button>
 

@@ -110,6 +110,21 @@ const pace = $derived(spendingPace(financeState.movements, budget, currentDay))
 const dailyQuota = $derived(monthDays > 0 ? pace.limit / monthDays : 0)
 const dailyAvg = $derived(currentDay > 0 ? pace.spentSoFar / currentDay : 0)
 const invested = $derived(budget ? budget.plannedIncome * budget.investmentRate : 0)
+const grossBudget = $derived(pace.totalSalary)
+const spendableShare = $derived(
+  grossBudget > 0 ? Math.min(100, (pace.limit / grossBudget) * 100) : 0,
+)
+const investedShare = $derived(
+  grossBudget > 0 ? Math.min(100 - spendableShare, (invested / grossBudget) * 100) : 0,
+)
+const spentShare = $derived(
+  grossBudget > 0 ? Math.min(spendableShare, (pace.spentSoFar / grossBudget) * 100) : 0,
+)
+const eatenShare = $derived(
+  grossBudget > 0
+    ? Math.min(investedShare, Math.max(0, ((pace.spentSoFar - pace.limit) / grossBudget) * 100))
+    : 0,
+)
 const paceStatus = $derived(PACE_STATUS[pace.status])
 
 const dailyChart = $derived(buildPaceChart(pace.daily, currentDay, palette, 'daily'))
@@ -188,13 +203,21 @@ const paymentPie = $derived(buildPaymentPie(paymentMethodData, palette))
         label="Net Spending"
         icon={balanceIcon}
         value={formatCurrency(monthData.balance)}
-        valueClass="font-mono {monthData.balance >= 0 ? 'text-positive' : 'text-negative'}"
+        valueClass="font-mono {monthData.balance > 0.004
+          ? 'text-positive'
+          : monthData.balance < -0.004
+            ? 'text-negative'
+            : 'text-foreground'}"
       />
       <StatCard
         label="Net Voucher"
         icon={voucherIcon}
         value={formatCurrency(monthData.mealVoucher)}
-        valueClass="font-mono {monthData.mealVoucher >= 0 ? 'text-positive' : 'text-negative'}"
+        valueClass="font-mono {monthData.mealVoucher > 0.004
+          ? 'text-positive'
+          : monthData.mealVoucher < -0.004
+            ? 'text-negative'
+            : 'text-foreground'}"
       />
     </div>
 
@@ -246,24 +269,34 @@ const paymentPie = $derived(buildPaymentPie(paymentMethodData, palette))
         </div>
 
         <div class="space-y-1">
-          <div class="h-2 w-full bg-muted">
+          <div class="relative h-2 w-full overflow-hidden bg-muted">
             <div
-              class="h-full {pace.spentSoFar > pace.limit ? 'bg-negative' : 'bg-primary'}"
-              style="width: {Math.min(100, (pace.spentSoFar / pace.limit) * 100)}%"
+              class="absolute inset-y-0 left-0 {pace.spentSoFar > pace.limit && investedShare === 0
+                ? 'bg-negative'
+                : 'bg-primary'}"
+              style="width: {spentShare}%"
             ></div>
+            <div
+              class="absolute inset-y-0 bg-foreground/15"
+              style="left: {spendableShare}%; width: {investedShare}%"
+            ></div>
+            {#if eatenShare > 0}
+              <div
+                class="absolute inset-y-0 bg-negative"
+                style="left: {spendableShare}%; width: {eatenShare}%"
+              ></div>
+            {/if}
           </div>
-          <div class="flex items-baseline justify-between gap-2 text-xs text-muted-foreground">
+          <div
+            class="flex items-baseline justify-between gap-2 font-mono text-xs text-muted-foreground"
+          >
             <span>
-              Spent
-              <span class="font-mono text-foreground">{formatCurrency(pace.spentSoFar)}</span>
-              of
-              <span class="font-mono text-foreground">{formatCurrency(pace.limit)}</span>
+              <span class="text-foreground">{formatCurrency(pace.spentSoFar)}</span>
+              /
+              <span class="text-foreground">{formatCurrency(pace.limit)}</span>
             </span>
             <span>{currentDay}/{monthDays} days</span>
           </div>
-          <p class="text-[10px] text-muted-foreground">
-            (Planned {formatCurrency(pace.totalSalary)} − investments {formatCurrency(invested)})
-          </p>
         </div>
 
         <div>

@@ -1,5 +1,6 @@
 <script lang="ts">
 import { untrack } from 'svelte'
+import FieldError from '@/components/common/FieldError.svelte'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import {
@@ -42,8 +43,20 @@ let forgiveRest = $state(false)
 const received = $derived(parseCurrency(cash))
 const remainder = $derived(addCurrency(owed, -received))
 
+let touched = $state({ cash: false, date: false })
+
+const cashError = $derived(
+  received <= 0.004 && !forgiveRest
+    ? direction === 'receivable'
+      ? 'Enter the amount received'
+      : 'Enter the amount paid'
+    : null,
+)
+const dateError = $derived(date ? null : 'Date is required')
+const canSubmit = $derived(!cashError && !dateError && Boolean(direction && counterparty))
+
 function handleSave() {
-  if (!direction || !counterparty) return
+  if (!canSubmit) return
   const cleared = forgiveRest || received > owed + 0.004 ? owed : received
   const settlement = buildSettlement(
     {
@@ -91,10 +104,18 @@ function handleSave() {
         <MoneyInput
           id="settle-cash"
           value={cash}
+          aria-invalid={touched.cash && Boolean(cashError)}
+          aria-describedby={touched.cash && cashError ? 'settle-cash-error' : undefined}
           onValueChange={(next) => {
             cash = next
           }}
+          onblur={() => {
+            touched.cash = true
+          }}
         />
+        {#if touched.cash}
+          <FieldError id="settle-cash-error" message={cashError} />
+        {/if}
         <p class="text-[11px] text-muted-foreground">
           {#if remainder < -0.004}
             {formatCurrency(-remainder)} overpaid
@@ -130,10 +151,18 @@ function handleSave() {
             id="settle-date"
             type="date"
             value={date}
+            aria-invalid={touched.date && Boolean(dateError)}
+            aria-describedby={touched.date && dateError ? 'settle-date-error' : undefined}
             oninput={(event) => {
               date = event.currentTarget.value
             }}
+            onblur={() => {
+              touched.date = true
+            }}
           />
+          {#if touched.date}
+            <FieldError id="settle-date-error" message={dateError} />
+          {/if}
         </div>
         <div class="space-y-1">
           <Label for="settle-method" class="text-xs">Payment method</Label>
@@ -158,7 +187,7 @@ function handleSave() {
 
     <DialogFooter>
       <Button variant="outline" onclick={() => onOpenChange(false)}>Cancel</Button>
-      <Button onclick={handleSave} disabled={received <= 0.004 && !forgiveRest}>Record</Button>
+      <Button onclick={handleSave} disabled={!canSubmit}>Record</Button>
     </DialogFooter>
   </DialogContent>
 </Dialog>

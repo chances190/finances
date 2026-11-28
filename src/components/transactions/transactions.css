@@ -29,9 +29,9 @@
 .tx-eyebrow {
   display: block;
   color: var(--muted-foreground);
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 700;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
 }
 
@@ -159,13 +159,20 @@
 
 .tx-hybrid-head.tx-hybrid-grid {
   border-bottom: 1px solid var(--border);
-  background: var(--muted);
-  padding: 7px 12px;
-  color: var(--muted-foreground);
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  padding: 10px 12px;
+  color: var(--foreground);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.tx-hybrid-head .tx-hybrid-payment,
+.tx-hybrid-head .tx-hybrid-category,
+.tx-hybrid-head .tx-hybrid-inst,
+.tx-hybrid-head .tx-hybrid-amount {
+  color: inherit;
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: inherit;
 }
 
 .tx-hybrid-head .tx-hybrid-amount {
@@ -353,7 +360,20 @@
 
 .tx-rail-debts strong {
   font-size: 10px;
+  font-weight: 600;
   text-align: right;
+}
+
+.tx-rail-debts > .tx-rail-debts-label {
+  border-bottom: 0;
+  padding: 6px 0 2px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.tx-rail-debts > .tx-rail-debts-label:first-child {
+  padding-top: 0;
 }
 
 .tx-progress {

@@ -1,4 +1,5 @@
 <script lang="ts">
+import { aggregate, sortPeople } from '@/components/debts/debt-helpers'
 import {
   currentYM,
   daysInMonth,
@@ -7,7 +8,7 @@ import {
   spendingPace,
 } from '@/domain/calculations'
 import type { Budget } from '@/domain/entities'
-import { type Movement, outstanding } from '@/domain/ledger'
+import { type Movement, outstandingMovements } from '@/domain/ledger'
 import { formatCurrency } from '@/lib/currency'
 import MovementDetail from './MovementDetail.svelte'
 
@@ -42,6 +43,8 @@ const budget = $derived(budgets.find((candidate) => candidate.referenceMonth ===
 const income = $derived(incomeByMonth(movements, month))
 const spent = $derived(paceByMonth(movements, month))
 const net = $derived(income - spent)
+const netTone = $derived(net > 0.004 ? 'is-positive' : net < -0.004 ? 'is-negative' : '')
+const netSign = $derived(net > 0.004 ? '+' : net < -0.004 ? '−' : '')
 const monthDays = $derived(daysInMonth(month))
 const today = new Date()
 const todayMonth = currentYM(today)
@@ -50,11 +53,16 @@ const currentDay = $derived(
 )
 const pace = $derived(spendingPace(movements, budget, currentDay))
 const used = $derived(pace.limit > 0 ? Math.min(100, (pace.spentSoFar / pace.limit) * 100) : 0)
-const receivables = $derived(outstanding(movements, 'receivable').slice(0, 3))
-const payables = $derived(outstanding(movements, 'payable').slice(0, 3))
-const debtCount = $derived(
-  outstanding(movements, 'receivable').length + outstanding(movements, 'payable').length,
-)
+function openPeople(direction: 'receivable' | 'payable') {
+  const rows = outstandingMovements(movements, direction).filter((row) => row.outstanding > 0.004)
+  return sortPeople(aggregate(rows), 'due')
+}
+
+const receivablePeople = $derived(openPeople('receivable'))
+const payablePeople = $derived(openPeople('payable'))
+const receivables = $derived(receivablePeople.slice(0, 4))
+const payables = $derived(payablePeople.slice(0, 4))
+const debtCount = $derived(receivablePeople.length + payablePeople.length)
 </script>
 
 <aside class="tx-rail">
@@ -64,8 +72,8 @@ const debtCount = $derived(
       <span class="text-[10px] text-muted-foreground">{month}</span>
     </div>
 
-    <div class="tx-rail-net {net >= 0 ? 'is-positive' : 'is-negative'}">
-      {net >= 0 ? '+' : '−'}{formatCurrency(Math.abs(net))}
+    <div class="tx-rail-net {netTone}">
+      {netSign}{formatCurrency(Math.abs(net))}
     </div>
     <p class="text-[11px] text-muted-foreground">Net this month</p>
 
@@ -133,18 +141,24 @@ const debtCount = $derived(
       <p class="text-xs text-muted-foreground">Nothing outstanding.</p>
     {:else}
       <div class="tx-rail-debts">
-        {#each receivables as row (row.counterparty)}
-          <button type="button" onclick={() => onOpenDebt(row.counterparty)}>
-            <span>{row.counterparty}</span>
-            <strong class="text-positive"> owes {formatCurrency(row.amount)} </strong>
-          </button>
-        {/each}
-        {#each payables as row (row.counterparty)}
-          <button type="button" onclick={() => onOpenDebt(row.counterparty)}>
-            <span>{row.counterparty}</span>
-            <strong class="text-negative"> you owe {formatCurrency(row.amount)} </strong>
-          </button>
-        {/each}
+        {#if payables.length > 0}
+          <p class="tx-rail-debts-label">You owe</p>
+          {#each payables as person (person.counterparty)}
+            <button type="button" onclick={() => onOpenDebt(person.counterparty)}>
+              <span>{person.counterparty}</span>
+              <strong>{formatCurrency(person.outstanding)}</strong>
+            </button>
+          {/each}
+        {/if}
+        {#if receivables.length > 0}
+          <p class="tx-rail-debts-label">Owed to you</p>
+          {#each receivables as person (person.counterparty)}
+            <button type="button" onclick={() => onOpenDebt(person.counterparty)}>
+              <span>{person.counterparty}</span>
+              <strong>{formatCurrency(person.outstanding)}</strong>
+            </button>
+          {/each}
+        {/if}
       </div>
     {/if}
   </section>

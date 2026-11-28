@@ -1,6 +1,7 @@
 <script lang="ts">
 import {
   CheckmarkCircle02Icon,
+  FilterIcon,
   PercentIcon,
   UserIcon,
   UserMultipleIcon,
@@ -9,9 +10,10 @@ import { HugeiconsIcon } from '@hugeicons/svelte'
 import { MediaQuery } from 'svelte/reactivity'
 import EmptyState from '@/components/common/EmptyState.svelte'
 import SearchInput from '@/components/common/SearchInput.svelte'
+import FilterGroup from '@/components/transactions/FilterGroup.svelte'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/ui/select'
 import {
@@ -36,9 +38,11 @@ import { navigate, router } from '@/lib/router.svelte'
 import { finance } from '@/lib/stores/finance.svelte'
 import { toast } from '@/lib/stores/toast.svelte'
 import { toastUndo } from '@/lib/undo-toast'
+import { getParamList } from '@/lib/url'
 import {
   aggregate,
   BADGE_GREEN,
+  DEBT_STATUS_OPTIONS,
   type DebtSort,
   groupByPurchase,
   groupStatus,
@@ -48,6 +52,7 @@ import {
   SORT_LABELS,
   settlementHistory,
   sortPeople,
+  statusOf,
   type ViewMode,
 } from './debt-helpers'
 import SettleDebtDialog from './SettleDebtDialog.svelte'
@@ -65,12 +70,15 @@ const isDesktop = new MediaQuery(DESKTOP_QUERY)
 const searchParams = $derived(new URLSearchParams(router.search))
 const viewMode = $derived<ViewMode>(searchParams.get('view') === 'person' ? 'person' : 'purchase')
 const movementParam = $derived(searchParams.get('movement'))
-const showSettled = $derived(searchParams.get('settled') === '1')
 const sortParam = $derived(searchParams.get('sort'))
 const sort = $derived<DebtSort>(sortParam === 'amount' || sortParam === 'name' ? sortParam : 'due')
 const search = $derived(searchParams.get('search') ?? '')
+const personFilter = $derived(getParamList(searchParams, 'person'))
+const statusFilter = $derived(getParamList(searchParams, 'status'))
 
 let target = $state<SettleTarget | null>(null)
+let showFilters = $state(false)
+const sheetOverlay = 'sheet-overlay data-open:animate-none data-closed:animate-none'
 
 const movementsById = $derived(
   new Map(financeState.movements.map((movement) => [movement.id, movement])),
@@ -110,28 +118,31 @@ function matchingPurchases(rows: OutstandingMovement[]): OutstandingMovement[] {
   return rows.filter((row) => matched.has(row.movementId))
 }
 
-const visibleReceivable = $derived(matchingPurchases(receivableRows))
-const visiblePayable = $derived(matchingPurchases(payableRows))
+function matchesFilters(rows: OutstandingMovement[]): OutstandingMovement[] {
+  const byPerson = personFilter.length
+    ? rows.filter((row) => personFilter.includes(row.counterparty))
+    : rows
+  if (statusFilter.length === 0) return byPerson.filter((row) => row.outstanding > 0.004)
+  return byPerson.filter((row) => statusFilter.includes(statusOf(row)))
+}
+
+const visibleReceivable = $derived(matchingPurchases(matchesFilters(receivableRows)))
+const visiblePayable = $derived(matchingPurchases(matchesFilters(payableRows)))
+
+const allPeople = $derived(
+  [...new Set([...debts.receivable, ...debts.payable].map((row) => row.counterparty))].sort(
+    (a, b) => a.localeCompare(b),
+  ),
+)
 
 const hasAny = $derived(debts.receivable.length > 0 || debts.payable.length > 0)
 
 function sectionOf(rows: OutstandingMovement[]): SectionData {
-  const active = showSettled ? rows : rows.filter((row) => row.outstanding > 0.004)
-  const groups = groupByPurchase(rows, sort)
-    .map((group) => {
-      const visible = showSettled ? group.rows : group.rows.filter((row) => row.outstanding > 0.004)
-      return {
-        ...group,
-        rows: visible,
-        outstanding: visible.reduce((sum, row) => addCurrency(sum, row.outstanding), 0),
-      }
-    })
-    .filter((group) => group.rows.length > 0)
   return {
-    active,
-    total: active.reduce((sum, row) => addCurrency(sum, row.outstanding), 0),
-    groups,
-    people: sortPeople(aggregate(active), sort),
+    active: rows,
+    total: rows.reduce((sum, row) => addCurrency(sum, row.outstanding), 0),
+    groups: groupByPurchase(rows, sort),
+    people: sortPeople(aggregate(rows), sort),
   }
 }
 
@@ -143,16 +154,43 @@ function applyParams(next: URLSearchParams) {
   navigate(query ? `${router.path}?${query}` : router.path, { replace: true })
 }
 
-function updateParam(key: string, value: string | null) {
+function updateParam(key: string, value: string | string[] | null) {
   const next = new URLSearchParams(router.search)
-  if (!value) next.delete(key)
-  else next.set(key, value)
+  if (value === null || value === '' || (Array.isArray(value) && value.length === 0)) {
+    next.delete(key)
+  } else if (Array.isArray(value)) {
+    next.set(key, value.join(','))
+  } else {
+    next.set(key, value)
+  }
   applyParams(next)
+}
+
+function toggleListParam(key: string, selected: string[], value: string, on: boolean) {
+  updateParam(key, on ? [...selected, value] : selected.filter((item) => item !== value))
+}
+
+const activeFilterCount = $derived(personFilter.length + statusFilter.length)
+const hasFilters = $derived(activeFilterCount > 0 || search !== '')
+
+function clearFilters() {
+  applyParams(new URLSearchParams())
 }
 
 function handleView(item: { counterparty: string; movementId?: string }) {
   if (item.movementId) navigate(`/?movement=${encodeURIComponent(item.movementId)}`)
   else navigate(`/?person=${encodeURIComponent(item.counterparty)}`)
+}
+
+function openPurchase(group: PurchaseGroup) {
+  handleView({ counterparty: group.rows[0].counterparty, movementId: group.movementId })
+}
+
+function activateOnKey(event: KeyboardEvent, action: () => void) {
+  if (event.target !== event.currentTarget) return
+  if (event.key !== 'Enter' && event.key !== ' ') return
+  event.preventDefault()
+  action()
 }
 
 function recordSettlements(rows: OutstandingMovement[]) {
@@ -218,7 +256,7 @@ function targetFor(person: PersonData, rows: OutstandingMovement[]): SettleTarge
 {#snippet personStatus(person: PersonData)}
   {#if person.allSettled}
     <Badge variant="outline" class={BADGE_GREEN}>Paid</Badge>
-  {:else if showSettled && person.anySettled}
+  {:else if person.anySettled}
     <span title="Partially paid">
       <HugeiconsIcon
         icon={PercentIcon}
@@ -238,7 +276,10 @@ function targetFor(person: PersonData, rows: OutstandingMovement[]): SettleTarge
       class="{size} shrink-0"
       title={`Undo settlement for ${row.counterparty}`}
       aria-label={`Undo settlement for ${row.counterparty}`}
-      onclick={() => revokeSettlement(row)}
+      onclick={(event) => {
+        event.stopPropagation()
+        revokeSettlement(row)
+      }}
     >
       <HugeiconsIcon icon={CheckmarkCircle02Icon} size={16} class="size-4 text-positive" />
     </Button>
@@ -249,7 +290,8 @@ function targetFor(person: PersonData, rows: OutstandingMovement[]): SettleTarge
       class="{size} shrink-0"
       title={`Settle a different amount with ${row.counterparty}`}
       aria-label={`Settle a different amount with ${row.counterparty}`}
-      onclick={() => {
+      onclick={(event) => {
+        event.stopPropagation()
         target = { rows: [row] }
       }}
     >
@@ -261,7 +303,10 @@ function targetFor(person: PersonData, rows: OutstandingMovement[]): SettleTarge
       class="{size} shrink-0"
       title={`Settle ${formatCurrency(row.outstanding)} from ${row.counterparty}`}
       aria-label={`Settle ${formatCurrency(row.outstanding)} from ${row.counterparty}`}
-      onclick={() => recordSettlements([row])}
+      onclick={(event) => {
+        event.stopPropagation()
+        recordSettlements([row])
+      }}
     >
       <HugeiconsIcon icon={CheckmarkCircle02Icon} size={16} class="size-4" />
     </Button>
@@ -280,43 +325,45 @@ function targetFor(person: PersonData, rows: OutstandingMovement[]): SettleTarge
 
 {#snippet debtorLine(row: OutstandingMovement)}
   <div class="flex min-w-0 items-center gap-2">
-    <div class="min-w-0 flex-1">
-      <p
-        class="truncate text-xs leading-tight text-muted-foreground {row.outstanding > 0.004
-          ? ''
-          : 'line-through'}"
-      >
-        <span class="font-medium text-foreground">{row.counterparty}</span>
-      </p>
-      {#if settlementHistory(row)}
-        <p class="truncate text-[10px] leading-tight text-muted-foreground">
-          {settlementHistory(row)}
-        </p>
-      {/if}
-    </div>
-    <span class="shrink-0 font-mono text-xs">
-      {formatCurrency(row.outstanding > 0.004 ? row.outstanding : row.total)}
-    </span>
+    <button
+      type="button"
+      class="flex min-w-0 flex-1 items-center gap-2 text-left"
+      onclick={() => handleView({ counterparty: row.counterparty, movementId: row.movementId })}
+    >
+      <span class="min-w-0 flex-1">
+        <span
+          class="block truncate text-xs leading-tight text-muted-foreground {row.outstanding > 0.004
+            ? ''
+            : 'line-through'}"
+        >
+          <span class="font-medium text-foreground">{row.counterparty}</span>
+        </span>
+        {#if settlementHistory(row)}
+          <span class="block truncate text-[10px] leading-tight text-muted-foreground">
+            {settlementHistory(row)}
+          </span>
+        {/if}
+      </span>
+      <span class="shrink-0 font-mono text-xs">
+        {formatCurrency(row.outstanding > 0.004 ? row.outstanding : row.total)}
+      </span>
+    </button>
     {@render debtorControls(row, 'size-9')}
   </div>
 {/snippet}
 
 {#snippet purchaseCards(groups: PurchaseGroup[])}
-  <div class="list-panel">
+  <div class="space-y-2">
     {#each groups as group (group.movementId)}
       {@const openRows = group.rows.filter((row) => row.outstanding > 0.004)}
       {@const allSettled = openRows.length === 0}
       {@const status = groupStatus(group, allSettled)}
-      <div class="px-3 py-2 {allSettled ? 'opacity-60' : ''}">
+      <div class="panel px-3 py-2 {allSettled ? 'opacity-60' : ''}">
         <div class="flex items-start gap-2">
           <button
             type="button"
             class="min-w-0 flex-1 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
-            onclick={() =>
-              handleView({
-                counterparty: group.rows[0].counterparty,
-                movementId: group.movementId,
-              })}
+            onclick={() => openPurchase(group)}
           >
             <span class="flex items-start gap-2">
               <span class="min-w-0 flex-1 break-words text-sm font-medium">
@@ -371,7 +418,12 @@ function targetFor(person: PersonData, rows: OutstandingMovement[]): SettleTarge
           {@const allSettled = group.rows.every((row) => row.outstanding <= 0.004)}
           {@const status = groupStatus(group, allSettled)}
           {#each group.rows as row, index (row.counterparty)}
-            <TableRow class={allSettled ? 'opacity-60' : undefined}>
+            <TableRow
+              class="cursor-pointer {allSettled ? 'opacity-60' : ''}"
+              tabindex={0}
+              onclick={() => openPurchase(group)}
+              onkeydown={(event) => activateOnKey(event, () => openPurchase(group))}
+            >
               {#if index === 0}
                 <TableCell rowspan={group.rows.length} class="align-top">
                   <Badge variant="outline" class={status.color}>{status.label}</Badge>
@@ -379,24 +431,19 @@ function targetFor(person: PersonData, rows: OutstandingMovement[]): SettleTarge
                 <TableCell rowspan={group.rows.length} class="text-right align-top font-mono">
                   {formatCurrency(group.outstanding)}
                 </TableCell>
-                <TableCell rowspan={group.rows.length} class="align-top">
-                  <button
-                    type="button"
-                    class="min-w-0 text-left font-medium hover:underline"
-                    onclick={() =>
-                      handleView({
-                        counterparty: group.rows[0].counterparty,
-                        movementId: group.movementId,
-                      })}
-                  >
-                    {group.description}
-                  </button>
+                <TableCell rowspan={group.rows.length} class="align-top font-medium">
+                  {group.description}
                 </TableCell>
               {/if}
               <TableCell class="align-top">
                 {@render debtorInfo(row, row.outstanding > 0.004)}
               </TableCell>
-              <TableCell class="text-right align-top">
+              <TableCell
+                class="text-right align-top"
+                onclick={(event) => {
+                  event.stopPropagation()
+                }}
+              >
                 <div class="flex justify-end">
                   {@render debtorControls(row, 'size-7')}
                 </div>
@@ -420,20 +467,22 @@ function targetFor(person: PersonData, rows: OutstandingMovement[]): SettleTarge
         <div class="flex items-center gap-2 px-3 py-2">
           <button
             type="button"
-            class="min-w-0 flex-1 text-left"
+            class="flex min-w-0 flex-1 items-center gap-2 text-left"
             onclick={() => handleView({ counterparty: person.counterparty })}
           >
-            <span class="block truncate text-sm font-medium">{person.counterparty}</span>
-            <span
-              class="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-muted-foreground"
-            >
-              {@render personStatus(person)}
-              <span>{person.count} purchase{person.count !== 1 ? 's' : ''}</span>
+            <span class="min-w-0 flex-1">
+              <span class="block truncate text-sm font-medium">{person.counterparty}</span>
+              <span
+                class="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-muted-foreground"
+              >
+                {@render personStatus(person)}
+                <span>{person.count} purchase{person.count !== 1 ? 's' : ''}</span>
+              </span>
+            </span>
+            <span class="shrink-0 font-mono text-sm">
+              {formatCurrency(person.allSettled ? person.total : person.outstanding)}
             </span>
           </button>
-          <span class="shrink-0 font-mono text-sm">
-            {formatCurrency(person.allSettled ? person.total : person.outstanding)}
-          </span>
           {#if person.outstanding > 0.004}
             <Button
               variant="ghost"
@@ -480,16 +529,8 @@ function targetFor(person: PersonData, rows: OutstandingMovement[]): SettleTarge
               class="cursor-pointer hover:bg-muted/50"
               tabindex={0}
               onclick={() => handleView({ counterparty: person.counterparty })}
-              onkeydown={(event) => {
-                if (
-                  event.target !== event.currentTarget ||
-                  (event.key !== 'Enter' && event.key !== ' ')
-                ) {
-                  return
-                }
-                event.preventDefault()
-                handleView({ counterparty: person.counterparty })
-              }}
+              onkeydown={(event) =>
+                activateOnKey(event, () => handleView({ counterparty: person.counterparty }))}
             >
               <TableCell class="font-medium">
                 <span class="flex items-center gap-1">
@@ -609,31 +650,60 @@ function targetFor(person: PersonData, rows: OutstandingMovement[]): SettleTarge
       aria-label="Search debts"
       class="min-w-0 flex-1 sm:w-44 sm:flex-none"
     />
-    <Select
-      type="single"
-      value={sort}
-      onValueChange={(value) => updateParam('sort', value === 'due' ? null : value)}
-    >
-      <SelectTrigger class="w-24 text-xs" aria-label="Sort debts">
-        {SORT_LABELS[sort]}
-      </SelectTrigger>
-      <SelectContent>
-        <SelectItem value="due">Due</SelectItem>
-        <SelectItem value="amount">Amount</SelectItem>
-        <SelectItem value="name">Name</SelectItem>
-      </SelectContent>
-    </Select>
-    <label
-      for="show-settled"
-      class="flex min-h-8 shrink-0 cursor-pointer items-center gap-2 text-xs text-muted-foreground"
-    >
-      <Checkbox
-        id="show-settled"
-        checked={showSettled}
-        onCheckedChange={(checked) => updateParam('settled', checked === true ? '1' : null)}
+    {#if isDesktop.current}
+      <Select
+        type="single"
+        value={sort}
+        onValueChange={(value) => updateParam('sort', value === 'due' ? null : value)}
+      >
+        <SelectTrigger class="w-24 text-xs" aria-label="Sort debts">
+          {SORT_LABELS[sort]}
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="due">Due</SelectItem>
+          <SelectItem value="amount">Amount</SelectItem>
+          <SelectItem value="name">Name</SelectItem>
+        </SelectContent>
+      </Select>
+      <FilterGroup
+        idPrefix="debt-person"
+        label="Person"
+        options={allPeople.map((person) => ({ value: person, label: person }))}
+        selected={personFilter}
+        count={personFilter.length}
+        onToggle={(person, on) => toggleListParam('person', personFilter, person, on)}
+        wide={false}
       />
-      <span>Show settled</span>
-    </label>
+      <FilterGroup
+        idPrefix="debt-status"
+        label="Status"
+        options={DEBT_STATUS_OPTIONS}
+        selected={statusFilter}
+        count={statusFilter.length}
+        onToggle={(status, on) => toggleListParam('status', statusFilter, status, on)}
+        wide={false}
+      />
+      {#if hasFilters}
+        <button
+          type="button"
+          class="shrink-0 text-xs font-semibold text-muted-foreground hover:text-foreground"
+          onclick={clearFilters}
+        >
+          Clear
+        </button>
+      {/if}
+    {:else}
+      <Button
+        variant="outline"
+        class="h-10 shrink-0 rounded-[calc(var(--radius)*0.8)] text-xs font-semibold sm:h-8"
+        onclick={() => {
+          showFilters = true
+        }}
+      >
+        <HugeiconsIcon icon={FilterIcon} size={16} class="size-3" />
+        Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
+      </Button>
+    {/if}
   </div>
 
   {#if filteredMovement}
@@ -672,6 +742,72 @@ function targetFor(person: PersonData, rows: OutstandingMovement[]): SettleTarge
     </div>
   {/if}
 </div>
+
+{#if showFilters}
+  <Dialog bind:open={showFilters}>
+    <DialogContent variant="sheet" overlayClass={sheetOverlay} showCloseButton={false}>
+      <DialogHeader
+        class="flex flex-row items-center justify-between gap-0 border-b border-border px-1 pt-0.5 pb-2"
+      >
+        <DialogTitle class="text-xs font-semibold">Filters</DialogTitle>
+        <button
+          type="button"
+          aria-label="Close filters"
+          class="text-lg leading-none text-muted-foreground"
+          onclick={() => {
+            showFilters = false
+          }}
+        >
+          ×
+        </button>
+      </DialogHeader>
+      <div class="flex flex-wrap gap-2 py-1">
+        <div class="w-full space-y-1.5">
+          <p class="text-xs text-muted-foreground">Sort</p>
+          <Select
+            type="single"
+            value={sort}
+            onValueChange={(value) => updateParam('sort', value === 'due' ? null : value)}
+          >
+            <SelectTrigger class="h-10 w-full text-sm sm:h-8 sm:text-xs" aria-label="Sort debts">
+              {SORT_LABELS[sort]}
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="due">Due</SelectItem>
+              <SelectItem value="amount">Amount</SelectItem>
+              <SelectItem value="name">Name</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <FilterGroup
+          idPrefix="debt-person"
+          label="Person"
+          options={allPeople.map((person) => ({ value: person, label: person }))}
+          selected={personFilter}
+          count={personFilter.length}
+          onToggle={(person, on) => toggleListParam('person', personFilter, person, on)}
+          wide
+        />
+        <FilterGroup
+          idPrefix="debt-status-mobile"
+          label="Status"
+          options={DEBT_STATUS_OPTIONS}
+          selected={statusFilter}
+          count={statusFilter.length}
+          onToggle={(status, on) => toggleListParam('status', statusFilter, status, on)}
+          wide
+        />
+      </div>
+      <Button
+        variant="outline"
+        class="mt-3 w-full rounded-[calc(var(--radius)*0.8)] py-2 text-xs"
+        onclick={clearFilters}
+      >
+        Clear all filters
+      </Button>
+    </DialogContent>
+  </Dialog>
+{/if}
 
 {#if target}
   <SettleDebtDialog

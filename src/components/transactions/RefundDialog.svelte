@@ -1,5 +1,6 @@
 <script lang="ts">
 import { untrack } from 'svelte'
+import FieldError from '@/components/common/FieldError.svelte'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -44,7 +45,22 @@ let description = $state(untrack(() => purchase.description))
 
 const available = $derived(refundableAmount(purchase, finance.state.movements))
 
+let touched = $state({ amount: false, description: false, date: false })
+
+const amountValue = $derived(parseCurrency(amount))
+const amountError = $derived(
+  amountValue <= 0
+    ? 'Enter a refund amount'
+    : amountValue > available + 0.004
+      ? `Cannot exceed ${formatCurrency(available)}`
+      : null,
+)
+const descriptionError = $derived(description.trim() ? null : 'Description is required')
+const dateError = $derived(date ? null : 'Date is required')
+const canSubmit = $derived(available > 0 && !amountError && !descriptionError && !dateError)
+
 function handleSave() {
+  if (!canSubmit) return
   const result = buildRefund({
     id: crypto.randomUUID(),
     date,
@@ -78,10 +94,18 @@ function handleSave() {
         <MoneyInput
           id="refund-amount"
           value={amount}
+          aria-invalid={touched.amount && Boolean(amountError)}
+          aria-describedby={touched.amount && amountError ? 'refund-amount-error' : undefined}
           onValueChange={(next) => {
             amount = next
           }}
+          onblur={() => {
+            touched.amount = true
+          }}
         />
+        {#if touched.amount}
+          <FieldError id="refund-amount-error" message={amountError} />
+        {/if}
       </div>
       <div class="grid grid-cols-2 gap-2">
         <div class="space-y-1">
@@ -90,10 +114,18 @@ function handleSave() {
             id="refund-date"
             type="date"
             value={date}
+            aria-invalid={touched.date && Boolean(dateError)}
+            aria-describedby={touched.date && dateError ? 'refund-date-error' : undefined}
             oninput={(event) => {
               date = event.currentTarget.value
             }}
+            onblur={() => {
+              touched.date = true
+            }}
           />
+          {#if touched.date}
+            <FieldError id="refund-date-error" message={dateError} />
+          {/if}
         </div>
         <div class="space-y-1">
           <Label for="refund-account" class="text-xs">Received via</Label>
@@ -120,15 +152,25 @@ function handleSave() {
         <Input
           id="refund-description"
           value={description}
+          aria-invalid={touched.description && Boolean(descriptionError)}
+          aria-describedby={touched.description && descriptionError
+            ? 'refund-description-error'
+            : undefined}
           oninput={(event) => {
             description = event.currentTarget.value
           }}
+          onblur={() => {
+            touched.description = true
+          }}
         />
+        {#if touched.description}
+          <FieldError id="refund-description-error" message={descriptionError} />
+        {/if}
       </div>
     </div>
     <DialogFooter>
       <Button variant="outline" onclick={() => onOpenChange(false)}>Cancel</Button>
-      <Button onclick={handleSave} disabled={available <= 0}>Record</Button>
+      <Button onclick={handleSave} disabled={!canSubmit}>Record</Button>
     </DialogFooter>
   </DialogContent>
 </Dialog>

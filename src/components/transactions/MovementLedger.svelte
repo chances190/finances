@@ -5,7 +5,7 @@ import { untrack } from 'svelte'
 import { Badge } from '@/components/ui/badge'
 import type { Budget } from '@/domain/entities'
 import type { InstallmentInfo, Movement, OutstandingMovement } from '@/domain/ledger'
-import { categoryOf, expenseAmount, monthRelation, movementMonth } from '@/domain/ledger'
+import { categoryOf, grossPurchaseAmount, monthRelation, movementMonth } from '@/domain/ledger'
 import { resolveCategoryIcon } from '@/lib/category-icons'
 import { formatCurrency } from '@/lib/currency'
 import { cn } from '@/lib/utils'
@@ -13,6 +13,7 @@ import DebtStatusBadge from './DebtStatusBadge.svelte'
 import {
   amountClass,
   amountOf,
+  debtSummaryOf,
   detailOf,
   kindLabelOf,
   paymentColorForMovement,
@@ -71,11 +72,11 @@ function isFuture(movement: Movement): boolean {
 }
 
 function displayAmount(movement: Movement): number {
-  return movement.kind === 'purchase' ? expenseAmount(movement) : amountOf(movement)
+  return movement.kind === 'purchase' ? grossPurchaseAmount(movement) : amountOf(movement)
 }
 
 function signedAmount(movement: Movement): number {
-  if (movement.kind === 'purchase') return -expenseAmount(movement)
+  if (movement.kind === 'purchase') return -displayAmount(movement)
   if (movement.kind === 'income' || movement.kind === 'refund') return amountOf(movement)
   return 0
 }
@@ -166,7 +167,7 @@ function groupKey(index: number): string | number {
     <p class="mt-1 text-xs text-muted-foreground">Try a different filter or clear the search.</p>
   </div>
 {:else if hybrid}
-  <div class="panel surface-solid overflow-hidden">
+  <div class="panel overflow-hidden">
     <div class="tx-hybrid-head tx-hybrid-grid">
       <span></span>
       <span>Entry</span>
@@ -200,7 +201,7 @@ function groupKey(index: number): string | number {
               {@const category = categoryOf(movement)}
               {@const installment = installmentsById.get(movement.id)}
               {@const debtRows = debtRowsById.get(movement.id) ?? []}
-              {@const detail = detailOf(movement, debtRows)}
+              {@const detail = debtSummaryOf(movement, debtRows) || detailOf(movement, debtRows)}
               {@const Icon = iconFor(movement, category)}
               {@const payVar = paymentColorForMovement(movement)}
               <button
@@ -228,10 +229,12 @@ function groupKey(index: number): string | number {
                         {kindLabelOf(movement)}
                       </Badge>
                     {/if}
-                    <DebtStatusBadge rows={debtRows} />
                   </span>
                   {#if detail}
-                    <span class="tx-hybrid-detail">{detail}</span>
+                    <span class="tx-hybrid-detail">
+                      {detail}
+                      <DebtStatusBadge rows={debtRows} />
+                    </span>
                   {/if}
                 </span>
                 <span class="tx-hybrid-payment"><PaymentBadge {movement} /></span>
@@ -270,12 +273,12 @@ function groupKey(index: number): string | number {
             {/if}
           </div>
 
-          <div class="panel surface-solid divide-y divide-border overflow-hidden">
+          <div class="panel divide-y divide-border overflow-hidden">
             {#each group.items as movement (movement.id)}
               {@const category = categoryOf(movement)}
               {@const installment = installmentsById.get(movement.id)}
               {@const debtRows = debtRowsById.get(movement.id) ?? []}
-              {@const detail = detailOf(movement, debtRows)}
+              {@const detail = debtSummaryOf(movement, debtRows) || detailOf(movement, debtRows)}
               {@const Icon = iconFor(movement, category)}
               {@const payVar = paymentColorForMovement(movement)}
               <button
@@ -303,7 +306,6 @@ function groupKey(index: number): string | number {
                         {kindLabelOf(movement)}
                       </Badge>
                     {/if}
-                    <DebtStatusBadge rows={debtRows} />
                   </span>
                   <span
                     class="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground"
@@ -323,6 +325,7 @@ function groupKey(index: number): string | number {
                   {#if detail}
                     <span class="mt-0.5 block truncate text-[11px] text-muted-foreground">
                       {detail}
+                      <DebtStatusBadge rows={debtRows} />
                     </span>
                   {/if}
                 </span>

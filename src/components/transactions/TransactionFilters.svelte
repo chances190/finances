@@ -1,4 +1,5 @@
 <script lang="ts">
+import { Checkbox } from '@/components/ui/checkbox'
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/ui/select'
 import { monthRelation } from '@/domain/calculations'
 import FilterGroup from './FilterGroup.svelte'
@@ -14,6 +15,8 @@ interface Props {
   allPaymentMethods: string[]
   allCounterparties: string[]
   showOtherType: boolean
+  showBookkeeping: boolean
+  onToggleBookkeeping: () => void
   updateParam: (key: string, value: string | string[] | null) => void
   wide?: boolean
 }
@@ -29,13 +32,15 @@ let {
   allPaymentMethods,
   allCounterparties,
   showOtherType,
+  showBookkeeping,
+  onToggleBookkeeping,
   updateParam,
   wide = false,
 }: Props = $props()
 </script>
 
 <Select type="single" value={filterType} onValueChange={(value) => updateParam('type', value)}>
-  <SelectTrigger class={wide ? 'h-10 w-full text-xs sm:h-7' : 'h-7 w-24 text-xs'}>
+  <SelectTrigger class={wide ? 'h-10 w-full text-sm sm:h-8 sm:text-xs' : 'h-8 w-24 text-xs'}>
     {filterType === 'all' ? 'All types' : filterType}
   </SelectTrigger>
   <SelectContent>
@@ -49,7 +54,7 @@ let {
 </Select>
 
 <Select type="single" value={filterMonth} onValueChange={(value) => updateParam('month', value)}>
-  <SelectTrigger class={wide ? 'h-10 w-full text-xs sm:h-7' : 'h-7 w-28 text-xs'}>
+  <SelectTrigger class={wide ? 'h-10 w-full text-sm sm:h-8 sm:text-xs' : 'h-8 w-28 text-xs'}>
     {filterMonth === 'all' ? 'All months' : filterMonth}
   </SelectTrigger>
   <SelectContent>
@@ -114,4 +119,34 @@ let {
       )}
     {wide}
   />
+{/if}
+
+{#if wide}
+  <div class="w-full space-y-1.5">
+    <p class="text-xs text-muted-foreground">Activity</p>
+    <div class="flex flex-wrap gap-1.5">
+      <button
+        type="button"
+        aria-pressed={showBookkeeping}
+        onclick={onToggleBookkeeping}
+        class={showBookkeeping
+          ? 'rounded-md border border-primary bg-primary px-2.5 py-1 text-xs font-semibold text-primary-foreground'
+          : 'rounded-md border border-border bg-card px-2.5 py-1 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground'}
+      >
+        Show settlements
+      </button>
+    </div>
+  </div>
+{:else}
+  <label
+    for="show-settlements"
+    class="flex h-8 shrink-0 cursor-pointer items-center gap-2 text-xs text-muted-foreground"
+  >
+    <Checkbox
+      id="show-settlements"
+      checked={showBookkeeping}
+      onCheckedChange={() => onToggleBookkeeping()}
+    />
+    <span>Show settlements</span>
+  </label>
 {/if}

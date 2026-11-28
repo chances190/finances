@@ -178,7 +178,11 @@ const yearBudgetChart = $derived(buildBudgetChart(yearlyBudgetVsActual, palette)
         label="Income − spending"
         icon={balanceIcon}
         value={formatCurrency(yearData.totalBalance)}
-        valueClass="font-mono {yearData.totalBalance >= 0 ? 'text-positive' : 'text-negative'}"
+        valueClass="font-mono {yearData.totalBalance > 0.004
+          ? 'text-positive'
+          : yearData.totalBalance < -0.004
+            ? 'text-negative'
+            : 'text-foreground'}"
       />
       <StatCard
         label="Savings Rate"

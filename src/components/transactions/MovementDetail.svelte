@@ -1,5 +1,4 @@
 <script lang="ts">
-import DebtStatusBadge from '@/components/transactions/DebtStatusBadge.svelte'
 import {
   amountClass,
   amountOf,
@@ -11,7 +10,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   categoryOf,
-  expenseAmount,
+  grossPurchaseAmount,
   installmentInfo,
   type Movement,
   monthRelation,
@@ -55,7 +54,9 @@ const hasDebt = $derived(
       (posting) => posting.account === 'receivable' || posting.account === 'payable',
     ),
 )
-const amount = $derived(movement.kind === 'purchase' ? expenseAmount(movement) : amountOf(movement))
+const amount = $derived(
+  movement.kind === 'purchase' ? grossPurchaseAmount(movement) : amountOf(movement),
+)
 const isFuture = $derived(monthRelation(movementMonth(movement)) === 'future')
 
 function formatDate(date: string): string {
@@ -91,18 +92,41 @@ function formatDate(date: string): string {
         <strong>{installment.index + 1} of {installment.total}</strong>
       </div>
     {/if}
-    {#if counterparties.length > 0}
+    {#if counterparties.length > 0 && debtRows.length === 0}
       <div><span>Person</span><strong>{counterparties.join(', ')}</strong></div>
-    {/if}
-    {#if debtRows.length > 0}
-      <div>
-        <span>Debt</span>
-        <DebtStatusBadge rows={debtRows} />
-      </div>
     {/if}
   </div>
 
-  {#if detail}
+  {#if debtRows.length > 0}
+    <div class="mt-2 border-t border-border pt-2">
+      <span class="tx-eyebrow">Split</span>
+      <div class="mt-1 space-y-1 text-[11px]">
+        {#each debtRows as row (row.counterparty + row.direction)}
+          <div class="flex items-baseline justify-between gap-3">
+            <span class="min-w-0 truncate text-muted-foreground">
+              {row.direction === 'receivable'
+                ? `${row.counterparty} owes you`
+                : `You owe ${row.counterparty}`}
+              {#if row.outstanding <= 0.004}
+                <span class="text-muted-foreground/70">(settled)</span>
+              {/if}
+            </span>
+            <strong class="shrink-0 font-medium">
+              {#if row.outstanding <= 0.004}
+                {formatCurrency(row.total)}
+              {:else if row.settled > 0.004}
+                {formatCurrency(row.outstanding)} left
+              {:else}
+                {formatCurrency(row.total)}
+              {/if}
+            </strong>
+          </div>
+        {/each}
+      </div>
+    </div>
+  {/if}
+
+  {#if detail && debtRows.length === 0}
     <p class="tx-entry-detail-note">{detail}</p>
   {/if}
 

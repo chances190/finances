@@ -2,6 +2,18 @@ import { daysSince, type OutstandingMovement } from '@/domain/ledger'
 import { addCurrency, formatCurrency } from '@/lib/currency'
 
 export type Relation = 'receivable' | 'payable'
+export type DebtStatus = 'open' | 'partial' | 'settled'
+
+export const DEBT_STATUS_OPTIONS: { value: DebtStatus; label: string }[] = [
+  { value: 'open', label: 'Open' },
+  { value: 'partial', label: 'Partial' },
+  { value: 'settled', label: 'Settled' },
+]
+
+export function statusOf(row: OutstandingMovement): DebtStatus {
+  if (row.outstanding <= 0.004) return 'settled'
+  return row.settled > 0.004 ? 'partial' : 'open'
+}
 export type ViewMode = 'purchase' | 'person'
 export type DebtSort = 'due' | 'amount' | 'name'
 

@@ -6,7 +6,7 @@ export function monthOf(date: string): string {
 }
 
 export function budgetCategoryNames(budget: Budget): string[] {
-  return Object.keys(budget.categoryLimits)
+  return Object.keys(budget.categoryLimits).sort((a, b) => a.localeCompare(b))
 }
 
 function latestBudget(budgets: Budget[]): Budget | null {

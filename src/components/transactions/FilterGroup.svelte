@@ -61,7 +61,7 @@ let { idPrefix, label, options, selected, count, onToggle, wide }: Props = $prop
   <Popover>
     <PopoverTrigger>
       {#snippet child({ props })}
-        <Button variant="outline" size="sm" {...props}>
+        <Button variant="outline" {...props}>
           <HugeiconsIcon icon={FilterIcon} size={12} class="size-3" />
           {label}{count > 0 ? ` (${count})` : ''}
         </Button>

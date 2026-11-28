@@ -23,7 +23,7 @@ const resolvedIcon = $derived(resolveCategoryIcon(category, value))
 
 <Popover bind:open>
   <PopoverTrigger
-    class="grid size-7 shrink-0 place-items-center rounded-[4px] border border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground"
+    class="grid size-8 shrink-0 place-items-center rounded-[4px] border border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground sm:size-7"
     aria-label={`Choose icon for ${category}`}
   >
     {#key resolvedIcon}

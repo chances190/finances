@@ -26,6 +26,7 @@ import { resolveCategoryIcon } from '@/lib/category-icons'
 import { formatCurrency } from '@/lib/currency'
 import { finance } from '@/lib/stores/finance.svelte'
 import BudgetFormDialog from './BudgetFormDialog.svelte'
+import { formatPercent } from './budget-form'
 
 const financeState = $derived(finance.state)
 const isDesktop = new MediaQuery(DESKTOP_QUERY)
@@ -63,6 +64,10 @@ function openEdit(range: BudgetRange) {
   showForm = true
 }
 
+function investedOf(budget: BudgetRange['budget']): number {
+  return budget.plannedIncome * budget.investmentRate
+}
+
 function closeForm() {
   showForm = false
   editingMonth = null
@@ -80,12 +85,14 @@ function closeForm() {
   >
     <div class="flex items-start gap-2">
       <div class="min-w-0 flex-1">
-        <p class="truncate text-sm font-medium {relation === 'current' ? 'text-primary' : ''}">
-          {label}
+        <p class="flex min-w-0 items-baseline gap-1.5 text-sm font-medium">
+          <span class="truncate {relation === 'current' ? 'text-primary' : ''}">{label}</span>
+          {#if range.months.length > 1}
+            <span class="shrink-0 text-xs text-muted-foreground">
+              ({range.months.length} months)
+            </span>
+          {/if}
         </p>
-        {#if range.months.length > 1}
-          <p class="text-[10px] text-muted-foreground">{range.months.length} months</p>
-        {/if}
       </div>
       {#if relation === 'current'}
         <Badge variant="outline" class="shrink-0 text-[10px]">Current</Badge>
@@ -103,13 +110,20 @@ function closeForm() {
         <span class="text-muted-foreground">Meal Voucher</span>
         <span class="font-mono">{formatCurrency(range.budget.plannedMealVoucher)}</span>
       </div>
+      <div class="flex items-baseline justify-between gap-2 text-xs">
+        <span class="text-muted-foreground">Invested</span>
+        <span class="font-mono">
+          <span class="text-muted-foreground">({formatPercent(range.budget.investmentRate)}%)</span>
+          {formatCurrency(investedOf(range.budget))}
+        </span>
+      </div>
     </div>
 
     {#if Object.values(range.budget.categoryLimits).some((value) => value > 0)}
       <div class="mt-2 space-y-0.5 border-t border-border/60 pt-2">
-        {#each Object.entries(range.budget.categoryLimits).filter(
-          ([, value]) => value > 0,
-        ) as [category, value] (category)}
+        {#each Object.entries(range.budget.categoryLimits)
+          .filter(([, value]) => value > 0)
+          .sort(([a], [b]) => a.localeCompare(b)) as [category, value] (category)}
           <div class="flex items-center justify-between gap-2 text-xs">
             <span class="flex min-w-0 items-center gap-1.5 text-muted-foreground">
               {#key resolveCategoryIcon(category, range.budget.categoryIcons?.[category])}
@@ -150,16 +164,17 @@ function closeForm() {
       <Table class="table-fixed">
         <TableHeader>
           <TableRow>
-            <TableHead class="w-72">Period</TableHead>
-            <TableHead class="w-48 text-right">Planned Income</TableHead>
-            <TableHead class="w-48 text-right">Meal Voucher</TableHead>
-            <TableHead class="pl-6">Categories</TableHead>
+            <TableHead class="w-72 pr-4">Period</TableHead>
+            <TableHead class="w-40 pl-4 text-right">Planned Income</TableHead>
+            <TableHead class="w-40 pl-4 text-right">Meal Voucher</TableHead>
+            <TableHead class="w-48 pl-4 text-right">Invested</TableHead>
+            <TableHead class="pl-8">Categories</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {#if ranges.length === 0}
             <TableRow>
-              <TableCell colspan={4}>
+              <TableCell colspan={5}>
                 <EmptyState
                   variant="cell"
                   message="No budgets yet. Create one to start planning."
@@ -184,19 +199,15 @@ function closeForm() {
                 openEdit(range)
               }}
             >
-              <TableCell class="font-medium {relation === 'current' ? 'text-primary' : ''}">
+              <TableCell class="pr-4 font-medium {relation === 'current' ? 'text-primary' : ''}">
                 {rangeLabel(range)}
                 {#if range.months.length > 1}
-                  <span class="ml-2 text-[10px] text-muted-foreground">
-                    · {range.months.length} months
-                  </span>
+                  <span class="ml-2 text-muted-foreground"> ({range.months.length} months) </span>
                 {/if}
                 {#if relation === 'current'}
-                  <Badge variant="outline" class="ml-2 text-[10px]">Current</Badge>
+                  <Badge variant="outline" class="ml-2">Current</Badge>
                 {:else if relation === 'future'}
-                  <Badge variant="outline" class="ml-2 text-[10px] text-muted-foreground">
-                    Future
-                  </Badge>
+                  <Badge variant="outline" class="ml-2 text-muted-foreground"> Future </Badge>
                 {/if}
               </TableCell>
               <TableCell class="text-right font-mono">
@@ -205,11 +216,17 @@ function closeForm() {
               <TableCell class="text-right font-mono">
                 {formatCurrency(range.budget.plannedMealVoucher)}
               </TableCell>
+              <TableCell class="text-right font-mono">
+                {formatCurrency(investedOf(range.budget))}
+                <span class="text-muted-foreground">
+                  ({formatPercent(range.budget.investmentRate)}%)
+                </span>
+              </TableCell>
               <TableCell class="pl-6">
                 <div class="flex flex-wrap gap-1">
-                  {#each Object.entries(range.budget.categoryLimits).filter(
-                    ([, value]) => value > 0,
-                  ) as [category, value] (category)}
+                  {#each Object.entries(range.budget.categoryLimits)
+                    .filter(([, value]) => value > 0)
+                    .sort(([a], [b]) => a.localeCompare(b)) as [category, value] (category)}
                     <span
                       class="flex items-center gap-1 rounded-[3px] bg-muted px-1.5 py-0.5 text-xs"
                     >

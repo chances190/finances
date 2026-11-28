@@ -18,6 +18,7 @@ export type FinanceAction =
   | { type: 'DELETE_MOVEMENTS'; payload: string[] }
   | { type: 'UPSERT_BUDGET'; payload: Budget }
   | { type: 'DELETE_BUDGET'; payload: string }
+  | { type: 'RENAME_CATEGORY'; payload: { from: string; to: string } }
   | { type: 'IMPORT'; payload: FinanceData }
   | { type: 'APPLY_REMOTE'; payload: FinanceData }
   | { type: 'UNDO'; payload: string }
@@ -42,6 +43,8 @@ function describeAction(action: FinanceAction): string {
       return `Saved budget for ${action.payload.referenceMonth}`
     case 'DELETE_BUDGET':
       return `Deleted budget for ${action.payload}`
+    case 'RENAME_CATEGORY':
+      return `Renamed category "${action.payload.from}" to "${action.payload.to}"`
     case 'IMPORT':
       return `Imported ${action.payload.movements.length} transaction${action.payload.movements.length !== 1 ? 's' : ''}`
     case 'UNDO':
@@ -104,6 +107,37 @@ function mutate(state: FinanceState, action: FinanceAction): FinanceState {
         budgets: state.budgets.filter((budget) => budget.referenceMonth !== action.payload),
       }
 
+    case 'RENAME_CATEGORY': {
+      const { from, to } = action.payload
+      if (from === to) return state
+      const movements = state.movements.map((movement) => ({
+        ...movement,
+        postings: movement.postings.map((posting) =>
+          posting.category === from ? { ...posting, category: to } : posting,
+        ),
+      }))
+      const budgets = state.budgets.map((budget) => {
+        const limits = { ...budget.categoryLimits }
+        const icons = { ...(budget.categoryIcons ?? {}) }
+        if (from in limits) {
+          const value = limits[from]
+          delete limits[from]
+          limits[to] = value
+        }
+        if (from in icons) {
+          const icon = icons[from]
+          delete icons[from]
+          icons[to] = icon
+        }
+        return {
+          ...budget,
+          categoryLimits: limits,
+          ...(Object.keys(icons).length > 0 ? { categoryIcons: icons } : {}),
+        }
+      })
+      return { ...state, movements, budgets }
+    }
+
     case 'IMPORT':
       return {
         ...state,
@@ -123,6 +157,7 @@ const MUTATION_TYPES = new Set<FinanceAction['type']>([
   'DELETE_MOVEMENTS',
   'UPSERT_BUDGET',
   'DELETE_BUDGET',
+  'RENAME_CATEGORY',
   'IMPORT',
 ])
 
