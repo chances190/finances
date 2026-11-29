@@ -17,13 +17,12 @@ import { MoneyInput } from '@/components/ui/money-input'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/ui/select'
 import { splitEvenlyAcrossParticipants } from '@/domain/calculations'
-import { categoryOptionsForMonth, monthOf } from '@/domain/categories'
+import { activeCategoryNames, findCategory } from '@/domain/categories'
 import {
   accountForPaymentMethod,
   buildIncome,
   buildPurchase,
   categoryOf,
-  currentYM,
   EXPENSE_PAYMENT_METHODS,
   type FundingAccount,
   fundingAccountOf,
@@ -152,9 +151,7 @@ function sharesOf(movements: Movement[]): PurchaseShare[] {
 }
 
 const financeState = $derived(finance.state)
-const defaultCategory = $derived(
-  categoryOptionsForMonth(currentYM(), financeState.budgets)[0] ?? 'Other',
-)
+const defaultCategory = $derived(activeCategoryNames(financeState.categories)[0] ?? 'Other')
 const editGroup = $derived(purchaseGroup(editMovement, financeState.movements))
 const editRoot = $derived(
   editMovement?.kind === 'purchase'
@@ -183,15 +180,12 @@ let error = $state<string | null>(null)
 
 const isGroupedInstallment = $derived(editGroup.length > 1)
 
-const budgetCategories = $derived.by(() => {
-  const month = form.date ? monthOf(form.date) : currentYM()
-  return categoryOptionsForMonth(month, financeState.budgets)
-})
+const activeCategories = $derived(activeCategoryNames(financeState.categories))
 
 const categories = $derived.by(() => {
-  const all = budgetCategories.includes(form.category)
-    ? budgetCategories
-    : [form.category, ...budgetCategories]
+  const all = activeCategories.includes(form.category)
+    ? activeCategories
+    : [form.category, ...activeCategories]
   return all.filter(Boolean)
 })
 
@@ -614,9 +608,9 @@ function commit(movements: Movement[]) {
           </Select>
           {#if categoryError}
             <p class="text-xs text-destructive">{categoryError}</p>
-          {:else if form.category && !budgetCategories.includes(form.category)}
+          {:else if form.category && findCategory(financeState.categories, form.category)?.removed}
             <p class="text-xs text-muted-foreground">
-              Not in this month's budget. Add it in Budgets to reuse it.
+              This category was removed. Existing transactions keep it.
             </p>
           {/if}
         </div>

@@ -9,16 +9,23 @@ export interface Budget {
   categoryIcons?: Record<string, string>
 }
 
+export interface Category {
+  name: string
+  icon?: string
+  removed: boolean
+}
+
 export interface FinanceData {
   movements: Movement[]
   budgets: Budget[]
+  categories: Category[]
 }
 
 export interface AuditEntry {
   id: string
   timestamp: number
   description: string
-  snapshot: Pick<FinanceData, 'movements' | 'budgets'>
-  forwardSnapshot?: Pick<FinanceData, 'movements' | 'budgets'>
+  snapshot: Pick<FinanceData, 'movements' | 'budgets' | 'categories'>
+  forwardSnapshot?: Pick<FinanceData, 'movements' | 'budgets' | 'categories'>
   actionType: string
 }

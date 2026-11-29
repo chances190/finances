@@ -6,7 +6,7 @@ import SearchInput from '@/components/common/SearchInput.svelte'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { currentYM } from '@/domain/calculations'
-import { allCategoryNames, categoryOptionsForMonth } from '@/domain/categories'
+import { activeCategoryNames, visibleCategoryNames } from '@/domain/categories'
 import {
   accountForPaymentMethod,
   buildIncome,
@@ -127,11 +127,8 @@ const months = $derived.by(() => {
   return [...values].sort().reverse()
 })
 
-const allCategories = $derived(allCategoryNames(financeState.budgets, financeState.movements))
-
-function categoriesForMonth(month: string | null) {
-  return categoryOptionsForMonth(month ?? currentYM(), financeState.budgets)
-}
+const allCategories = $derived(visibleCategoryNames(financeState.categories))
+const quickAddCategories = $derived(activeCategoryNames(financeState.categories))
 
 const allCounterparties = $derived.by(() => {
   const names = new Set<string>()
@@ -378,7 +375,7 @@ function handleDelete(id: string) {
   <div class="tx-workspace">
     <div class="tx-workspace-main space-y-4">
       <div class="panel tx-quick-add p-3">
-        <SmartTransactionInput onAdd={handleSmartAdd} {categoriesForMonth} />
+        <SmartTransactionInput onAdd={handleSmartAdd} categories={quickAddCategories} />
       </div>
 
       <div class="tx-filter-bar">
@@ -429,7 +426,7 @@ function handleDelete(id: string) {
 
       <MovementLedger
         movements={filtered}
-        budgets={financeState.budgets}
+        categories={financeState.categories}
         {debtRowsById}
         {installmentsById}
         selectedId={selected?.id ?? null}

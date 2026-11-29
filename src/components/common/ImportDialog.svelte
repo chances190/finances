@@ -29,7 +29,7 @@ import {
   type MatchAction,
   planImport,
 } from '@/data/exchange/reconcile'
-import type { Budget } from '@/domain/entities'
+import type { Budget, Category } from '@/domain/entities'
 import {
   categoryOf,
   MOVEMENT_KIND_LABELS,
@@ -47,6 +47,7 @@ type SkippedInfo = {
 type PreviewData = {
   movements: Movement[]
   budgets: Budget[]
+  categories: Category[]
   plans: ImportPlan[]
   label: string
   fullBackup: boolean
@@ -127,6 +128,7 @@ async function handleFiles(files: File[]) {
   try {
     const movements: Movement[] = []
     const budgets: Budget[] = []
+    const categories: Category[] = []
     const skipped: SkippedInfo['entries'] = []
     let fullBackup = false
     let source: 'card' | 'bank' | undefined
@@ -150,6 +152,7 @@ async function handleFiles(files: File[]) {
         fullBackup = true
         movements.push(...result.data.movements)
         budgets.push(...result.data.budgets)
+        categories.push(...result.data.categories)
         skipped.push(
           ...result.skippedMovements.map((entry) => ({
             label: prefix(file, `transaction #${entry.index + 1}`),
@@ -185,6 +188,7 @@ async function handleFiles(files: File[]) {
     preview = {
       movements,
       budgets,
+      categories,
       plans: fullBackup ? [] : planImport(movements, financeState.movements),
       label: files.length === 1 ? files[0].name : `${files.length} files`,
       fullBackup,
@@ -210,7 +214,11 @@ function handleImport() {
   if (!commit) {
     finance.dispatch({
       type: 'IMPORT',
-      payload: { movements: preview.movements, budgets: preview.budgets },
+      payload: {
+        movements: preview.movements,
+        budgets: preview.budgets,
+        categories: preview.categories,
+      },
     })
   } else {
     if (commit.additions.length > 0) {

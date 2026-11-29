@@ -1,6 +1,6 @@
 import { addCurrency } from '../lib/currency'
 import { SES_ALPHA } from './constants'
-import type { Budget } from './entities'
+import type { Budget, FinanceData } from './entities'
 
 export const ACCOUNTS = [
   'checking',
@@ -91,10 +91,7 @@ export interface Movement {
   links?: string[]
 }
 
-export interface LedgerData {
-  movements: Movement[]
-  budgets: Budget[]
-}
+export type LedgerData = FinanceData
 
 export type BuildResult<T> = { ok: true; value: T } | { ok: false; reason: string }
 

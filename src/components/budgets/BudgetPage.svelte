@@ -14,6 +14,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { findCategory } from '@/domain/categories'
 import {
   addMonths,
   type BudgetRange,
@@ -57,6 +58,10 @@ const editingBudgetRange = $derived.by(() => {
   return ranges.find((range) => range.startMonth === startMonth)
 })
 const nextMonth = $derived(sorted.length > 0 ? addMonths(sorted[0].referenceMonth, 1) : currentYM())
+
+function categoryIcon(name: string) {
+  return resolveCategoryIcon(name, findCategory(financeState.categories, name)?.icon)
+}
 
 function openEdit(range: BudgetRange) {
   editingMonth = range.startMonth
@@ -131,12 +136,8 @@ function closeForm() {
           .sort(([a], [b]) => a.localeCompare(b)) as [category, value] (category)}
           <div class="flex items-center justify-between gap-2 text-xs">
             <span class="flex min-w-0 items-center gap-1.5 text-muted-foreground">
-              {#key resolveCategoryIcon(category, range.budget.categoryIcons?.[category])}
-                <HugeiconsIcon
-                  icon={resolveCategoryIcon(category, range.budget.categoryIcons?.[category])}
-                  size={12}
-                  class="size-3 shrink-0"
-                />
+              {#key categoryIcon(category)}
+                <HugeiconsIcon icon={categoryIcon(category)} size={12} class="size-3 shrink-0" />
               {/key}
               <span class="truncate">{category}</span>
             </span>
@@ -237,12 +238,9 @@ function closeForm() {
                     <span
                       class="flex items-center gap-1 rounded-[3px] bg-muted px-1.5 py-0.5 text-xs"
                     >
-                      {#key resolveCategoryIcon(category, range.budget.categoryIcons?.[category])}
+                      {#key categoryIcon(category)}
                         <HugeiconsIcon
-                          icon={resolveCategoryIcon(
-                            category,
-                            range.budget.categoryIcons?.[category],
-                          )}
+                          icon={categoryIcon(category)}
                           size={12}
                           class="size-3 shrink-0"
                         />

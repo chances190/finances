@@ -1,4 +1,5 @@
-import type { Budget } from '../domain/entities'
+import { normalizeCategoryData } from '../domain/categories'
+import type { Budget, Category } from '../domain/entities'
 import {
   ACCOUNTS,
   type Account,
@@ -34,6 +35,19 @@ function isObject(value: unknown): value is Record<string, unknown> {
 
 function isNonZeroFinite(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value !== 0
+}
+
+function parseCategory(value: unknown): Category | null {
+  if (!isObject(value)) return null
+  if (typeof value.name !== 'string' || value.name.trim() === '') return null
+  if (value.icon != null && (typeof value.icon !== 'string' || value.icon.trim() === ''))
+    return null
+  if (value.removed != null && typeof value.removed !== 'boolean') return null
+  return {
+    name: value.name.trim(),
+    ...(value.icon ? { icon: value.icon } : {}),
+    removed: value.removed === true,
+  }
 }
 
 function validateKind(movement: Movement): string | null {
@@ -312,8 +326,16 @@ export function validateLedgerData(value: unknown): LedgerValidationResult {
     else skippedBudgets += 1
   }
 
+  const categories: Category[] = []
+  if (Array.isArray(value.categories)) {
+    for (const entry of value.categories) {
+      const category = parseCategory(entry)
+      if (category) categories.push(category)
+    }
+  }
+
   return {
-    data: { movements: valid, budgets },
+    data: normalizeCategoryData({ movements: valid, budgets, categories }),
     skippedMovements,
     skippedBudgets,
   }

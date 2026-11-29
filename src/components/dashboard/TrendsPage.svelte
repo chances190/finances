@@ -257,7 +257,7 @@ const commitmentsChart = $derived(buildCommitmentsChart(commitmentsData, commitm
         </div>
       {:else}
         <div class="max-h-80 overflow-y-auto pr-1">
-          <BudgetActualList data={yearlyBudgetVsActual} />
+          <BudgetActualList data={yearlyBudgetVsActual} categories={financeState.categories} />
         </div>
       {/if}
     </div>

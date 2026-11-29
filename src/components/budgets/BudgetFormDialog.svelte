@@ -1,7 +1,7 @@
 <script lang="ts">
-import { Delete02Icon, PlusSignIcon } from '@hugeicons/core-free-icons'
+import { Delete02Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/svelte'
-import { tick, untrack } from 'svelte'
+import { untrack } from 'svelte'
 import ConfirmDialog from '@/components/common/ConfirmDialog.svelte'
 import FieldError from '@/components/common/FieldError.svelte'
 import { Button } from '@/components/ui/button'
@@ -16,9 +16,10 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { MoneyInput } from '@/components/ui/money-input'
 import { SegmentedControl } from '@/components/ui/segmented-control'
+import { findCategory } from '@/domain/categories'
 import type { Budget } from '@/domain/entities'
 import { addMonths } from '@/domain/ledger'
-import type { CategoryIconName } from '@/lib/category-icons'
+import { resolveCategoryIcon } from '@/lib/category-icons'
 import {
   addCurrency,
   formatCurrency,
@@ -26,6 +27,7 @@ import {
   parseCurrency,
   parseCurrencyStrict,
 } from '@/lib/currency'
+import { navigate } from '@/lib/router.svelte'
 import { finance } from '@/lib/stores/finance.svelte'
 import {
   type BudgetFormData,
@@ -34,7 +36,6 @@ import {
   monthsBetween,
   toBudget,
 } from './budget-form'
-import CategoryIconPicker from './CategoryIconPicker.svelte'
 
 interface PendingConflict {
   title: string
@@ -58,8 +59,8 @@ let { onOpenChange, onDelete, editingMonth, editingRange, existingBudget, nextMo
 
 const initial = untrack(() => ({
   form: existingBudget
-    ? formFromBudget(existingBudget)
-    : emptyBudget(nextMonth, finance.state.budgets),
+    ? formFromBudget(existingBudget, finance.state.categories)
+    : emptyBudget(nextMonth, finance.state.categories),
   rangeEnd: editingRange?.endMonth ?? nextMonth,
   isRange: editingRange ? editingRange.endMonth > editingRange.startMonth : false,
 }))
@@ -68,22 +69,9 @@ let form = $state<BudgetFormData>(initial.form)
 let rangeEnd = $state(initial.rangeEnd)
 let isRange = $state(initial.isRange)
 let pendingConflict = $state<PendingConflict | null>(null)
-let currentNames = $state<Record<string, string>>(
-  Object.fromEntries(Object.keys(initial.form.categoryLimits).map((name) => [name, name])),
-)
 let touched = $state({ month: false, rangeEnd: false, investmentRate: false })
-let nameDrafts = $state<Record<string, string>>(
-  Object.fromEntries(Object.keys(initial.form.categoryLimits).map((name) => [name, name])),
-)
-let nameTouched = $state<Record<string, boolean>>({})
 
-const categoryRows = $derived(
-  Object.keys(form.categoryLimits).sort((a, b) => {
-    if (!a) return 1
-    if (!b) return -1
-    return a.localeCompare(b)
-  }),
-)
+const categoryRows = $derived(Object.keys(form.categoryLimits).sort((a, b) => a.localeCompare(b)))
 const draftBudget = $derived(toBudget(form))
 const categoryTotal = $derived(
   Object.values(draftBudget.categoryLimits).reduce((sum, value) => addCurrency(sum, value), 0),
@@ -122,82 +110,13 @@ const emptyError = $derived(
     ? 'Set at least one limit or income.'
     : null,
 )
-function draftOf(name: string): string {
-  return nameDrafts[name] ?? name
+function categoryIcon(name: string) {
+  return resolveCategoryIcon(name, findCategory(finance.state.categories, name)?.icon)
 }
 
-function nameErrorFor(name: string): string | null {
-  const draft = draftOf(name).trim()
-  if (!draft) return 'Name is required'
-  if (draft !== name && draft in form.categoryLimits) return 'Category already exists'
-  return null
-}
-
-const hasNameErrors = $derived(categoryRows.some((name) => nameErrorFor(name) !== null))
-const canSubmit = $derived(
-  !monthError && !rangeEndError && !investmentRateError && !emptyError && !hasNameErrors,
-)
-
-async function addCategory() {
-  if ('' in form.categoryLimits) {
-    document.getElementById('budget-cat-new')?.focus()
-    return
-  }
-  form = { ...form, categoryLimits: { ...form.categoryLimits, '': '' } }
-  nameDrafts = { ...nameDrafts, '': '' }
-  nameTouched = { ...nameTouched, '': false }
-  await tick()
-  document.getElementById('budget-cat-new')?.focus()
-}
-
-function removeCategory(category: string) {
-  const next = { ...form.categoryLimits }
-  const icons = { ...form.categoryIcons }
-  delete next[category]
-  delete icons[category]
-  form = { ...form, categoryLimits: next, categoryIcons: icons }
-}
-
-function setCategoryIcon(category: string, name: CategoryIconName) {
-  form = { ...form, categoryIcons: { ...form.categoryIcons, [category]: name } }
-}
-
-function commitRename(oldName: string) {
-  const draft = draftOf(oldName).trim()
-  if (!draft || draft === oldName || draft in form.categoryLimits) return
-  renameCategory(oldName, draft)
-}
-
-function renameCategory(oldName: string, raw: string): boolean {
-  const name = raw.trim()
-  if (!name || name === oldName || name in form.categoryLimits) return false
-  const limits = { ...form.categoryLimits }
-  const icons = { ...form.categoryIcons }
-  limits[name] = limits[oldName]
-  delete limits[oldName]
-  if (oldName in icons) {
-    icons[name] = icons[oldName]
-    delete icons[oldName]
-  }
-  form = { ...form, categoryLimits: limits, categoryIcons: icons }
-  const next = { ...currentNames }
-  for (const [original, current] of Object.entries(next)) {
-    if (current === oldName) next[original] = name
-  }
-  currentNames = next
-  const drafts = { ...nameDrafts }
-  delete drafts[oldName]
-  drafts[name] = name
-  nameDrafts = drafts
-  return true
-}
+const canSubmit = $derived(!monthError && !rangeEndError && !investmentRateError && !emptyError)
 
 function commitSave(months: string[], toDelete: string[], budget: Budget) {
-  for (const [from, to] of Object.entries(currentNames)) {
-    if (from !== to) {
-      finance.dispatch({ type: 'RENAME_CATEGORY', payload: { from, to } })
-    }
-  }
   for (const month of months) {
     finance.dispatch({ type: 'UPSERT_BUDGET', payload: { ...budget, referenceMonth: month } })
   }
@@ -209,7 +128,6 @@ function commitSave(months: string[], toDelete: string[], budget: Budget) {
 
 function handleSave() {
   if (!canSubmit) return
-  for (const name of [...categoryRows]) commitRename(name)
   const budget = toBudget(form)
   const newMonths = isRange ? monthsBetween(form.referenceMonth, rangeEnd) : [form.referenceMonth]
   const oldRangeMonths = editingMonth
@@ -436,68 +354,46 @@ function handleSave() {
       </div>
 
       <div>
-        <div class="mb-2">
+        <div class="mb-2 flex items-baseline justify-between gap-2">
           <Label class="text-xs font-medium">Category Limits</Label>
+          <button
+            type="button"
+            class="text-[11px] text-muted-foreground hover:text-foreground"
+            onclick={() => {
+              onOpenChange(false)
+              navigate('/settings')
+            }}
+          >
+            Manage categories
+          </button>
         </div>
 
         <div class="mt-1 space-y-1.5">
           {#each categoryRows as cat (cat)}
-            <div class="space-y-1">
-              <div class="flex items-center gap-2">
-                <CategoryIconPicker
-                  category={cat}
-                  value={form.categoryIcons[cat]}
-                  onSelect={(name) => setCategoryIcon(cat, name)}
-                />
-                <Input
-                  id={`budget-cat-${cat || 'new'}`}
-                  value={draftOf(cat)}
-                  aria-label={`Category name ${cat}`}
-                  aria-invalid={Boolean(nameTouched[cat] && nameErrorFor(cat))}
-                  aria-describedby={nameTouched[cat] && nameErrorFor(cat)
-                    ? `budget-name-error-${cat.replace(/\s+/g, '-')}`
-                    : undefined}
-                  oninput={(event) => {
-                    nameDrafts = { ...nameDrafts, [cat]: event.currentTarget.value }
-                    nameTouched = { ...nameTouched, [cat]: true }
-                  }}
-                  onblur={() => {
-                    nameTouched = { ...nameTouched, [cat]: true }
-                    commitRename(cat)
-                  }}
-                  onkeydown={(event) => {
-                    if (event.key === 'Enter') {
-                      event.preventDefault()
-                      event.currentTarget.blur()
-                    }
-                  }}
-                  class="h-9 min-w-0 flex-1"
-                />
-                <MoneyInput
-                  placeholder="0"
-                  aria-label={`${cat} limit`}
-                  value={form.categoryLimits[cat] ?? ''}
-                  onValueChange={(limit) => {
-                    form = {
-                      ...form,
-                      categoryLimits: { ...form.categoryLimits, [cat]: limit },
-                    }
-                  }}
-                  class="w-24 shrink-0 text-right font-mono sm:w-28"
-                />
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  class="size-8 shrink-0 text-destructive hover:text-destructive sm:size-7"
-                  onclick={() => removeCategory(cat)}
-                  aria-label={`Remove category ${cat}`}
-                >
-                  <HugeiconsIcon icon={Delete02Icon} size={14} class="size-3.5" />
-                </Button>
-              </div>
-              <FieldError
-                id={`budget-name-error-${cat.replace(/\s+/g, '-')}`}
-                message={nameTouched[cat] ? nameErrorFor(cat) : null}
+            {@const category = findCategory(finance.state.categories, cat)}
+            <div class="flex items-center gap-2">
+              <span
+                class="grid size-8 shrink-0 place-items-center rounded-[4px] border border-border bg-card text-muted-foreground sm:size-7"
+              >
+                <HugeiconsIcon icon={categoryIcon(cat)} size={14} class="size-3.5" />
+              </span>
+              <span class="min-w-0 flex-1 truncate text-sm">
+                {cat}
+                {#if category?.removed}
+                  <span class="ml-1 text-xs text-muted-foreground">(removed)</span>
+                {/if}
+              </span>
+              <MoneyInput
+                placeholder="0"
+                aria-label={`${cat} limit`}
+                value={form.categoryLimits[cat] ?? ''}
+                onValueChange={(limit) => {
+                  form = {
+                    ...form,
+                    categoryLimits: { ...form.categoryLimits, [cat]: limit },
+                  }
+                }}
+                class="w-24 shrink-0 text-right font-mono sm:w-28"
               />
             </div>
           {/each}
@@ -512,10 +408,6 @@ function handleSave() {
             investments + meal voucher) by {formatCurrency(budgetOverage)}.
           </p>
         {/if}
-
-        <Button variant="outline" class="mt-2 w-full" onclick={addCategory}>
-          <HugeiconsIcon icon={PlusSignIcon} size={12} class="size-3.5" /> Add category
-        </Button>
       </div>
 
       {#if emptyError}

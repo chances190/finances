@@ -313,7 +313,7 @@ const paymentPie = $derived(buildPaymentPie(paymentMethodData, palette))
             No budget set for this month.
           </div>
         {:else}
-          <BudgetActualList data={budgetVsActualData} icons={budget?.categoryIcons} />
+          <BudgetActualList data={budgetVsActualData} categories={financeState.categories} />
         {/if}
       </div>
 

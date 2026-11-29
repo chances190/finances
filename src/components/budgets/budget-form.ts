@@ -1,6 +1,6 @@
-import { budgetCategoryNames, budgetForMonth } from '@/domain/categories'
+import { activeCategoryNames } from '@/domain/categories'
 import { DEFAULT_INVESTMENT_RATE } from '@/domain/constants'
-import type { Budget } from '@/domain/entities'
+import type { Budget, Category } from '@/domain/entities'
 import { addMonths } from '@/domain/ledger'
 import { formatPlainCurrency, parseCurrency } from '@/lib/currency'
 
@@ -10,7 +10,6 @@ export interface BudgetFormData {
   plannedMealVoucher: string
   investmentRate: string
   categoryLimits: Record<string, string>
-  categoryIcons: Record<string, string>
 }
 
 export function formatPercent(rate: number): string {
@@ -21,35 +20,23 @@ export function parsePercent(value: string): number {
   return Math.min(100, Math.max(0, parseCurrency(value))) / 100
 }
 
-export function emptyBudget(refMonth: string, budgets: Budget[]): BudgetFormData {
-  const source = budgetForMonth(refMonth, budgets)
+export function emptyBudget(refMonth: string, categories: Category[]): BudgetFormData {
   const categoryLimits: Record<string, string> = {}
-  const categoryIcons: Record<string, string> = {}
-  if (source) {
-    for (const name of budgetCategoryNames(source)) {
-      categoryLimits[name] = ''
-      const icon = source.categoryIcons?.[name]
-      if (icon) categoryIcons[name] = icon
-    }
-  }
+  for (const name of activeCategoryNames(categories)) categoryLimits[name] = ''
   return {
     referenceMonth: refMonth,
     plannedIncome: '',
     plannedMealVoucher: '',
     investmentRate: formatPercent(DEFAULT_INVESTMENT_RATE),
     categoryLimits,
-    categoryIcons,
   }
 }
 
 export function toBudget(data: BudgetFormData): Budget {
   const limits: Record<string, number> = {}
   for (const [category, value] of Object.entries(data.categoryLimits)) {
-    limits[category] = parseCurrency(value)
-  }
-  const icons: Record<string, string> = {}
-  for (const [category, icon] of Object.entries(data.categoryIcons)) {
-    if (category in limits && icon) icons[category] = icon
+    const limit = parseCurrency(value)
+    if (limit > 0) limits[category] = limit
   }
   return {
     referenceMonth: data.referenceMonth,
@@ -57,17 +44,14 @@ export function toBudget(data: BudgetFormData): Budget {
     plannedMealVoucher: parseCurrency(data.plannedMealVoucher),
     investmentRate: parsePercent(data.investmentRate),
     categoryLimits: limits,
-    ...(Object.keys(icons).length > 0 ? { categoryIcons: icons } : {}),
   }
 }
 
-export function formFromBudget(budget: Budget): BudgetFormData {
+export function formFromBudget(budget: Budget, categories: Category[]): BudgetFormData {
   const limits: Record<string, string> = {}
-  const categoryIcons: Record<string, string> = {}
+  for (const name of activeCategoryNames(categories)) limits[name] = ''
   for (const [category, value] of Object.entries(budget.categoryLimits)) {
-    limits[category] = value === 0 ? '' : formatPlainCurrency(value)
-    const icon = budget.categoryIcons?.[category]
-    if (icon) categoryIcons[category] = icon
+    if (value > 0) limits[category] = formatPlainCurrency(value)
   }
   return {
     referenceMonth: budget.referenceMonth,
@@ -75,7 +59,6 @@ export function formFromBudget(budget: Budget): BudgetFormData {
     plannedMealVoucher: formatPlainCurrency(budget.plannedMealVoucher),
     investmentRate: formatPercent(budget.investmentRate),
     categoryLimits: limits,
-    categoryIcons,
   }
 }
 

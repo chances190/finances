@@ -1,5 +1,7 @@
 <script lang="ts">
 import { HugeiconsIcon } from '@hugeicons/svelte'
+import { findCategory } from '@/domain/categories'
+import type { Category } from '@/domain/entities'
 import { resolveCategoryIcon } from '@/lib/category-icons'
 import { formatCurrency } from '@/lib/currency'
 
@@ -11,10 +13,10 @@ interface Row {
 
 interface Props {
   data: Row[]
-  icons?: Record<string, string>
+  categories?: Category[]
 }
 
-let { data, icons = {} }: Props = $props()
+let { data, categories = [] }: Props = $props()
 
 const rows = $derived([...data].sort((a, b) => b.actual - a.actual || b.budgeted - a.budgeted))
 const scaleMax = $derived(Math.max(1, ...rows.map((row) => Math.max(row.budgeted, row.actual, 0))))
@@ -27,7 +29,7 @@ function differenceLabel(value: number): string {
 
 <ul class="divide-y divide-border/60">
   {#each rows as row (row.category)}
-    {@const icon = resolveCategoryIcon(row.category, icons[row.category])}
+    {@const icon = resolveCategoryIcon(row.category, findCategory(categories, row.category)?.icon)}
     {@const over = row.budgeted > 0 && row.actual > row.budgeted + 0.004}
     {@const pct = row.budgeted > 0 ? Math.round((row.actual / row.budgeted) * 100) : null}
     {@const spentWidth = (row.actual / scaleMax) * 100}

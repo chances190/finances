@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { localYMD } from '@/domain/calculations'
 import type { PaymentMethod } from '@/domain/ledger'
 import { formatCurrency } from '@/lib/currency'
-import { detectDateMonth, parseSmartInput } from '@/lib/parseSmartInput'
+import { parseSmartInput } from '@/lib/parseSmartInput'
 
 type ParsedRow = {
   description: string
@@ -18,14 +18,13 @@ type ParsedRow = {
 
 interface Props {
   onAdd: (parsed: ParsedRow) => void
-  categoriesForMonth: (month: string | null) => string[]
+  categories: string[]
 }
 
-let { onAdd, categoriesForMonth }: Props = $props()
+let { onAdd, categories }: Props = $props()
 
 let raw = $state('')
 
-const categories = $derived(categoriesForMonth(detectDateMonth(raw)))
 const parsed = $derived(parseSmartInput(raw, categories))
 const canAdd = $derived(raw.trim() !== '' && !parsed.error && parsed.amount !== null)
 

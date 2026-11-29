@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import { findCategory } from '../domain/categories'
 import type { Budget } from '../domain/entities'
 import { buildPurchase, outstanding, paceByMonth, voucherBalance } from '../domain/ledger'
 import { normalizeFinanceData } from './migration'
@@ -123,5 +124,65 @@ describe('normalizeFinanceData', () => {
   test('rejects data that is neither shape', () => {
     expect(() => normalizeFinanceData({})).toThrow()
     expect(() => normalizeFinanceData(null)).toThrow()
+  })
+
+  test('derives categories, migrates icons, and drops zero limits', () => {
+    const purchase = buildPurchase({
+      id: 'p1',
+      date: '2026-11-01',
+      description: 'Dinner',
+      amount: 100,
+      category: 'Food',
+      account: 'card',
+    })
+    if (!purchase.ok) throw new Error(purchase.reason)
+
+    const result = normalizeFinanceData({
+      movements: purchase.value,
+      budgets: [
+        {
+          ...budget,
+          categoryLimits: { Food: 500, Empty: 0 },
+          categoryIcons: { Food: 'food', Empty: 'tag' },
+        },
+      ],
+    })
+
+    expect(result.data.budgets[0].categoryLimits).toEqual({ Food: 500 })
+    expect(result.data.budgets[0].categoryIcons).toBeUndefined()
+    expect(findCategory(result.data.categories, 'Food')?.icon).toBe('food')
+    expect(findCategory(result.data.categories, 'Empty')).toBeUndefined()
+    expect(findCategory(result.data.categories, 'Income')).toBeDefined()
+    expect(findCategory(result.data.categories, 'Other')).toBeDefined()
+  })
+
+  test('preserves removed categories and merges case variants', () => {
+    const result = normalizeFinanceData({
+      movements: [
+        {
+          id: 'p1',
+          date: '2026-11-01',
+          kind: 'purchase',
+          description: 'Dinner',
+          postings: [
+            { account: 'expense', amount: 100, category: 'food' },
+            { account: 'checking', amount: -100 },
+          ],
+        },
+      ],
+      budgets: [
+        {
+          ...budget,
+          categoryLimits: { Food: 50, food: 70 },
+        },
+      ],
+      categories: [{ name: 'Food', icon: 'food', removed: true }],
+    })
+
+    expect(result.data.budgets[0].categoryLimits).toEqual({ Food: 120 })
+    expect(
+      result.data.categories.filter((category) => category.name.toLowerCase() === 'food'),
+    ).toHaveLength(1)
+    expect(findCategory(result.data.categories, 'Food')?.removed).toBe(true)
   })
 })

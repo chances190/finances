@@ -3,7 +3,8 @@ import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/svelte'
 import { createWindowVirtualizer } from '@tanstack/svelte-virtual'
 import { untrack } from 'svelte'
 import { Badge } from '@/components/ui/badge'
-import type { Budget } from '@/domain/entities'
+import { findCategory } from '@/domain/categories'
+import type { Category } from '@/domain/entities'
 import type { InstallmentInfo, Movement, OutstandingMovement } from '@/domain/ledger'
 import { categoryOf, grossPurchaseAmount, monthRelation, movementMonth } from '@/domain/ledger'
 import { resolveCategoryIcon } from '@/lib/category-icons'
@@ -23,7 +24,7 @@ import PaymentBadge from './PaymentBadge.svelte'
 
 interface Props {
   movements: Movement[]
-  budgets: Budget[]
+  categories: Category[]
   debtRowsById: Map<string, OutstandingMovement[]>
   installmentsById: Map<string, InstallmentInfo>
   selectedId: string | null
@@ -34,7 +35,7 @@ interface Props {
 
 let {
   movements,
-  budgets,
+  categories,
   debtRowsById,
   installmentsById,
   selectedId,
@@ -49,14 +50,8 @@ interface Group {
   total: number
 }
 
-const budgetByMonth = $derived(new Map(budgets.map((budget) => [budget.referenceMonth, budget])))
-
-function iconFor(movement: Movement, category: string | undefined): IconSvgElement {
-  const month = movement.date.slice(0, 7)
-  return resolveCategoryIcon(
-    category ?? '',
-    budgetByMonth.get(month)?.categoryIcons?.[category ?? ''],
-  )
+function iconFor(category: string | undefined): IconSvgElement {
+  return resolveCategoryIcon(category ?? '', findCategory(categories, category ?? '')?.icon)
 }
 
 function dateLabel(date: string): string {
@@ -202,7 +197,7 @@ function groupKey(index: number): string | number {
               {@const installment = installmentsById.get(movement.id)}
               {@const debtRows = debtRowsById.get(movement.id) ?? []}
               {@const detail = debtSummaryOf(movement, debtRows) || detailOf(movement, debtRows)}
-              {@const Icon = iconFor(movement, category)}
+              {@const Icon = iconFor(category)}
               {@const payVar = paymentColorForMovement(movement)}
               <button
                 type="button"
@@ -279,7 +274,7 @@ function groupKey(index: number): string | number {
               {@const installment = installmentsById.get(movement.id)}
               {@const debtRows = debtRowsById.get(movement.id) ?? []}
               {@const detail = debtSummaryOf(movement, debtRows) || detailOf(movement, debtRows)}
-              {@const Icon = iconFor(movement, category)}
+              {@const Icon = iconFor(category)}
               {@const payVar = paymentColorForMovement(movement)}
               <button
                 type="button"

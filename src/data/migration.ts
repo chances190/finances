@@ -109,6 +109,7 @@ export function normalizeFinanceData(value: unknown): LedgerValidationResult {
     return validateLedgerData({
       movements: value.movements,
       budgets: Array.isArray(value.budgets) ? value.budgets : [],
+      categories: Array.isArray(value.categories) ? value.categories : [],
     })
   }
 

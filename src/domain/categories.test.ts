@@ -1,6 +1,11 @@
 import { describe, expect, test } from 'bun:test'
-import { allCategoryNames, budgetForMonth, categoryOptionsForMonth } from './categories'
-import type { Budget } from './entities'
+import {
+  activeCategoryNames,
+  categoryUsage,
+  findCategory,
+  visibleCategoryNames,
+} from './categories'
+import type { Budget, Category } from './entities'
 import { buildPurchase, type Movement } from './ledger'
 
 function budget(referenceMonth: string, categoryLimits: Record<string, number>): Budget {
@@ -13,9 +18,9 @@ function budget(referenceMonth: string, categoryLimits: Record<string, number>):
   }
 }
 
-function movement(category: string): Movement {
+function movement(id: string, category: string): Movement {
   const result = buildPurchase({
-    id: `p-${category}`,
+    id,
     date: '2026-11-01',
     description: 'x',
     amount: 10,
@@ -26,52 +31,32 @@ function movement(category: string): Movement {
   return result.value[0]
 }
 
-const budgets = [budget('2026-09', { Food: 500, Rent: 1500 }), budget('2026-10', { Food: 600 })]
+const categories: Category[] = [
+  { name: 'Food', icon: 'food', removed: false },
+  { name: 'Travel', icon: 'travel', removed: true },
+  { name: 'Income', removed: false },
+]
 
-describe('budgetForMonth', () => {
-  test('uses the budget of the requested month', () => {
-    expect(budgetForMonth('2026-09', budgets)?.referenceMonth).toBe('2026-09')
+describe('category registry', () => {
+  test('lists active categories alphabetically', () => {
+    expect(activeCategoryNames(categories)).toEqual(['Food', 'Income'])
   })
 
-  test('falls back to the latest budget when the month has none', () => {
-    expect(budgetForMonth('2025-03', budgets)?.referenceMonth).toBe('2026-10')
-    expect(budgetForMonth('2026-12', budgets)?.referenceMonth).toBe('2026-10')
+  test('lists active and removed categories for filters', () => {
+    expect(visibleCategoryNames(categories)).toEqual(['Food', 'Income', 'Travel'])
   })
 
-  test('returns null without budgets', () => {
-    expect(budgetForMonth('2026-10', [])).toBeNull()
-  })
-})
-
-describe('categoryOptionsForMonth', () => {
-  test('offers exactly the categories of the month budget', () => {
-    expect(categoryOptionsForMonth('2026-09', budgets)).toEqual(['Food', 'Rent'])
+  test('finds categories case-insensitively', () => {
+    expect(findCategory(categories, 'food')?.name).toBe('Food')
   })
 
-  test('new events in the current month use the current budget', () => {
-    expect(categoryOptionsForMonth('2026-10', budgets)).toEqual(['Food'])
-  })
+  test('counts posting references and budget months', () => {
+    const data = {
+      movements: [movement('p1', 'Food'), movement('p2', 'Food')],
+      budgets: [budget('2026-11', { Food: 100 }), budget('2026-12', { Food: 0 })],
+      categories,
+    }
 
-  test('with no budgets at all, offers no categories', () => {
-    expect(categoryOptionsForMonth('2026-10', [])).toEqual([])
-  })
-
-  test('a budget with a zeroed category still exposes it', () => {
-    expect(categoryOptionsForMonth('2026-10', [budget('2026-10', { Food: 0 })])).toEqual(['Food'])
-  })
-})
-
-describe('allCategoryNames', () => {
-  test('unions every budget with every posting category, sorted', () => {
-    expect(
-      allCategoryNames(
-        [budget('2025-01', { Rent: 1 }), budget('2026-10', { Food: 1 })],
-        [movement('Christmas gift')],
-      ),
-    ).toEqual(['Christmas gift', 'Food', 'Rent'])
-  })
-
-  test('keeps categories that no budget mentions', () => {
-    expect(allCategoryNames([], [movement('Family')])).toEqual(['Family'])
+    expect(categoryUsage(data, 'food')).toEqual({ entries: 2, budgets: 1 })
   })
 })

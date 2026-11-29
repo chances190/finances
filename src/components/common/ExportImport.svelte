@@ -11,7 +11,11 @@ import { finance } from '@/lib/stores/finance.svelte'
     size="xs"
     title="Complete backup of transactions, settlements, and budgets"
     onclick={() =>
-      exportJSON({ movements: finance.state.movements, budgets: finance.state.budgets })}
+      exportJSON({
+        movements: finance.state.movements,
+        budgets: finance.state.budgets,
+        categories: finance.state.categories,
+      })}
   >
     Export full backup (.json)
   </Button>

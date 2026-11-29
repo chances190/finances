@@ -1,40 +1,315 @@
-import type { Budget } from './entities'
+import type { Budget, Category, FinanceData } from './entities'
 import type { Movement } from './ledger'
 
-export function monthOf(date: string): string {
-  return date.slice(0, 7)
+export const RESERVED_CATEGORY_NAMES = ['Income', 'Other'] as const
+
+export function categoryKey(name: string): string {
+  return name.trim().toLocaleLowerCase()
 }
 
-export function budgetCategoryNames(budget: Budget): string[] {
-  return Object.keys(budget.categoryLimits).sort((a, b) => a.localeCompare(b))
+export function isReservedCategory(name: string): boolean {
+  const key = categoryKey(name)
+  return RESERVED_CATEGORY_NAMES.some((reserved) => categoryKey(reserved) === key)
 }
 
-function latestBudget(budgets: Budget[]): Budget | null {
-  let latest: Budget | null = null
-  for (const budget of budgets) {
-    if (latest === null || budget.referenceMonth > latest.referenceMonth) latest = budget
+export function findCategory(categories: readonly Category[], name: string): Category | undefined {
+  const key = categoryKey(name)
+  return categories.find((category) => categoryKey(category.name) === key)
+}
+
+export function activeCategoryNames(categories: readonly Category[]): string[] {
+  return categories
+    .filter((category) => !category.removed)
+    .map((category) => category.name)
+    .sort((a, b) => a.localeCompare(b))
+}
+
+export function visibleCategoryNames(categories: readonly Category[]): string[] {
+  return categories.map((category) => category.name).sort((a, b) => a.localeCompare(b))
+}
+
+export function categoryUsage(
+  data: FinanceData,
+  name: string,
+): { entries: number; budgets: number } {
+  const key = categoryKey(name)
+  let entries = 0
+  for (const movement of data.movements) {
+    entries += movement.postings.filter(
+      (posting) => posting.category && categoryKey(posting.category) === key,
+    ).length
   }
-  return latest
+  const budgetCount = data.budgets.filter((budget) =>
+    Object.entries(budget.categoryLimits).some(
+      ([category, value]) => value > 0 && categoryKey(category) === key,
+    ),
+  ).length
+  return { entries, budgets: budgetCount }
 }
 
-export function budgetForMonth(month: string, budgets: Budget[]): Budget | null {
-  return budgets.find((budget) => budget.referenceMonth === month) ?? latestBudget(budgets)
-}
+export function normalizeCategoryData(data: FinanceData): FinanceData {
+  const byKey = new Map<string, Category>()
 
-export function categoryOptionsForMonth(month: string, budgets: Budget[]): string[] {
-  const budget = budgetForMonth(month, budgets)
-  return budget ? budgetCategoryNames(budget) : []
-}
-
-export function allCategoryNames(budgets: Budget[], movements: Movement[]): string[] {
-  const names = new Set<string>()
-  for (const budget of budgets) {
-    for (const name of budgetCategoryNames(budget)) names.add(name)
+  for (const category of data.categories ?? []) {
+    const name = category.name.trim()
+    if (!name) continue
+    const key = categoryKey(name)
+    if (byKey.has(key)) continue
+    const reserved = RESERVED_CATEGORY_NAMES.find((candidate) => categoryKey(candidate) === key)
+    byKey.set(key, {
+      name: reserved ?? name,
+      ...(category.icon ? { icon: category.icon } : {}),
+      removed: !reserved && category.removed === true,
+    })
   }
-  for (const movement of movements) {
-    for (const posting of movement.postings) {
-      if (posting.category) names.add(posting.category)
+
+  for (const reserved of RESERVED_CATEGORY_NAMES) {
+    if (!byKey.has(categoryKey(reserved))) {
+      byKey.set(categoryKey(reserved), { name: reserved, removed: false })
     }
   }
-  return [...names].sort()
+
+  function register(raw: string): string {
+    const name = raw.trim()
+    const key = categoryKey(name)
+    const existing = byKey.get(key)
+    if (existing) return existing.name
+    byKey.set(key, { name, removed: false })
+    return name
+  }
+
+  let movementsChanged = false
+  const movements = data.movements.map((movement) => {
+    let changed = false
+    const postings = movement.postings.map((posting) => {
+      if (!posting.category) return posting
+      const name = register(posting.category)
+      if (name === posting.category) return posting
+      changed = true
+      return { ...posting, category: name }
+    })
+    if (!changed) return movement
+    movementsChanged = true
+    return { ...movement, postings }
+  })
+
+  let budgetsChanged = false
+  const budgets = data.budgets.map((budget) => {
+    const limits: Record<string, number> = {}
+    let changed = Boolean(budget.categoryIcons)
+    for (const [raw, value] of Object.entries(budget.categoryLimits)) {
+      if (!(value > 0) || !Number.isFinite(value)) {
+        changed = true
+        continue
+      }
+      const name = register(raw)
+      if (name !== raw) changed = true
+      const current = limits[name]
+      if (current === undefined) limits[name] = value
+      else {
+        limits[name] = current + value
+        changed = true
+      }
+    }
+    if (Object.keys(limits).length !== Object.keys(budget.categoryLimits).length) changed = true
+    if (!changed) return budget
+    budgetsChanged = true
+    const next = { ...budget, categoryLimits: limits }
+    delete next.categoryIcons
+    return next
+  })
+
+  for (const budget of data.budgets) {
+    for (const [raw, icon] of Object.entries(budget.categoryIcons ?? {})) {
+      if (!icon) continue
+      const key = categoryKey(raw)
+      const category = byKey.get(key)
+      if (category && !category.icon) byKey.set(key, { ...category, icon })
+    }
+  }
+
+  const referenced = new Set<string>()
+  for (const movement of movements) {
+    for (const posting of movement.postings) {
+      if (posting.category) referenced.add(categoryKey(posting.category))
+    }
+  }
+  for (const budget of budgets) {
+    for (const [name, value] of Object.entries(budget.categoryLimits)) {
+      if (value > 0) referenced.add(categoryKey(name))
+    }
+  }
+
+  const categories = [...byKey.values()].filter(
+    (category) =>
+      !category.removed ||
+      isReservedCategory(category.name) ||
+      referenced.has(categoryKey(category.name)),
+  )
+
+  return {
+    movements: movementsChanged ? movements : data.movements,
+    budgets: budgetsChanged ? budgets : data.budgets,
+    categories,
+  }
+}
+
+export function createCategory(data: FinanceData, name: string, icon?: string): FinanceData {
+  const current = normalizeCategoryData(data)
+  const nextName = name.trim()
+  if (!nextName) return current
+  const existing = findCategory(current.categories, nextName)
+  if (!existing) {
+    return normalizeCategoryData({
+      ...current,
+      categories: [
+        ...current.categories,
+        { name: nextName, ...(icon ? { icon } : {}), removed: false },
+      ],
+    })
+  }
+  if (!existing.removed) return current
+  return normalizeCategoryData({
+    ...current,
+    categories: current.categories.map((category) =>
+      category === existing ? { ...category, removed: false, ...(icon ? { icon } : {}) } : category,
+    ),
+  })
+}
+
+export function removeCategory(data: FinanceData, name: string): FinanceData {
+  const current = normalizeCategoryData(data)
+  const category = findCategory(current.categories, name)
+  if (!category || category.removed || isReservedCategory(category.name)) return current
+  return normalizeCategoryData({
+    ...current,
+    categories: current.categories.map((candidate) =>
+      candidate === category ? { ...candidate, removed: true } : candidate,
+    ),
+  })
+}
+
+export function useCategoryAgain(data: FinanceData, name: string): FinanceData {
+  const current = normalizeCategoryData(data)
+  const category = findCategory(current.categories, name)
+  if (!category?.removed) return current
+  return normalizeCategoryData({
+    ...current,
+    categories: current.categories.map((candidate) =>
+      candidate === category ? { ...candidate, removed: false } : candidate,
+    ),
+  })
+}
+
+export function setCategoryIcon(data: FinanceData, name: string, icon: string): FinanceData {
+  const current = normalizeCategoryData(data)
+  const category = findCategory(current.categories, name)
+  if (!category) return current
+  const nextIcon = icon.trim()
+  return normalizeCategoryData({
+    ...current,
+    categories: current.categories.map((candidate) =>
+      candidate === category
+        ? {
+            name: candidate.name,
+            removed: candidate.removed,
+            ...(nextIcon ? { icon: nextIcon } : {}),
+          }
+        : candidate,
+    ),
+  })
+}
+
+function rewriteReferences(
+  data: FinanceData,
+  fromName: string,
+  toName: string,
+): { movements: Movement[]; budgets: Budget[] } {
+  const fromKey = categoryKey(fromName)
+  const movements = data.movements.map((movement) => {
+    let changed = false
+    const postings = movement.postings.map((posting) => {
+      if (!posting.category || categoryKey(posting.category) !== fromKey) return posting
+      changed = true
+      return { ...posting, category: toName }
+    })
+    return changed ? { ...movement, postings } : movement
+  })
+  const budgets = data.budgets.map((budget) => {
+    const limits: Record<string, number> = {}
+    let changed = false
+    for (const [name, value] of Object.entries(budget.categoryLimits)) {
+      if (!(value > 0)) {
+        changed = true
+        continue
+      }
+      if (categoryKey(name) === fromKey) {
+        limits[toName] = (limits[toName] ?? 0) + value
+        changed = true
+      } else {
+        limits[name] = (limits[name] ?? 0) + value
+      }
+    }
+    return changed ? { ...budget, categoryLimits: limits } : budget
+  })
+  return { movements, budgets }
+}
+
+export function renameCategory(data: FinanceData, from: string, to: string): FinanceData {
+  const current = normalizeCategoryData(data)
+  const source = findCategory(current.categories, from)
+  if (!source || isReservedCategory(source.name)) return current
+  const nextName = to.trim()
+  if (!nextName) return current
+  const target = findCategory(current.categories, nextName)
+  if (target && target !== source) return mergeCategories(current, source.name, target.name)
+  if (nextName === source.name) return current
+  const rewritten = rewriteReferences(current, source.name, nextName)
+  return normalizeCategoryData({
+    ...current,
+    ...rewritten,
+    categories: current.categories.map((category) =>
+      category === source ? { ...category, name: nextName } : category,
+    ),
+  })
+}
+
+export function mergeCategories(data: FinanceData, from: string, to: string): FinanceData {
+  const current = normalizeCategoryData(data)
+  const source = findCategory(current.categories, from)
+  const target = findCategory(current.categories, to)
+  if (!source || !target || source === target) return current
+  if (isReservedCategory(source.name) || isReservedCategory(target.name)) return current
+
+  const rewritten = rewriteReferences(current, source.name, target.name)
+  const budgetLimits = rewritten.budgets.map((budget) => {
+    const limits: Record<string, number> = {}
+    for (const [name, value] of Object.entries(budget.categoryLimits)) {
+      if (!(value > 0)) continue
+      if (categoryKey(name) === categoryKey(target.name)) {
+        limits[target.name] = (limits[target.name] ?? 0) + value
+      } else {
+        limits[name] = (limits[name] ?? 0) + value
+      }
+    }
+    return { ...budget, categoryLimits: limits }
+  })
+  const icon = target.icon ?? source.icon
+  const categories = current.categories
+    .filter((category) => category !== source)
+    .map((category) =>
+      category === target
+        ? {
+            name: category.name,
+            removed: false,
+            ...(icon ? { icon } : {}),
+          }
+        : category,
+    )
+
+  return normalizeCategoryData({
+    movements: rewritten.movements,
+    budgets: budgetLimits,
+    categories,
+  })
 }

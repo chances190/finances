@@ -24,6 +24,7 @@ import {
 } from '@/data/sync/googleIdentity'
 import { loadDirty, loadSyncMeta, saveDirty, saveSyncMeta } from '@/data/sync/meta'
 import type { DriveFileMeta, SyncConflict, SyncMeta, SyncStatus } from '@/data/sync/types'
+import { isReservedCategory } from '@/domain/categories'
 import type { Budget, FinanceData } from '@/domain/entities'
 import type { Movement } from '@/domain/ledger'
 import { finance } from './finance.svelte'
@@ -41,12 +42,24 @@ let changeSeq = 0
 let syncing = false
 let retry = false
 let debounce: number | null = null
-let remoteArrays: { movements: Movement[]; budgets: Budget[] } | null = null
-let initialArrays: { movements: Movement[]; budgets: Budget[] } | null = null
+let remoteArrays: {
+  movements: Movement[]
+  budgets: Budget[]
+  categories: FinanceData['categories']
+} | null = null
+let initialArrays: {
+  movements: Movement[]
+  budgets: Budget[]
+  categories: FinanceData['categories']
+} | null = null
 let started = false
 
 function isEmpty(data: FinanceData): boolean {
-  return data.movements.length === 0 && data.budgets.length === 0
+  return (
+    data.movements.length === 0 &&
+    data.budgets.length === 0 &&
+    data.categories.every((category) => isReservedCategory(category.name))
+  )
 }
 
 function serializeWhenIdle(data: FinanceData): Promise<string> {
@@ -98,11 +111,16 @@ function currentData(): FinanceData {
   return {
     movements: finance.state.movements,
     budgets: finance.state.budgets,
+    categories: finance.state.categories,
   }
 }
 
 function applyRemote(data: FinanceData, file: DriveFileMeta, hash: string | null) {
-  remoteArrays = { movements: data.movements, budgets: data.budgets }
+  remoteArrays = {
+    movements: data.movements,
+    budgets: data.budgets,
+    categories: data.categories,
+  }
   finance.dispatch({ type: 'APPLY_REMOTE', payload: data })
   updateMeta({
     fileId: file.id,
@@ -394,15 +412,28 @@ export function startSync(): () => void {
       const loaded = finance.state.loaded
       const movements = finance.state.movements
       const budgets = finance.state.budgets
+      const categories = finance.state.categories
       if (!loaded) return
       const previous = initialArrays
-      initialArrays = { movements, budgets }
+      initialArrays = { movements, budgets, categories }
       if (!previous) return
-      if (previous.movements === movements && previous.budgets === budgets) return
+      if (
+        previous.movements === movements &&
+        previous.budgets === budgets &&
+        previous.categories === categories
+      ) {
+        return
+      }
       if (remoteArrays) {
         const applied = remoteArrays
         remoteArrays = null
-        if (applied.movements === movements && applied.budgets === budgets) return
+        if (
+          applied.movements === movements &&
+          applied.budgets === budgets &&
+          applied.categories === categories
+        ) {
+          return
+        }
       }
       changeSeq += 1
       if (!dirty) updateDirty(true)

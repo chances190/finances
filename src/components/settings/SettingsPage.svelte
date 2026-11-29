@@ -1,5 +1,6 @@
 <script lang="ts">
 import DataSettings from '@/components/common/DataSettings.svelte'
+import CategoriesSettings from '@/components/settings/CategoriesSettings.svelte'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import {
   type Accent,
@@ -74,7 +75,7 @@ function setInk(value: InkAccent) {
 <div class="space-y-4">
   <div>
     <h2 class="text-lg font-semibold text-foreground">Settings</h2>
-    <p class="text-xs text-muted-foreground">Appearance and colour</p>
+    <p class="text-xs text-muted-foreground">Appearance, categories, and data</p>
   </div>
 
   <section class="panel space-y-5 p-4 sm:p-5">
@@ -152,6 +153,8 @@ function setInk(value: InkAccent) {
       </div>
     {/if}
   </section>
+
+  <CategoriesSettings />
 
   <section class="panel space-y-3 p-4 sm:p-5">
     <div>
