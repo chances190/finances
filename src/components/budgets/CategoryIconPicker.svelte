@@ -23,8 +23,9 @@ const resolvedIcon = $derived(resolveCategoryIcon(category, value))
 
 <Popover bind:open>
   <PopoverTrigger
-    class="grid size-8 shrink-0 place-items-center rounded-[4px] border border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground sm:size-7"
+    class="grid size-8 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring sm:size-7"
     aria-label={`Choose icon for ${category}`}
+    title="Change icon"
   >
     {#key resolvedIcon}
       <HugeiconsIcon icon={resolvedIcon} size={14} />

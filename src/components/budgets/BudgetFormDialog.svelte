@@ -375,10 +375,8 @@ function handleSave() {
           {#each categoryRows as cat (cat)}
             {@const category = findCategory(finance.state.categories, cat)}
             <div class="flex items-center gap-2">
-              <span
-                class="grid size-8 shrink-0 place-items-center rounded-[4px] border border-border bg-card text-muted-foreground sm:size-7"
-              >
-                <HugeiconsIcon icon={categoryIcon(cat)} size={14} class="size-3.5" />
+              <span class="grid size-8 shrink-0 place-items-center text-muted-foreground sm:size-7">
+                <HugeiconsIcon icon={categoryIcon(cat)} size={16} class="size-4" />
               </span>
               <span class="min-w-0 flex-1 truncate text-sm">
                 {cat}
