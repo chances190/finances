@@ -15,10 +15,9 @@ export interface NavItem {
 
 export const navItems: NavItem[] = [
   { path: '/', label: 'Transactions', icon: 'transactions' },
-  { path: '/budgets', label: 'Budgets', icon: 'budgets' },
   { path: '/debts', label: 'Debts', icon: 'debts' },
+  { path: '/budgets', label: 'Planning', icon: 'budgets' },
   { path: '/dashboard', label: 'Dashboard', icon: 'dashboard' },
-  { path: '/yearly', label: 'Trends', icon: 'trends' },
   { path: '/history', label: 'History', icon: 'history' },
   { path: '/settings', label: 'Settings', icon: 'settings' },
 ]

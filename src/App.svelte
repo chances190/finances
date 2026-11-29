@@ -3,7 +3,6 @@ import { onMount } from 'svelte'
 import BudgetPage from '@/components/budgets/BudgetPage.svelte'
 import AuditLogPanel from '@/components/common/AuditLogPanel.svelte'
 import DashboardPage from '@/components/dashboard/DashboardPage.svelte'
-import TrendsPage from '@/components/dashboard/TrendsPage.svelte'
 import DebtPage from '@/components/debts/DebtPage.svelte'
 import SettingsPage from '@/components/settings/SettingsPage.svelte'
 import BrandMark from '@/components/shell/BrandMark.svelte'
@@ -129,7 +128,7 @@ onMount(() => {
       {:else if router.path === '/dashboard'}
         <DashboardPage />
       {:else if router.path === '/yearly'}
-        <TrendsPage />
+        <DashboardPage />
       {:else if router.path === '/history'}
         <AuditLogPanel />
       {:else if router.path === '/settings'}

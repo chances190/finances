@@ -27,7 +27,6 @@ import {
   parseCurrency,
   parseCurrencyStrict,
 } from '@/lib/currency'
-import { navigate } from '@/lib/router.svelte'
 import { finance } from '@/lib/stores/finance.svelte'
 import {
   type BudgetFormData,
@@ -361,7 +360,11 @@ function handleSave() {
             class="text-[11px] text-muted-foreground hover:text-foreground"
             onclick={() => {
               onOpenChange(false)
-              navigate('/settings')
+              requestAnimationFrame(() => {
+                document
+                  .getElementById('planning-categories')
+                  ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+              })
             }}
           >
             Manage categories

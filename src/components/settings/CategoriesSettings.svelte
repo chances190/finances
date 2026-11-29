@@ -33,6 +33,7 @@ const removed = $derived(
 let newName = $state('')
 let newNameTouched = $state(false)
 let renameDrafts = $state<Record<string, string>>({})
+let nameTouched = $state<Record<string, boolean>>({})
 let pendingRename = $state<PendingRename | null>(null)
 let pendingRemove = $state<Category | null>(null)
 
@@ -47,10 +48,27 @@ function usageOf(name: string) {
   return categoryUsage(financeState, name)
 }
 
+function draftOf(name: string): string {
+  return renameDrafts[name] ?? name
+}
+
+function nameErrorFor(name: string): string | null {
+  const draft = draftOf(name).trim()
+  if (!draft) return 'Name is required'
+  if (draft === name) return null
+  const target = findCategory(financeState.categories, draft)
+  return target && isReservedCategory(target.name)
+    ? 'Built-in categories cannot be merged into'
+    : null
+}
+
 function clearDraft(name: string) {
-  const next = { ...renameDrafts }
-  delete next[name]
-  renameDrafts = next
+  const drafts = { ...renameDrafts }
+  const touched = { ...nameTouched }
+  delete drafts[name]
+  delete touched[name]
+  renameDrafts = drafts
+  nameTouched = touched
 }
 
 function create() {
@@ -65,13 +83,17 @@ function create() {
 }
 
 function commitRename(category: Category) {
-  const name = (renameDrafts[category.name] ?? category.name).trim()
+  const name = draftOf(category.name).trim()
   if (!name || name === category.name) {
     clearDraft(category.name)
     return
   }
   const target = findCategory(financeState.categories, name)
-  if (target && target !== category) {
+  if (target && target.name !== category.name) {
+    if (isReservedCategory(target.name)) {
+      nameTouched = { ...nameTouched, [category.name]: true }
+      return
+    }
     const usage = usageOf(category.name)
     pendingRename = {
       from: category.name,
@@ -105,15 +127,76 @@ function usageLabel(name: string): string {
 }
 </script>
 
-<section class="panel space-y-3 p-4 sm:p-5">
-  <div>
-    <h3 class="text-sm font-semibold text-foreground">Categories</h3>
-    <p class="text-xs text-muted-foreground">
-      Shared across transactions and budgets. Removing hides a category without changing history.
-    </p>
+<section id="planning-categories" class="panel overflow-hidden">
+  <div
+    class="hidden items-center gap-2 border-b border-border px-3 py-1.5 text-[10px] text-muted-foreground sm:flex"
+  >
+    <span class="size-8 shrink-0"></span>
+    <span class="min-w-0 flex-1">Category</span>
+    <span class="w-28 shrink-0 text-right">Usage</span>
+    <span class="w-20 shrink-0"></span>
   </div>
 
-  <div class="space-y-1">
+  <div class="divide-y divide-border/60">
+    {#each active as category (category.name)}
+      {@const reserved = isReservedCategory(category.name)}
+      <div class="flex items-center gap-2 px-3 py-2">
+        <CategoryIconPicker
+          category={category.name}
+          value={category.icon}
+          onSelect={(name) => setIcon(category.name, name)}
+        />
+        <div class="min-w-0 flex-1">
+          <Input
+            value={draftOf(category.name)}
+            aria-label={`Rename ${category.name}`}
+            aria-invalid={Boolean(nameTouched[category.name] && nameErrorFor(category.name))}
+            class="h-9"
+            oninput={(event) => {
+              renameDrafts = {
+                ...renameDrafts,
+                [category.name]: event.currentTarget.value,
+              }
+              nameTouched = { ...nameTouched, [category.name]: true }
+            }}
+            onblur={() => commitRename(category)}
+            onkeydown={(event) => {
+              if (event.key !== 'Enter') return
+              event.preventDefault()
+              event.currentTarget.blur()
+            }}
+          />
+          {#if nameTouched[category.name]}
+            <FieldError message={nameErrorFor(category.name)} />
+          {:else}
+            <p class="text-[11px] text-muted-foreground sm:hidden">
+              {usageLabel(category.name)}
+            </p>
+          {/if}
+        </div>
+        <span class="hidden w-28 shrink-0 text-right text-[11px] text-muted-foreground sm:block">
+          {usageLabel(category.name)}
+        </span>
+        <div class="flex w-20 shrink-0 items-center justify-end">
+          {#if reserved}
+            <Badge variant="outline" class="text-[10px]">Built in</Badge>
+          {:else}
+            <Button
+              variant="ghost"
+              size="icon"
+              class="size-10 shrink-0 text-destructive hover:text-destructive sm:size-8"
+              onclick={() => requestRemove(category)}
+              aria-label={`Remove ${category.name}`}
+            >
+              <HugeiconsIcon icon={Delete02Icon} size={16} />
+            </Button>
+          {/if}
+        </div>
+      </div>
+    {/each}
+  </div>
+
+  <div class="space-y-1 border-t border-border p-3">
     <div class="flex items-center gap-2">
       <Input
         value={newName}
@@ -134,8 +217,7 @@ function usageLabel(name: string): string {
         class="h-9 min-w-0 flex-1"
       />
       <Button
-        size="sm"
-        class="h-9 shrink-0"
+        class="h-9 shrink-0 px-3"
         disabled={!newName.trim() || Boolean(newNameError)}
         onclick={create}
       >
@@ -145,58 +227,16 @@ function usageLabel(name: string): string {
     <FieldError message={newNameTouched ? newNameError : null} />
   </div>
 
-  {#if active.length > 0}
-    <div class="divide-y divide-border/60">
-      {#each active as category (category.name)}
-        {@const reserved = isReservedCategory(category.name)}
-        <div class="flex items-center gap-2 py-2">
-          <CategoryIconPicker
-            category={category.name}
-            value={category.icon}
-            onSelect={(name) => setIcon(category.name, name)}
-          />
-          <div class="min-w-0 flex-1">
-            <Input
-              value={renameDrafts[category.name] ?? category.name}
-              aria-label={`Rename ${category.name}`}
-              class="h-7 border-transparent bg-transparent px-1 shadow-none focus-visible:border-input"
-              oninput={(event) => {
-                renameDrafts = {
-                  ...renameDrafts,
-                  [category.name]: event.currentTarget.value,
-                }
-              }}
-              onblur={() => commitRename(category)}
-              onkeydown={(event) => {
-                if (event.key !== 'Enter') return
-                event.preventDefault()
-                event.currentTarget.blur()
-              }}
-            />
-            <p class="px-1 text-[11px] text-muted-foreground">{usageLabel(category.name)}</p>
-          </div>
-          {#if reserved}
-            <Badge variant="outline" class="shrink-0 text-[10px]">Built in</Badge>
-          {:else}
-            <Button
-              variant="ghost"
-              size="icon"
-              class="size-8 shrink-0 text-muted-foreground hover:text-destructive sm:size-7"
-              onclick={() => requestRemove(category)}
-              aria-label={`Remove ${category.name}`}
-            >
-              <HugeiconsIcon icon={Delete02Icon} size={14} class="size-3.5" />
-            </Button>
-          {/if}
-        </div>
-      {/each}
-    </div>
-  {/if}
-
   {#if removed.length > 0}
-    <div class="space-y-2 border-t border-border pt-3">
-      <p class="text-xs font-medium text-muted-foreground">Removed</p>
-      <div class="divide-y divide-border/60">
+    <details class="border-t border-border px-3 py-2">
+      <summary class="cursor-pointer list-none text-xs font-medium text-muted-foreground">
+        Removed ({removed.length})
+      </summary>
+      <p class="mt-1 text-[11px] text-muted-foreground">
+        Removed categories stay here while transactions or budget limits still use them. Use again
+        to bring one back.
+      </p>
+      <div class="mt-1 divide-y divide-border/60">
         {#each removed as category (category.name)}
           <div class="flex items-center gap-2 py-2">
             <CategoryIconPicker
@@ -220,7 +260,7 @@ function usageLabel(name: string): string {
           </div>
         {/each}
       </div>
-    </div>
+    </details>
   {/if}
 </section>
 
@@ -254,7 +294,6 @@ function usageLabel(name: string): string {
       ? 'This category has no transactions or budget limits. It will disappear unless you undo.'
       : 'It will be hidden from new transactions and stay available while history still references it.'}
     confirmLabel="Remove"
-    destructive
     onConfirm={() => {
       if (pendingRemove) {
         finance.dispatch({ type: 'REMOVE_CATEGORY', payload: pendingRemove.name })

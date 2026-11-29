@@ -9,16 +9,14 @@ import { HugeiconsIcon } from '@hugeicons/svelte'
 import EmptyState from '@/components/common/EmptyState.svelte'
 import LazyChart from '@/components/common/LazyChart.svelte'
 import StatCard from '@/components/common/StatCard.svelte'
-import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/ui/select'
 import {
   budgetVsActualYear,
   categoryTimeSeries,
   futureCommitments,
-  yearRelation,
   yearSummary,
 } from '@/domain/calculations'
 import { formatCurrency } from '@/lib/currency'
-import { navigate, router } from '@/lib/router.svelte'
+import { navigate } from '@/lib/router.svelte'
 import { finance } from '@/lib/stores/finance.svelte'
 import BudgetActualList from './BudgetActualList.svelte'
 import ChartLegend from './ChartLegend.svelte'
@@ -30,40 +28,23 @@ import {
   chartPalette,
 } from './chart-config'
 
+interface Props {
+  year: string
+}
+
+let { year }: Props = $props()
+
 const financeState = $derived(finance.state)
 const palette = $derived(chartPalette())
 
-const years = $derived.by(() => {
-  const values = new Set<string>()
-  for (const movement of financeState.movements) values.add(movement.date.slice(0, 4))
-  for (const budget of financeState.budgets) values.add(budget.referenceMonth.slice(0, 4))
-  const currentYear = new Date().getFullYear()
-  return Array.from(values)
-    .filter((year) => Number(year) <= currentYear)
-    .sort()
-    .reverse()
-})
-
-const defaultYear = String(new Date().getFullYear())
-const searchParams = $derived(new URLSearchParams(router.search))
-const selectedYear = $derived(searchParams.get('year') ?? defaultYear)
-
-function setSelectedYear(year: string) {
-  const next = new URLSearchParams(router.search)
-  if (year === defaultYear) next.delete('year')
-  else next.set('year', year)
-  const query = next.toString()
-  navigate(query ? `${router.path}?${query}` : router.path, { replace: true })
-}
-
-const yearData = $derived(yearSummary(financeState.movements, Number(selectedYear)))
+const yearData = $derived(yearSummary(financeState.movements, Number(year)))
 
 const timeSeriesMonths = $derived.by(() => {
-  const year = Number(selectedYear)
-  const elapsed = year === new Date().getFullYear() ? new Date().getMonth() + 1 : 12
+  const yearNumber = Number(year)
+  const elapsed = yearNumber === new Date().getFullYear() ? new Date().getMonth() + 1 : 12
   return Array.from(
     { length: elapsed },
-    (_, index) => `${year}-${String(index + 1).padStart(2, '0')}`,
+    (_, index) => `${yearNumber}-${String(index + 1).padStart(2, '0')}`,
   )
 })
 
@@ -74,7 +55,7 @@ const timeSeriesData = $derived(
   }[],
 )
 
-const isCurrentYear = $derived(Number(selectedYear) === new Date().getFullYear())
+const isCurrentYear = $derived(Number(year) === new Date().getFullYear())
 const commitmentsData = $derived(futureCommitments(financeState.movements, 12))
 
 const commitmentsMax = $derived.by(() => {
@@ -88,7 +69,7 @@ const commitmentsMax = $derived.by(() => {
 })
 
 const yearlyBudgetVsActual = $derived(
-  budgetVsActualYear(financeState.movements, financeState.budgets, Number(selectedYear)),
+  budgetVsActualYear(financeState.movements, financeState.budgets, Number(year)),
 )
 
 const topCategories = $derived.by(() => {
@@ -127,43 +108,13 @@ const commitmentsChart = $derived(buildCommitmentsChart(commitmentsData, commitm
   <HugeiconsIcon icon={TrendingUpIcon} size={12} class="size-3 text-cyan-500" />
 {/snippet}
 
-{#if years.length === 0}
+{#if financeState.movements.length === 0 && financeState.budgets.length === 0}
   <EmptyState
     message="No data available."
     action={{ label: 'Go to Transactions', onClick: () => navigate('/') }}
   />
 {:else}
   <div class="space-y-4">
-    <div class="flex items-center justify-between">
-      <h2 class="text-lg font-semibold text-foreground">Trends</h2>
-      <Select
-        type="single"
-        value={selectedYear}
-        onValueChange={(value) => {
-          if (value) setSelectedYear(value)
-        }}
-      >
-        <SelectTrigger class="w-32 text-xs" aria-label="Trends year">
-          {selectedYear}
-        </SelectTrigger>
-        <SelectContent>
-          {#each years as year (year)}
-            {@const relation = yearRelation(year)}
-            <SelectItem
-              value={year}
-              class={relation === 'future'
-                ? 'text-muted-foreground/60'
-                : relation === 'current'
-                  ? 'font-medium text-primary'
-                  : ''}
-            >
-              {year}
-            </SelectItem>
-          {/each}
-        </SelectContent>
-      </Select>
-    </div>
-
     <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
       <StatCard
         label="Total Income"

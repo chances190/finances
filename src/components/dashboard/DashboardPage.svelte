@@ -23,6 +23,7 @@ import {
   type PaceStatus,
   paceByMonth,
   spendingPace,
+  yearRelation,
 } from '@/domain/calculations'
 import { type DisplayPaymentMethod, expensesByPaymentMethod } from '@/domain/ledger'
 import { formatCurrency } from '@/lib/currency'
@@ -38,6 +39,8 @@ import {
   chartPalette,
   paymentMethodChartColor,
 } from './chart-config'
+import DashboardViewSwitch from './DashboardViewSwitch.svelte'
+import TrendsPage from './TrendsPage.svelte'
 
 const PACE_STATUS: Record<PaceStatus, { label: string; color: string }> = {
   'on-track': { label: 'On track', color: 'text-positive' },
@@ -55,12 +58,37 @@ const nowYM = currentYM()
 const defaultMonth = $derived(months.includes(nowYM) ? nowYM : monthOptions[0])
 
 const searchParams = $derived(new URLSearchParams(router.search))
+
+const years = $derived.by(() => {
+  const values = new Set<string>()
+  for (const movement of financeState.movements) values.add(movement.date.slice(0, 4))
+  for (const budget of financeState.budgets) values.add(budget.referenceMonth.slice(0, 4))
+  const currentYear = new Date().getFullYear()
+  return Array.from(values)
+    .filter((year) => Number(year) <= currentYear)
+    .sort()
+    .reverse()
+})
+const defaultYear = String(new Date().getFullYear())
+const selectedYear = $derived(searchParams.get('year') ?? defaultYear)
+
+const view = $derived(
+  router.path === '/yearly' || searchParams.get('view') === 'yearly' ? 'yearly' : 'monthly',
+)
 const selectedMonth = $derived(searchParams.get('month') ?? defaultMonth)
 
 function setSelectedMonth(month: string) {
   const next = new URLSearchParams(router.search)
   if (month === defaultMonth) next.delete('month')
   else next.set('month', month)
+  const query = next.toString()
+  navigate(query ? `${router.path}?${query}` : router.path, { replace: true })
+}
+
+function setSelectedYear(year: string) {
+  const next = new URLSearchParams(router.search)
+  if (year === defaultYear) next.delete('year')
+  else next.set('year', year)
   const query = next.toString()
   navigate(query ? `${router.path}?${query}` : router.path, { replace: true })
 }
@@ -134,43 +162,77 @@ const paymentPie = $derived(buildPaymentPie(paymentMethodData, palette))
   <HugeiconsIcon icon={Restaurant01Icon} size={12} class="size-3 text-pink-500" />
 {/snippet}
 
-{#if financeState.movements.length === 0}
-  <EmptyState
-    message="No transaction data available."
-    action={{ label: 'Go to Transactions', onClick: () => navigate('/') }}
-  />
-{:else}
-  <div class="space-y-4">
-    <div class="flex items-center justify-between">
-      <h2 class="text-lg font-semibold text-foreground">Monthly Dashboard</h2>
-      <Select
-        type="single"
-        value={selectedMonth}
-        onValueChange={(value) => {
-          if (value) setSelectedMonth(value)
-        }}
-      >
-        <SelectTrigger class="w-32 text-xs" aria-label="Dashboard month">
-          {selectedMonth}
-        </SelectTrigger>
-        <SelectContent>
-          {#each monthOptions as month (month)}
-            {@const relation = monthRelation(month)}
-            <SelectItem
-              value={month}
-              class={relation === 'future'
-                ? 'text-muted-foreground/60'
-                : relation === 'current'
-                  ? 'font-medium text-primary'
-                  : ''}
-            >
-              {month}
-            </SelectItem>
-          {/each}
-        </SelectContent>
-      </Select>
+<div class="space-y-4">
+  <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+    <h2 class="text-lg font-semibold text-foreground">Dashboard</h2>
+    <div class="flex items-center gap-2">
+      {#if view === 'monthly'}
+        <Select
+          type="single"
+          value={selectedMonth}
+          onValueChange={(value) => {
+            if (value) setSelectedMonth(value)
+          }}
+        >
+          <SelectTrigger class="w-32 flex-1 text-xs sm:flex-none" aria-label="Dashboard month">
+            {selectedMonth}
+          </SelectTrigger>
+          <SelectContent>
+            {#each monthOptions as month (month)}
+              {@const relation = monthRelation(month)}
+              <SelectItem
+                value={month}
+                class={relation === 'future'
+                  ? 'text-muted-foreground/60'
+                  : relation === 'current'
+                    ? 'font-medium text-primary'
+                    : ''}
+              >
+                {month}
+              </SelectItem>
+            {/each}
+          </SelectContent>
+        </Select>
+      {:else}
+        <Select
+          type="single"
+          value={selectedYear}
+          onValueChange={(value) => {
+            if (value) setSelectedYear(value)
+          }}
+        >
+          <SelectTrigger class="w-32 flex-1 text-xs sm:flex-none" aria-label="Dashboard year">
+            {selectedYear}
+          </SelectTrigger>
+          <SelectContent>
+            {#each years as year (year)}
+              {@const relation = yearRelation(year)}
+              <SelectItem
+                value={year}
+                class={relation === 'future'
+                  ? 'text-muted-foreground/60'
+                  : relation === 'current'
+                    ? 'font-medium text-primary'
+                    : ''}
+              >
+                {year}
+              </SelectItem>
+            {/each}
+          </SelectContent>
+        </Select>
+      {/if}
+      <DashboardViewSwitch />
     </div>
+  </div>
 
+  {#if view === 'yearly'}
+    <TrendsPage year={selectedYear} />
+  {:else if financeState.movements.length === 0}
+    <EmptyState
+      message="No transaction data available."
+      action={{ label: 'Go to Transactions', onClick: () => navigate('/') }}
+    />
+  {:else}
     <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
       <StatCard
         label="Income"
@@ -343,5 +405,5 @@ const paymentPie = $derived(buildPaymentPie(paymentMethodData, palette))
         {/if}
       </div>
     </div>
-  </div>
-{/if}
+  {/if}
+</div>

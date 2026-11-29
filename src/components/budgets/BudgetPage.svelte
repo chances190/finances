@@ -4,6 +4,7 @@ import { HugeiconsIcon } from '@hugeicons/svelte'
 import { MediaQuery } from 'svelte/reactivity'
 import ConfirmDialog from '@/components/common/ConfirmDialog.svelte'
 import EmptyState from '@/components/common/EmptyState.svelte'
+import CategoriesSettings from '@/components/settings/CategoriesSettings.svelte'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -151,7 +152,7 @@ function closeForm() {
 
 <div class="space-y-4">
   <div class="flex items-center justify-between">
-    <h2 class="text-lg font-semibold text-foreground">Budgets</h2>
+    <h2 class="text-lg font-semibold text-foreground">Planning</h2>
     <Button
       size="sm"
       class="h-10 text-xs sm:h-7"
@@ -266,6 +267,8 @@ function closeForm() {
       {/each}
     </div>
   {/if}
+
+  <CategoriesSettings />
 </div>
 
 {#if showForm}
