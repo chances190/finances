@@ -1,11 +1,5 @@
 <script lang="ts">
-import {
-  CheckmarkCircle02Icon,
-  FilterIcon,
-  PercentIcon,
-  UserIcon,
-  UserMultipleIcon,
-} from '@hugeicons/core-free-icons'
+import { CheckmarkCircle02Icon, FilterIcon, PercentIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/svelte'
 import { MediaQuery } from 'svelte/reactivity'
 import EmptyState from '@/components/common/EmptyState.svelte'
@@ -245,14 +239,6 @@ function targetFor(person: PersonData, rows: OutstandingMovement[]): SettleTarge
 }
 </script>
 
-{#snippet purchaseIcon()}
-  <HugeiconsIcon icon={UserIcon} size={12} class="size-3" />
-{/snippet}
-
-{#snippet personIcon()}
-  <HugeiconsIcon icon={UserMultipleIcon} size={12} class="size-3" />
-{/snippet}
-
 {#snippet personStatus(person: PersonData)}
   {#if person.allSettled}
     <Badge variant="outline" class={BADGE_GREEN}>Paid</Badge>
@@ -314,12 +300,12 @@ function targetFor(person: PersonData, rows: OutstandingMovement[]): SettleTarge
 {/snippet}
 
 {#snippet debtorInfo(row: OutstandingMovement, open: boolean)}
-  <p class="text-xs leading-tight text-muted-foreground {open ? '' : 'line-through'}">
+  <p class="text-sm leading-normal text-muted-foreground {open ? '' : 'line-through'}">
     <span class="font-medium text-foreground">{row.counterparty}</span>:
     <span class="font-mono">{formatCurrency(open ? row.outstanding : row.total)}</span>
   </p>
   {#if settlementHistory(row)}
-    <p class="text-[10px] leading-tight text-muted-foreground">{settlementHistory(row)}</p>
+    <p class="text-xs leading-normal text-muted-foreground">{settlementHistory(row)}</p>
   {/if}
 {/snippet}
 
@@ -435,11 +421,11 @@ function targetFor(person: PersonData, rows: OutstandingMovement[]): SettleTarge
                   {group.description}
                 </TableCell>
               {/if}
-              <TableCell class="align-top">
+              <TableCell class="align-middle">
                 {@render debtorInfo(row, row.outstanding > 0.004)}
               </TableCell>
               <TableCell
-                class="text-right align-top"
+                class="text-right align-middle"
                 onclick={(event) => {
                   event.stopPropagation()
                 }}
@@ -533,8 +519,7 @@ function targetFor(person: PersonData, rows: OutstandingMovement[]): SettleTarge
                 activateOnKey(event, () => handleView({ counterparty: person.counterparty }))}
             >
               <TableCell class="font-medium">
-                <span class="flex items-center gap-1">
-                  <HugeiconsIcon icon={UserIcon} size={12} class="size-3" />
+                <span class="inline-flex items-center gap-1">
                   {person.counterparty}
                   {@render personStatus(person)}
                 </span>
@@ -636,8 +621,8 @@ function targetFor(person: PersonData, rows: OutstandingMovement[]): SettleTarge
       value={viewMode}
       onValueChange={(value) => updateParam('view', value === 'person' ? 'person' : null)}
       options={[
-        { value: 'purchase', label: 'By purchase', icon: purchaseIcon },
-        { value: 'person', label: 'By person', icon: personIcon },
+        { value: 'purchase', label: 'By purchase' },
+        { value: 'person', label: 'By person' },
       ]}
     />
   </div>
