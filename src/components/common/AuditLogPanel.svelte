@@ -2,6 +2,8 @@
 import { Delete02Icon, Redo02Icon, Undo02Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/svelte'
 import ConfirmDialog from '@/components/common/ConfirmDialog.svelte'
+import EmptyState from '@/components/common/EmptyState.svelte'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { finance } from '@/lib/stores/finance.svelte'
 
@@ -15,10 +17,15 @@ const financeState = $derived(finance.state)
 let showClearConfirm = $state(false)
 </script>
 
-<div>
-  <div class="mb-2 flex items-center justify-between">
-    <h2 class="flex items-center gap-1 text-lg font-semibold text-foreground">{heading}</h2>
-    <div class="flex gap-2">
+<div class="space-y-4">
+  <div class="flex items-start justify-between gap-3">
+    <div>
+      <h2 class="text-lg font-semibold text-foreground">{heading}</h2>
+      <p class="text-xs text-muted-foreground">
+        Undo recent changes with Ctrl+Z, or redo with Ctrl+Shift+Z.
+      </p>
+    </div>
+    <div class="flex shrink-0 gap-1">
       <Button
         variant="ghost"
         size="xs"
@@ -44,28 +51,30 @@ let showClearConfirm = $state(false)
     </div>
   </div>
 
-  <p class="mb-2 text-[10px] text-muted-foreground">Tip: Ctrl+Z to undo, Ctrl+Shift+Z to redo</p>
-
   {#if financeState.auditLog.length === 0}
-    <p class="py-4 text-center text-xs text-muted-foreground">
-      No actions recorded yet. Actions are recorded when you add, edit, or delete transactions and
-      budgets.
-    </p>
+    <div class="panel">
+      <EmptyState
+        variant="cell"
+        message="No actions recorded yet. Add, edit, or delete transactions and budgets to build history."
+      />
+    </div>
   {:else}
-    <div class="max-h-48 space-y-1 overflow-y-auto">
-      {#each financeState.auditLog as entry (entry.id)}
-        <div
-          class="flex items-center justify-between rounded-md px-2 py-1.5 text-xs hover:bg-muted"
-        >
+    <div class="list-panel">
+      {#each financeState.auditLog as entry, index (entry.id)}
+        <div class="flex items-center gap-3 px-3 py-2 hover:bg-muted/40">
           <div class="min-w-0 flex-1">
-            <span class="block truncate">{entry.description}</span>
-            <span class="text-[10px] text-muted-foreground">
+            <p class="truncate text-sm">{entry.description}</p>
+            <p class="text-xs text-muted-foreground">
               {new Date(entry.timestamp).toLocaleString()}
-            </span>
+            </p>
           </div>
+          {#if index === 0}
+            <Badge variant="outline" class="shrink-0 text-[10px]">Latest</Badge>
+          {/if}
           <Button
             variant="ghost"
             size="xs"
+            class="shrink-0"
             onclick={() => finance.dispatch({ type: 'UNDO', payload: entry.id })}
             aria-label="Undo this action"
           >
