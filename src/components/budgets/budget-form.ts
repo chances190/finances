@@ -1,4 +1,4 @@
-import { activeCategoryNames } from '@/domain/categories'
+import { activeSpendingCategoryNames, isReservedCategory } from '@/domain/categories'
 import { DEFAULT_INVESTMENT_RATE } from '@/domain/constants'
 import type { Budget, Category } from '@/domain/entities'
 import { addMonths } from '@/domain/ledger'
@@ -22,7 +22,7 @@ export function parsePercent(value: string): number {
 
 export function emptyBudget(refMonth: string, categories: Category[]): BudgetFormData {
   const categoryLimits: Record<string, string> = {}
-  for (const name of activeCategoryNames(categories)) categoryLimits[name] = ''
+  for (const name of activeSpendingCategoryNames(categories)) categoryLimits[name] = ''
   return {
     referenceMonth: refMonth,
     plannedIncome: '',
@@ -49,9 +49,9 @@ export function toBudget(data: BudgetFormData): Budget {
 
 export function formFromBudget(budget: Budget, categories: Category[]): BudgetFormData {
   const limits: Record<string, string> = {}
-  for (const name of activeCategoryNames(categories)) limits[name] = ''
+  for (const name of activeSpendingCategoryNames(categories)) limits[name] = ''
   for (const [category, value] of Object.entries(budget.categoryLimits)) {
-    if (value > 0) limits[category] = formatPlainCurrency(value)
+    if (value > 0 && !isReservedCategory(category)) limits[category] = formatPlainCurrency(value)
   }
   return {
     referenceMonth: budget.referenceMonth,

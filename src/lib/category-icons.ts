@@ -50,6 +50,30 @@ export const CATEGORY_ICON_OPTIONS = Object.entries(CATEGORY_ICONS).map(([name, 
   icon,
 }))
 
+export const CATEGORY_COLORS = [
+  '#7b4a68',
+  '#2563eb',
+  '#b45309',
+  '#6d28d9',
+  '#0e7490',
+  '#be185d',
+  '#4d7c0f',
+  '#c2410c',
+  '#4338ca',
+  '#0f766e',
+  '#a21caf',
+  '#475569',
+] as const
+
+export function resolveCategoryColor(category: string): string {
+  const key = category.trim().toLowerCase()
+  let hash = 0
+  for (let index = 0; index < key.length; index++) {
+    hash = (hash * 31 + key.charCodeAt(index)) | 0
+  }
+  return CATEGORY_COLORS[(hash >>> 0) % CATEGORY_COLORS.length]
+}
+
 const DEFAULT_ICON: Record<string, CategoryIconName> = {
   food: 'food',
   restaurant: 'food',

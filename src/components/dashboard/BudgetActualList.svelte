@@ -2,7 +2,7 @@
 import { HugeiconsIcon } from '@hugeicons/svelte'
 import { findCategory } from '@/domain/categories'
 import type { Category } from '@/domain/entities'
-import { resolveCategoryIcon } from '@/lib/category-icons'
+import { resolveCategoryColor, resolveCategoryIcon } from '@/lib/category-icons'
 import { formatCurrency } from '@/lib/currency'
 
 interface Row {
@@ -30,6 +30,7 @@ function differenceLabel(value: number): string {
 <ul class="divide-y divide-border/60">
   {#each rows as row (row.category)}
     {@const icon = resolveCategoryIcon(row.category, findCategory(categories, row.category)?.icon)}
+    {@const color = resolveCategoryColor(row.category)}
     {@const over = row.budgeted > 0 && row.actual > row.budgeted + 0.004}
     {@const pct = row.budgeted > 0 ? Math.round((row.actual / row.budgeted) * 100) : null}
     {@const spentWidth = (row.actual / scaleMax) * 100}
@@ -38,7 +39,10 @@ function differenceLabel(value: number): string {
     {@const overWidth = Math.max(0, spentWidth - budgetWidth)}
 
     <li class="flex items-center gap-3 px-1 py-2.5">
-      <span class="grid size-11 shrink-0 place-items-center rounded-full bg-brand/15 text-brand">
+      <span
+        class="grid size-11 shrink-0 place-items-center rounded-full"
+        style="color: {color}; background: color-mix(in oklab, {color} 15%, transparent)"
+      >
         {#key icon}
           <HugeiconsIcon {icon} size={22} class="size-[22px]" />
         {/key}

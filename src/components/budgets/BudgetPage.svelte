@@ -24,7 +24,7 @@ import {
   monthRelation,
 } from '@/domain/ledger'
 import { DESKTOP_QUERY } from '@/lib/breakpoints'
-import { resolveCategoryIcon } from '@/lib/category-icons'
+import { resolveCategoryColor, resolveCategoryIcon } from '@/lib/category-icons'
 import { formatCurrency } from '@/lib/currency'
 import { finance } from '@/lib/stores/finance.svelte'
 import BudgetFormDialog from './BudgetFormDialog.svelte'
@@ -62,6 +62,10 @@ const nextMonth = $derived(sorted.length > 0 ? addMonths(sorted[0].referenceMont
 
 function categoryIcon(name: string) {
   return resolveCategoryIcon(name, findCategory(financeState.categories, name)?.icon)
+}
+
+function categoryColor(name: string) {
+  return resolveCategoryColor(name)
 }
 
 function openEdit(range: BudgetRange) {
@@ -138,7 +142,9 @@ function closeForm() {
           <div class="flex items-center justify-between gap-2 text-xs">
             <span class="flex min-w-0 items-center gap-1.5 text-muted-foreground">
               {#key categoryIcon(category)}
-                <HugeiconsIcon icon={categoryIcon(category)} size={12} class="size-3 shrink-0" />
+                <span class="shrink-0" style:color={categoryColor(category)}>
+                  <HugeiconsIcon icon={categoryIcon(category)} size={12} class="size-3" />
+                </span>
               {/key}
               <span class="truncate">{category}</span>
             </span>
@@ -151,11 +157,20 @@ function closeForm() {
 {/snippet}
 
 <div class="space-y-4">
-  <div class="flex items-center justify-between">
+  <div>
     <h2 class="text-lg font-semibold text-foreground">Planning</h2>
+  </div>
+
+  <div class="flex items-end justify-between gap-3">
+    <div>
+      <h3 class="text-sm font-semibold text-foreground">Budgets</h3>
+      <p class="text-xs text-muted-foreground">
+        Planned income, meal voucher, and monthly category limits.
+      </p>
+    </div>
     <Button
       size="sm"
-      class="h-10 text-xs sm:h-7"
+      class="h-10 shrink-0 text-xs sm:h-7"
       onclick={() => {
         editingMonth = null
         editingRange = null
@@ -240,11 +255,9 @@ function closeForm() {
                       class="flex items-center gap-1 rounded-[3px] bg-muted px-1.5 py-0.5 text-xs"
                     >
                       {#key categoryIcon(category)}
-                        <HugeiconsIcon
-                          icon={categoryIcon(category)}
-                          size={12}
-                          class="size-3 shrink-0"
-                        />
+                        <span class="shrink-0" style:color={categoryColor(category)}>
+                          <HugeiconsIcon icon={categoryIcon(category)} size={12} class="size-3" />
+                        </span>
                       {/key}
                       {category}: {formatCurrency(value)}
                     </span>

@@ -19,7 +19,7 @@ import { SegmentedControl } from '@/components/ui/segmented-control'
 import { findCategory } from '@/domain/categories'
 import type { Budget } from '@/domain/entities'
 import { addMonths } from '@/domain/ledger'
-import { resolveCategoryIcon } from '@/lib/category-icons'
+import { resolveCategoryColor, resolveCategoryIcon } from '@/lib/category-icons'
 import {
   addCurrency,
   formatCurrency,
@@ -111,6 +111,10 @@ const emptyError = $derived(
 )
 function categoryIcon(name: string) {
   return resolveCategoryIcon(name, findCategory(finance.state.categories, name)?.icon)
+}
+
+function categoryColor(name: string) {
+  return resolveCategoryColor(name)
 }
 
 const canSubmit = $derived(!monthError && !rangeEndError && !investmentRateError && !emptyError)
@@ -375,7 +379,10 @@ function handleSave() {
           {#each categoryRows as cat (cat)}
             {@const category = findCategory(finance.state.categories, cat)}
             <div class="flex items-center gap-2">
-              <span class="grid size-8 shrink-0 place-items-center text-muted-foreground sm:size-7">
+              <span
+                class="grid size-8 shrink-0 place-items-center sm:size-7"
+                style:color={categoryColor(cat)}
+              >
                 <HugeiconsIcon icon={categoryIcon(cat)} size={16} class="size-4" />
               </span>
               <span class="min-w-0 flex-1 truncate text-sm">

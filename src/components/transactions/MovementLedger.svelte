@@ -7,7 +7,7 @@ import { findCategory } from '@/domain/categories'
 import type { Category } from '@/domain/entities'
 import type { InstallmentInfo, Movement, OutstandingMovement } from '@/domain/ledger'
 import { categoryOf, grossPurchaseAmount, monthRelation, movementMonth } from '@/domain/ledger'
-import { resolveCategoryIcon } from '@/lib/category-icons'
+import { resolveCategoryColor, resolveCategoryIcon } from '@/lib/category-icons'
 import { formatCurrency } from '@/lib/currency'
 import { cn } from '@/lib/utils'
 import DebtStatusBadge from './DebtStatusBadge.svelte'
@@ -198,7 +198,7 @@ function groupKey(index: number): string | number {
               {@const debtRows = debtRowsById.get(movement.id) ?? []}
               {@const detail = debtSummaryOf(movement, debtRows) || detailOf(movement, debtRows)}
               {@const Icon = iconFor(category)}
-              {@const payVar = paymentColorForMovement(movement)}
+              {@const iconColor = category ? resolveCategoryColor(category) : undefined}
               <button
                 type="button"
                 class={cn(
@@ -210,8 +210,10 @@ function groupKey(index: number): string | number {
                 onclick={() => onSelect(movement)}
               >
                 <span
-                  class="tx-hybrid-icon {payVar ? 'tx-pay-icon' : ''}"
-                  style={payVar ? `--pay: ${payVar}` : undefined}
+                  class="tx-hybrid-icon"
+                  style={iconColor
+                    ? `color: ${iconColor}; background: color-mix(in oklab, ${iconColor} 16%, var(--muted))`
+                    : undefined}
                   >{#key Icon}
                     <HugeiconsIcon icon={Icon} size={16} class="size-4" />
                   {/key}</span
@@ -275,6 +277,7 @@ function groupKey(index: number): string | number {
               {@const debtRows = debtRowsById.get(movement.id) ?? []}
               {@const detail = debtSummaryOf(movement, debtRows) || detailOf(movement, debtRows)}
               {@const Icon = iconFor(category)}
+              {@const iconColor = category ? resolveCategoryColor(category) : undefined}
               {@const payVar = paymentColorForMovement(movement)}
               <button
                 type="button"
@@ -287,8 +290,10 @@ function groupKey(index: number): string | number {
                 onclick={() => onSelect(movement)}
               >
                 <span
-                  class="tx-feed-icon {payVar ? 'tx-pay-icon' : ''}"
-                  style={payVar ? `--pay: ${payVar}` : undefined}
+                  class="tx-feed-icon"
+                  style={iconColor
+                    ? `color: ${iconColor}; background: color-mix(in oklab, ${iconColor} 16%, var(--muted))`
+                    : undefined}
                   >{#key Icon}
                     <HugeiconsIcon icon={Icon} size={16} class="size-4" />
                   {/key}</span

@@ -28,6 +28,10 @@ export function visibleCategoryNames(categories: readonly Category[]): string[] 
   return categories.map((category) => category.name).sort((a, b) => a.localeCompare(b))
 }
 
+export function activeSpendingCategoryNames(categories: readonly Category[]): string[] {
+  return activeCategoryNames(categories).filter((name) => !isReservedCategory(name))
+}
+
 export function categoryUsage(
   data: FinanceData,
   name: string,
