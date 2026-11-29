@@ -101,6 +101,22 @@ function readVar(style: CSSStyleDeclaration, name: string, fallback: string): st
   return style.getPropertyValue(name).trim() || fallback
 }
 
+function withAlpha(color: string, alpha: number): string {
+  const hex = color.trim().replace('#', '')
+  if (!/^[0-9a-f]{3,8}$/i.test(hex)) return color
+  const full =
+    hex.length === 3
+      ? hex
+          .split('')
+          .map((part) => part + part)
+          .join('')
+      : hex
+  const red = Number.parseInt(full.slice(0, 2), 16)
+  const green = Number.parseInt(full.slice(2, 4), 16)
+  const blue = Number.parseInt(full.slice(4, 6), 16)
+  return `rgba(${red}, ${green}, ${blue}, ${alpha})`
+}
+
 export function chartPalette(): ChartPalette {
   const accent = appearance.accent
   const inkAccent = appearance.inkAccent
@@ -168,7 +184,13 @@ function baseOptions(palette: ChartPalette): ChartOptions {
         callbacks: {
           label: (context) => {
             const parsed = context.parsed as number | { y?: number; x?: number }
-            const value = typeof parsed === 'number' ? parsed : (parsed.y ?? parsed.x ?? 0)
+            const horizontal = context.chart.options.indexAxis === 'y'
+            const value =
+              typeof parsed === 'number'
+                ? parsed
+                : horizontal
+                  ? (parsed.x ?? 0)
+                  : (parsed.y ?? parsed.x ?? 0)
             return `${context.dataset.label ?? ''}: ${formatCurrency(value)}`
           },
         },
@@ -312,9 +334,7 @@ export function buildPaceChart(
               palette.series.actual,
             ),
             fill: true,
-            backgroundColor: palette.dark
-              ? 'rgba(149, 214, 199, 0.10)'
-              : 'rgba(47, 111, 104, 0.08)',
+            backgroundColor: withAlpha(palette.series.actual, palette.dark ? 0.12 : 0.1),
           },
           lineDataset(
             'Daily quota',
@@ -326,56 +346,24 @@ export function buildPaceChart(
             'Projection',
             data.map((entry) => entry.trend),
             palette.series.projection,
+            [1, 3],
           ),
         ]
 
+  const options = withAnnotation(baseOptions(palette), currentDay, palette)
+  const tooltip = options.plugins?.tooltip
   return {
     data: { labels, datasets },
-    options: withAnnotation(baseOptions(palette), currentDay, palette),
-  }
-}
-
-export function buildBudgetChart(
-  data: { category: string; budgeted: number; actual: number }[],
-  palette: ChartPalette,
-): { data: ChartData; options: ChartOptions } {
-  const options = baseOptions(palette)
-  return {
-    data: {
-      labels: data.map((entry) => entry.category),
-      datasets: [
-        barDataset(
-          'Budgeted',
-          data.map((entry) => entry.budgeted),
-          palette.series.budgeted,
-        ),
-        barDataset(
-          'Actual',
-          data.map((entry) => entry.actual),
-          palette.series.actual,
-        ),
-      ],
-    },
     options: {
       ...options,
-      indexAxis: 'y',
-      scales: {
-        x: {
-          beginAtZero: true,
-          min: 0,
-          grid: { color: palette.grid, drawTicks: false },
-          border: { display: false },
-          ticks: {
-            color: palette.muted,
-            font: { size: 11, weight: 500 },
-            maxTicksLimit: 5,
-            callback: (value) => formatAxisCurrency(Number(value)),
+      plugins: {
+        ...options.plugins,
+        tooltip: {
+          ...tooltip,
+          callbacks: {
+            ...tooltip?.callbacks,
+            title: (items) => (items.length > 0 ? `Day ${items[0].label}` : ''),
           },
-        },
-        y: {
-          grid: { display: false },
-          border: { display: false },
-          ticks: { color: palette.foreground, font: { size: 11, weight: 500 } },
         },
       },
     },

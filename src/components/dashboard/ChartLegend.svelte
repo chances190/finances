@@ -3,6 +3,7 @@ interface Item {
   label: string
   color: string
   dashed?: boolean
+  dotted?: boolean
 }
 
 interface Props {
@@ -18,9 +19,14 @@ let { items, class: className = '' }: Props = $props()
 >
   {#each items as item (item.label)}
     <span class="inline-flex items-center gap-1.5">
-      {#if item.dashed}
+      {#if item.dotted}
         <span
-          class="inline-block w-3 border-t-2 border-dashed"
+          class="inline-block w-4 border-t-2 border-dotted"
+          style="border-color: {item.color}"
+        ></span>
+      {:else if item.dashed}
+        <span
+          class="inline-block w-4 border-t-2 border-dashed"
           style="border-color: {item.color}"
         ></span>
       {:else}

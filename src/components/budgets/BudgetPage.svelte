@@ -86,7 +86,7 @@ function closeForm() {
     <div class="flex items-start gap-2">
       <div class="min-w-0 flex-1">
         <p class="flex min-w-0 items-baseline gap-1.5 text-sm font-medium">
-          <span class="truncate {relation === 'current' ? 'text-primary' : ''}">{label}</span>
+          <span class="truncate">{label}</span>
           {#if range.months.length > 1}
             <span class="shrink-0 text-xs text-muted-foreground">
               ({range.months.length} months)
@@ -95,7 +95,12 @@ function closeForm() {
         </p>
       </div>
       {#if relation === 'current'}
-        <Badge variant="outline" class="shrink-0 text-[10px]">Current</Badge>
+        <Badge
+          variant="outline"
+          class="shrink-0 border-brand/40 bg-brand/10 text-[10px] text-brand"
+        >
+          Current
+        </Badge>
       {:else if relation === 'future'}
         <Badge variant="outline" class="shrink-0 text-[10px] text-muted-foreground">Future</Badge>
       {/if}
@@ -199,13 +204,15 @@ function closeForm() {
                 openEdit(range)
               }}
             >
-              <TableCell class="pr-4 font-medium {relation === 'current' ? 'text-primary' : ''}">
+              <TableCell class="pr-4 font-medium">
                 {rangeLabel(range)}
                 {#if range.months.length > 1}
                   <span class="ml-2 text-muted-foreground"> ({range.months.length} months) </span>
                 {/if}
                 {#if relation === 'current'}
-                  <Badge variant="outline" class="ml-2">Current</Badge>
+                  <Badge variant="outline" class="ml-2 border-brand/40 bg-brand/10 text-brand">
+                    Current
+                  </Badge>
                 {:else if relation === 'future'}
                   <Badge variant="outline" class="ml-2 text-muted-foreground"> Future </Badge>
                 {/if}

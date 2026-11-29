@@ -28,10 +28,11 @@ import { type DisplayPaymentMethod, expensesByPaymentMethod } from '@/domain/led
 import { formatCurrency } from '@/lib/currency'
 import { navigate, router } from '@/lib/router.svelte'
 import { finance } from '@/lib/stores/finance.svelte'
+import BudgetActualList from './BudgetActualList.svelte'
+import CashflowBar from './CashflowBar.svelte'
 import ChartLegend from './ChartLegend.svelte'
 import ChartView from './ChartView.svelte'
 import {
-  buildBudgetChart,
   buildPaceChart,
   buildPaymentPie,
   chartPalette,
@@ -109,27 +110,11 @@ const currentDay = $derived(
 const pace = $derived(spendingPace(financeState.movements, budget, currentDay))
 const dailyQuota = $derived(monthDays > 0 ? pace.limit / monthDays : 0)
 const dailyAvg = $derived(currentDay > 0 ? pace.spentSoFar / currentDay : 0)
-const invested = $derived(budget ? budget.plannedIncome * budget.investmentRate : 0)
-const grossBudget = $derived(pace.totalSalary)
-const spendableShare = $derived(
-  grossBudget > 0 ? Math.min(100, (pace.limit / grossBudget) * 100) : 0,
-)
-const investedShare = $derived(
-  grossBudget > 0 ? Math.min(100 - spendableShare, (invested / grossBudget) * 100) : 0,
-)
-const spentShare = $derived(
-  grossBudget > 0 ? Math.min(spendableShare, (pace.spentSoFar / grossBudget) * 100) : 0,
-)
-const eatenShare = $derived(
-  grossBudget > 0
-    ? Math.min(investedShare, Math.max(0, ((pace.spentSoFar - pace.limit) / grossBudget) * 100))
-    : 0,
-)
+
 const paceStatus = $derived(PACE_STATUS[pace.status])
 
 const dailyChart = $derived(buildPaceChart(pace.daily, currentDay, palette, 'daily'))
 const cumulativeChart = $derived(buildPaceChart(pace.cumulative, currentDay, palette, 'cumulative'))
-const budgetChart = $derived(buildBudgetChart(budgetVsActualData, palette))
 const paymentPie = $derived(buildPaymentPie(paymentMethodData, palette))
 </script>
 
@@ -165,7 +150,7 @@ const paymentPie = $derived(buildPaymentPie(paymentMethodData, palette))
           if (value) setSelectedMonth(value)
         }}
       >
-        <SelectTrigger class="h-10 w-36 text-xs sm:h-7" aria-label="Dashboard month">
+        <SelectTrigger class="w-32 text-xs" aria-label="Dashboard month">
           {selectedMonth}
         </SelectTrigger>
         <SelectContent>
@@ -269,24 +254,13 @@ const paymentPie = $derived(buildPaymentPie(paymentMethodData, palette))
         </div>
 
         <div class="space-y-1">
-          <div class="relative h-2 w-full overflow-hidden bg-muted">
-            <div
-              class="absolute inset-y-0 left-0 {pace.spentSoFar > pace.limit && investedShare === 0
-                ? 'bg-negative'
-                : 'bg-primary'}"
-              style="width: {spentShare}%"
-            ></div>
-            <div
-              class="absolute inset-y-0 bg-foreground/15"
-              style="left: {spendableShare}%; width: {investedShare}%"
-            ></div>
-            {#if eatenShare > 0}
-              <div
-                class="absolute inset-y-0 bg-negative"
-                style="left: {spendableShare}%; width: {eatenShare}%"
-              ></div>
-            {/if}
-          </div>
+          <CashflowBar
+            spent={pace.spentSoFar}
+            spendable={pace.limit}
+            total={pace.totalSalary}
+            {currentDay}
+            {monthDays}
+          />
           <div
             class="flex items-baseline justify-between gap-2 font-mono text-xs text-muted-foreground"
           >
@@ -300,7 +274,7 @@ const paymentPie = $derived(buildPaymentPie(paymentMethodData, palette))
         </div>
 
         <div>
-          <h4 class="mb-1 text-xs font-medium text-muted-foreground">Daily (R$)</h4>
+          <h4 class="mb-1 text-xs font-medium text-muted-foreground">Daily Spending</h4>
           <ChartLegend
             class="mb-2"
             items={[
@@ -315,13 +289,13 @@ const paymentPie = $derived(buildPaymentPie(paymentMethodData, palette))
         </div>
 
         <div>
-          <h4 class="mb-1 text-xs font-medium text-muted-foreground">Cumulative (R$)</h4>
+          <h4 class="mb-1 text-xs font-medium text-muted-foreground">Cumulative Spending</h4>
           <ChartLegend
             class="mb-2"
             items={[
               { label: 'Actual', color: palette.series.actual },
               { label: 'Daily quota', color: palette.series.primary, dashed: true },
-              { label: 'Projection', color: palette.series.projection, dashed: true },
+              { label: 'Projection', color: palette.series.projection, dotted: true },
             ]}
           />
           <LazyChart class="h-56">
@@ -333,28 +307,18 @@ const paymentPie = $derived(buildPaymentPie(paymentMethodData, palette))
 
     <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
       <div class="panel space-y-3 p-4 lg:col-span-2">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <h3 class="text-sm font-semibold">Budget vs Actual</h3>
-          <ChartLegend
-            items={[
-              { label: 'Budgeted', color: palette.series.budgeted },
-              { label: 'Actual', color: palette.series.actual },
-            ]}
-          />
-        </div>
+        <h3 class="text-sm font-semibold">Budget vs Actual</h3>
         {#if budgetVsActualData.length === 0}
           <div class="flex h-48 items-center justify-center text-xs text-muted-foreground">
             No budget set for this month.
           </div>
         {:else}
-          <LazyChart class="h-64">
-            <ChartView type="bar" data={budgetChart.data} options={budgetChart.options} />
-          </LazyChart>
+          <BudgetActualList data={budgetVsActualData} icons={budget?.categoryIcons} />
         {/if}
       </div>
 
       <div class="panel space-y-3 p-4">
-        <h3 class="text-sm font-semibold">Spending by payment method</h3>
+        <h3 class="text-sm font-semibold">Spending by Payment Method</h3>
         {#if paymentMethodData.length === 0}
           <div class="flex h-48 items-center justify-center text-xs text-muted-foreground">
             No spending this month.

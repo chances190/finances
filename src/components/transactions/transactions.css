@@ -39,19 +39,6 @@
   background: var(--card);
 }
 
-.tx-quick-add-icon {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  flex: 0 0 30px;
-  border-radius: 999px;
-  border: 0;
-  background: color-mix(in oklab, var(--brand) 13%, transparent);
-  color: var(--brand);
-  cursor: pointer;
-}
-
 .tx-command-preview {
   display: flex;
   flex-wrap: wrap;
@@ -374,19 +361,6 @@
 
 .tx-rail-debts > .tx-rail-debts-label:first-child {
   padding-top: 0;
-}
-
-.tx-progress {
-  height: 7px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: var(--muted);
-}
-
-.tx-progress > div {
-  height: 100%;
-  border-radius: 999px;
-  background: var(--brand);
 }
 
 .tx-entry-detail-head {

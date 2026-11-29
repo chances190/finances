@@ -500,6 +500,24 @@
     @apply rounded-lg border border-border bg-muted/30;
   }
 
+  .reserve-hatch {
+    background-color: color-mix(in oklab, var(--positive) 16%, transparent);
+    background-image: repeating-linear-gradient(
+      -45deg,
+      color-mix(in oklab, var(--positive) 55%, transparent) 0 2px,
+      transparent 2px 6px
+    );
+  }
+
+  .reserve-hatch-eaten {
+    background-color: color-mix(in oklab, var(--negative) 20%, transparent);
+    background-image: repeating-linear-gradient(
+      -45deg,
+      color-mix(in oklab, var(--negative) 62%, transparent) 0 2px,
+      transparent 2px 6px
+    );
+  }
+
   .ledger-row:hover,
   .ledger-row:focus-within {
     background: var(--state-hover);

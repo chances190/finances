@@ -20,10 +20,10 @@ import {
 import { formatCurrency } from '@/lib/currency'
 import { navigate, router } from '@/lib/router.svelte'
 import { finance } from '@/lib/stores/finance.svelte'
+import BudgetActualList from './BudgetActualList.svelte'
 import ChartLegend from './ChartLegend.svelte'
 import ChartView from './ChartView.svelte'
 import {
-  buildBudgetChart,
   buildCategoryTrends,
   buildCommitmentsChart,
   buildMonthlyChart,
@@ -92,20 +92,23 @@ const yearlyBudgetVsActual = $derived(
 )
 
 const topCategories = $derived.by(() => {
-  if (timeSeriesData.length === 0) return []
-  const keys = new Set<string>()
+  const totals = new Map<string, number>()
   for (const entry of timeSeriesData) {
-    for (const key of Object.keys(entry)) {
-      if (key !== 'month') keys.add(key)
+    for (const [category, value] of Object.entries(entry)) {
+      if (category === 'month') continue
+      totals.set(category, (totals.get(category) ?? 0) + Number(value))
     }
   }
-  return Array.from(keys).slice(0, 6)
+  return [...totals]
+    .filter(([, total]) => total > 0)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 6)
+    .map(([category]) => category)
 })
 
 const monthlyChart = $derived(buildMonthlyChart(yearData.months, palette))
 const categoryChart = $derived(buildCategoryTrends(timeSeriesData, topCategories, palette))
 const commitmentsChart = $derived(buildCommitmentsChart(commitmentsData, commitmentsMax, palette))
-const yearBudgetChart = $derived(buildBudgetChart(yearlyBudgetVsActual, palette))
 </script>
 
 {#snippet incomeIcon()}
@@ -140,7 +143,7 @@ const yearBudgetChart = $derived(buildBudgetChart(yearlyBudgetVsActual, palette)
           if (value) setSelectedYear(value)
         }}
       >
-        <SelectTrigger class="h-10 w-28 text-xs sm:h-7" aria-label="Trends year">
+        <SelectTrigger class="w-32 text-xs" aria-label="Trends year">
           {selectedYear}
         </SelectTrigger>
         <SelectContent>
@@ -208,61 +211,54 @@ const yearBudgetChart = $derived(buildBudgetChart(yearlyBudgetVsActual, palette)
       </LazyChart>
     </div>
 
-    <div class="grid grid-cols-1 gap-4 {isCurrentYear ? 'lg:grid-cols-2' : ''}">
+    {#if isCurrentYear}
       <div class="panel space-y-3 p-4">
-        <h3 class="text-sm font-semibold">Category Trends · {selectedYear}</h3>
-        {#if timeSeriesData.length === 0 || topCategories.length === 0}
+        <h3 class="text-sm font-semibold">Upcoming Spending</h3>
+        {#if commitmentsData.length === 0}
           <div class="flex h-48 items-center justify-center text-xs text-muted-foreground">
-            Not enough data.
+            No upcoming spending.
           </div>
         {:else}
           <LazyChart class="h-64">
-            <ChartView type="line" data={categoryChart.data} options={categoryChart.options} />
+            <ChartView type="bar" data={commitmentsChart.data} options={commitmentsChart.options} />
           </LazyChart>
         {/if}
       </div>
+    {/if}
 
-      {#if isCurrentYear}
-        <div class="panel space-y-3 p-4">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <h3 class="text-sm font-semibold">Upcoming Spending</h3>
-            <ChartLegend items={[{ label: 'Total', color: palette.series.actual }]} />
-          </div>
-          {#if commitmentsData.length === 0}
-            <div class="flex h-48 items-center justify-center text-xs text-muted-foreground">
-              No upcoming spending.
-            </div>
-          {:else}
-            <LazyChart class="h-64">
-              <ChartView
-                type="bar"
-                data={commitmentsChart.data}
-                options={commitmentsChart.options}
-              />
-            </LazyChart>
-          {/if}
+    <div class="panel space-y-3 p-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h3 class="text-sm font-semibold">Category Trends</h3>
+        {#if topCategories.length > 0}
+          <ChartLegend
+            items={topCategories.map((category, index) => ({
+              label: category,
+              color: palette.categories[index % palette.categories.length],
+            }))}
+          />
+        {/if}
+      </div>
+      {#if timeSeriesData.length === 0 || topCategories.length === 0}
+        <div class="flex h-48 items-center justify-center text-xs text-muted-foreground">
+          Not enough data.
         </div>
+      {:else}
+        <LazyChart class="h-64">
+          <ChartView type="line" data={categoryChart.data} options={categoryChart.options} />
+        </LazyChart>
       {/if}
     </div>
 
     <div class="panel space-y-3 p-4">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <h3 class="text-sm font-semibold">Year Budget vs Actual</h3>
-        <ChartLegend
-          items={[
-            { label: 'Budgeted', color: palette.series.budgeted },
-            { label: 'Actual', color: palette.series.actual },
-          ]}
-        />
-      </div>
+      <h3 class="text-sm font-semibold">Year Budget vs Actual</h3>
       {#if yearlyBudgetVsActual.length === 0}
         <div class="flex h-48 items-center justify-center text-xs text-muted-foreground">
           No budgets set for this year.
         </div>
       {:else}
-        <LazyChart class="h-64">
-          <ChartView type="bar" data={yearBudgetChart.data} options={yearBudgetChart.options} />
-        </LazyChart>
+        <div class="max-h-80 overflow-y-auto pr-1">
+          <BudgetActualList data={yearlyBudgetVsActual} />
+        </div>
       {/if}
     </div>
   </div>

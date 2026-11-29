@@ -18,11 +18,10 @@ type ParsedRow = {
 
 interface Props {
   onAdd: (parsed: ParsedRow) => void
-  onOpenModal: () => void
   categoriesForMonth: (month: string | null) => string[]
 }
 
-let { onAdd, onOpenModal, categoriesForMonth }: Props = $props()
+let { onAdd, categoriesForMonth }: Props = $props()
 
 let raw = $state('')
 
@@ -52,15 +51,6 @@ function attemptSubmit() {
       attemptSubmit()
     }}
   >
-    <button
-      type="submit"
-      class="tx-quick-add-icon disabled:cursor-not-allowed disabled:opacity-40"
-      aria-label="Add from input"
-      disabled={!canAdd}
-    >
-      <HugeiconsIcon icon={PlusSignIcon} size={16} class="size-4" />
-    </button>
-
     <input
       value={raw}
       oninput={(event) => {
@@ -74,8 +64,15 @@ function attemptSubmit() {
       aria-label="Quick add"
     >
 
-    <Button type="button" size="sm" class="px-3 text-xs font-semibold" onclick={onOpenModal}>
-      Add
+    <Button
+      type="submit"
+      size="icon"
+      variant={canAdd ? 'default' : 'ghost'}
+      class="shrink-0"
+      disabled={!canAdd}
+      aria-label="Submit transaction"
+    >
+      <HugeiconsIcon icon={PlusSignIcon} size={18} class="size-[18px]" />
     </Button>
   </form>
 

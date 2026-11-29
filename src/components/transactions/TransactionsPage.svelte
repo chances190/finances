@@ -1,5 +1,5 @@
 <script lang="ts">
-import { FilterIcon } from '@hugeicons/core-free-icons'
+import { FilterIcon, PlusSignIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/svelte'
 import { MediaQuery } from 'svelte/reactivity'
 import SearchInput from '@/components/common/SearchInput.svelte'
@@ -362,18 +362,23 @@ function handleDelete(id: string) {
 </script>
 
 <div class="space-y-4">
-  <h2 class="text-lg font-semibold text-foreground">Transactions</h2>
+  <div class="flex items-center justify-between">
+    <h2 class="text-lg font-semibold text-foreground">Transactions</h2>
+    <Button
+      size="sm"
+      class="h-10 text-xs sm:h-7"
+      onclick={() => {
+        showAddForm = true
+      }}
+    >
+      <HugeiconsIcon icon={PlusSignIcon} size={16} /> Add Transaction
+    </Button>
+  </div>
 
   <div class="tx-workspace">
     <div class="tx-workspace-main space-y-4">
       <div class="panel tx-quick-add p-3">
-        <SmartTransactionInput
-          onAdd={handleSmartAdd}
-          onOpenModal={() => {
-            showAddForm = true
-          }}
-          {categoriesForMonth}
-        />
+        <SmartTransactionInput onAdd={handleSmartAdd} {categoriesForMonth} />
       </div>
 
       <div class="tx-filter-bar">
