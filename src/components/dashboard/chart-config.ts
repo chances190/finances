@@ -16,6 +16,7 @@ import {
 } from 'chart.js'
 import annotationPlugin from 'chartjs-plugin-annotation'
 import type { FutureCommitment, SpendingPaceResult } from '@/domain/calculations'
+import { resolveCategoryHue } from '@/domain/category-colors'
 import { CHART_COLORS } from '@/domain/constants'
 import type { DisplayPaymentMethod } from '@/domain/ledger'
 import { formatAxisCurrency, formatCurrency } from '@/lib/currency'
@@ -46,6 +47,8 @@ export interface ChartPalette {
   foreground: string
   popover: string
   surface: string
+  categoryL: string
+  categoryC: string
   series: typeof CHART_COLORS
   actualBar: string
   payment: Record<DisplayPaymentMethod, string>
@@ -127,6 +130,8 @@ export function chartPalette(): ChartPalette {
     foreground: read('--foreground', dark ? '#eceef2' : '#111827'),
     popover: read('--popover', dark ? '#1c2724' : '#ffffff'),
     surface: read('--card', dark ? '#1c2724' : '#ffffff'),
+    categoryL: read('--category-l', dark ? '78%' : '55%'),
+    categoryC: read('--category-c', dark ? '0.1' : '0.14'),
     series: {
       income: read('--chart-income', series.income),
       expense: read('--chart-expense', series.expense),
@@ -419,6 +424,14 @@ export function buildMonthlyChart(
     },
     options: baseOptions(palette),
   }
+}
+
+export function categoryChartColor(
+  category: string,
+  stored: string | undefined,
+  palette: ChartPalette,
+): string {
+  return `oklch(${palette.categoryL} ${palette.categoryC} ${resolveCategoryHue(category, stored)})`
 }
 
 export function buildCategoryTrends(

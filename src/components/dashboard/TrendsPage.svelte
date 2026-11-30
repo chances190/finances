@@ -16,7 +16,6 @@ import {
   yearSummary,
 } from '@/domain/calculations'
 import { findCategory } from '@/domain/categories'
-import { resolveCategoryColor } from '@/lib/category-icons'
 import { addCurrency, formatCurrency } from '@/lib/currency'
 import { navigate } from '@/lib/router.svelte'
 import { finance } from '@/lib/stores/finance.svelte'
@@ -27,6 +26,7 @@ import {
   buildCategoryTrends,
   buildCommitmentsChart,
   buildMonthlyChart,
+  categoryChartColor,
   chartPalette,
 } from './chart-config'
 
@@ -91,7 +91,11 @@ const topCategorySeries = $derived.by(() => {
     .slice(0, 6)
     .map(([category]) => ({
       name: category,
-      color: resolveCategoryColor(category, findCategory(financeState.categories, category)?.color),
+      color: categoryChartColor(
+        category,
+        findCategory(financeState.categories, category)?.color,
+        palette,
+      ),
     }))
 })
 
