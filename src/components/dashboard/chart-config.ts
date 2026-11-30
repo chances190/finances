@@ -292,22 +292,31 @@ export function buildPaceChart(
   const datasets =
     mode === 'daily'
       ? [
-          barDataset(
-            'Actual',
-            data.map((entry) => entry.actual),
-            palette.series.actual,
-          ),
-          lineDataset(
-            'Trend',
-            data.map((entry) => entry.trend),
-            palette.series.projection,
-          ),
-          lineDataset(
-            'Daily quota',
-            data.map((entry) => entry.reference),
-            palette.series.primary,
-            true,
-          ),
+          {
+            ...barDataset(
+              'Actual',
+              data.map((entry) => entry.actual),
+              palette.series.actual,
+            ),
+            order: 2,
+          },
+          {
+            ...lineDataset(
+              'Trend',
+              data.map((entry) => entry.trend),
+              palette.series.projection,
+            ),
+            order: 1,
+          },
+          {
+            ...lineDataset(
+              'Daily quota',
+              data.map((entry) => entry.reference),
+              palette.series.primary,
+              true,
+            ),
+            order: 0,
+          },
         ]
       : [
           {
