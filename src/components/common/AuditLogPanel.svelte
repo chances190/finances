@@ -1,8 +1,8 @@
 <script lang="ts">
 import { Delete02Icon, Redo02Icon, Undo02Icon } from '@hugeicons/core-free-icons'
-import { HugeiconsIcon } from '@hugeicons/svelte'
 import ConfirmDialog from '@/components/common/ConfirmDialog.svelte'
 import EmptyState from '@/components/common/EmptyState.svelte'
+import HugeiconsIcon from '@/components/common/Icon.svelte'
 import PageHeader from '@/components/common/PageHeader.svelte'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'

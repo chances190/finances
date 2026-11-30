@@ -5,8 +5,8 @@ import {
   TrendingDownIcon,
   TrendingUpIcon,
 } from '@hugeicons/core-free-icons'
-import { HugeiconsIcon } from '@hugeicons/svelte'
 import EmptyState from '@/components/common/EmptyState.svelte'
+import HugeiconsIcon from '@/components/common/Icon.svelte'
 import LazyChart from '@/components/common/LazyChart.svelte'
 import PageHeader from '@/components/common/PageHeader.svelte'
 import StatCard from '@/components/common/StatCard.svelte'

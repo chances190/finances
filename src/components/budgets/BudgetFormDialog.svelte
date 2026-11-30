@@ -1,9 +1,9 @@
 <script lang="ts">
 import { Delete02Icon } from '@hugeicons/core-free-icons'
-import { HugeiconsIcon } from '@hugeicons/svelte'
 import { untrack } from 'svelte'
 import ConfirmDialog from '@/components/common/ConfirmDialog.svelte'
 import FieldError from '@/components/common/FieldError.svelte'
+import HugeiconsIcon from '@/components/common/Icon.svelte'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -70,6 +70,19 @@ let rangeEnd = $state(initial.rangeEnd)
 let isRange = $state(initial.isRange)
 let pendingConflict = $state<PendingConflict | null>(null)
 let touched = $state({ month: false, rangeEnd: false, investmentRate: false })
+let confirmDiscard = $state(false)
+
+const draftSignature = (): string => JSON.stringify({ form, rangeEnd, isRange })
+const baseline = untrack(draftSignature)
+const dirty = $derived(draftSignature() !== baseline)
+
+function requestOpenChange(next: boolean) {
+  if (next || !dirty) {
+    onOpenChange(next)
+    return
+  }
+  confirmDiscard = true
+}
 
 const categoryRows = $derived(Object.keys(form.categoryLimits).sort((a, b) => a.localeCompare(b)))
 const draftBudget = $derived(toBudget(form))
@@ -182,7 +195,7 @@ function handleSave() {
 }
 </script>
 
-<Dialog open {onOpenChange}>
+<Dialog open onOpenChange={requestOpenChange}>
   <DialogContent class="form-surface sm:max-h-[calc(100dvh-2rem)] sm:overflow-y-auto lg:max-w-lg">
     <DialogHeader>
       <DialogTitle>
@@ -418,12 +431,28 @@ function handleSave() {
             <HugeiconsIcon icon={Delete02Icon} size={16} /> Delete
           </Button>
         {/if}
-        <Button variant="outline" onclick={() => onOpenChange(false)}>Cancel</Button>
+        <Button variant="outline" onclick={() => requestOpenChange(false)}>Cancel</Button>
         <Button onclick={handleSave} disabled={!canSubmit}>Save</Button>
       </DialogFooter>
     </div>
   </DialogContent>
 </Dialog>
+
+{#if confirmDiscard}
+  <ConfirmDialog
+    open
+    title="Discard changes?"
+    message="This budget has unsaved edits. Closing now loses them."
+    confirmLabel="Discard"
+    destructive
+    onConfirm={() => {
+      onOpenChange(false)
+    }}
+    onOpenChange={(open) => {
+      if (!open) confirmDiscard = false
+    }}
+  />
+{/if}
 
 {#if pendingConflict}
   <ConfirmDialog

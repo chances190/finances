@@ -1,8 +1,8 @@
 <script lang="ts">
 import { CheckmarkCircle02Icon, FilterIcon, PercentIcon } from '@hugeicons/core-free-icons'
-import { HugeiconsIcon } from '@hugeicons/svelte'
 import { MediaQuery } from 'svelte/reactivity'
 import EmptyState from '@/components/common/EmptyState.svelte'
+import HugeiconsIcon from '@/components/common/Icon.svelte'
 import PageHeader from '@/components/common/PageHeader.svelte'
 import SearchInput from '@/components/common/SearchInput.svelte'
 import FilterGroup from '@/components/transactions/FilterGroup.svelte'

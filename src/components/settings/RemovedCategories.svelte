@@ -1,6 +1,6 @@
 <script lang="ts">
 import { ChevronRightIcon } from '@hugeicons/core-free-icons'
-import { HugeiconsIcon } from '@hugeicons/svelte'
+import HugeiconsIcon from '@/components/common/Icon.svelte'
 import { Button } from '@/components/ui/button'
 import type { Category } from '@/domain/entities'
 import { resolveCategoryColor, resolveCategoryIcon } from '@/lib/category-icons'

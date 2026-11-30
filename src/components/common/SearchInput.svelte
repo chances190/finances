@@ -1,7 +1,7 @@
 <script lang="ts">
 import { Search01Icon } from '@hugeicons/core-free-icons'
-import { HugeiconsIcon } from '@hugeicons/svelte'
 import type { HTMLInputAttributes } from 'svelte/elements'
+import HugeiconsIcon from '@/components/common/Icon.svelte'
 import { cn } from '@/lib/utils'
 
 interface Props extends HTMLInputAttributes {}

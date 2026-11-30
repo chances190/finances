@@ -1,9 +1,9 @@
 <script lang="ts">
 import { PlusSignIcon } from '@hugeicons/core-free-icons'
-import { HugeiconsIcon } from '@hugeicons/svelte'
 import { MediaQuery } from 'svelte/reactivity'
 import ConfirmDialog from '@/components/common/ConfirmDialog.svelte'
 import EmptyState from '@/components/common/EmptyState.svelte'
+import HugeiconsIcon from '@/components/common/Icon.svelte'
 import PageHeader from '@/components/common/PageHeader.svelte'
 import CategoriesSettings from '@/components/settings/CategoriesSettings.svelte'
 import { Badge } from '@/components/ui/badge'

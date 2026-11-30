@@ -1,9 +1,9 @@
 <script lang="ts">
 import { Delete02Icon, PlusSignIcon } from '@hugeicons/core-free-icons'
-import { HugeiconsIcon } from '@hugeicons/svelte'
 import CategoryIconPicker from '@/components/budgets/CategoryIconPicker.svelte'
 import ConfirmDialog from '@/components/common/ConfirmDialog.svelte'
 import EmptyState from '@/components/common/EmptyState.svelte'
+import HugeiconsIcon from '@/components/common/Icon.svelte'
 import RemovedCategories from '@/components/settings/RemovedCategories.svelte'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -216,11 +216,20 @@ function usageLabel(name: string): string {
         <Button
           class="shrink-0"
           disabled={!newName.trim() || Boolean(newNameError)}
+          aria-describedby={newNameError ? 'new-category-hint' : undefined}
           onclick={create}
         >
           <HugeiconsIcon icon={PlusSignIcon} size={14} class="size-3.5" /> Add
         </Button>
       </div>
+      <p id="new-category-hint" class="text-xs text-muted-foreground" aria-live="polite">
+        {#if newName.trim() && newNameError}
+          {newNameError} — rename it or use the existing one above.
+        {:else}
+          Type a name to add it. Categories are global, so transactions keep theirs without a
+          budget.
+        {/if}
+      </p>
     </div>
 
     <RemovedCategories

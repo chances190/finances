@@ -1,6 +1,6 @@
 <script lang="ts">
 import { Menu01Icon } from '@hugeicons/core-free-icons'
-import { HugeiconsIcon } from '@hugeicons/svelte'
+import HugeiconsIcon from '@/components/common/Icon.svelte'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { cn } from '@/lib/utils'

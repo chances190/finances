@@ -1,8 +1,8 @@
 <script lang="ts">
 import { FileCodeIcon, FileSpreadsheetIcon, FileTextIcon } from '@hugeicons/core-free-icons'
-import { HugeiconsIcon } from '@hugeicons/svelte'
 import { onDestroy } from 'svelte'
 import ConfirmDialog from '@/components/common/ConfirmDialog.svelte'
+import HugeiconsIcon from '@/components/common/Icon.svelte'
 import ImportPlanControls from '@/components/common/ImportPlanControls.svelte'
 import { Button } from '@/components/ui/button'
 import {

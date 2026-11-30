@@ -1,7 +1,7 @@
 <script lang="ts">
 import { FilterIcon, PlusSignIcon } from '@hugeicons/core-free-icons'
-import { HugeiconsIcon } from '@hugeicons/svelte'
 import { MediaQuery } from 'svelte/reactivity'
+import HugeiconsIcon from '@/components/common/Icon.svelte'
 import PageHeader from '@/components/common/PageHeader.svelte'
 import SearchInput from '@/components/common/SearchInput.svelte'
 import { Button } from '@/components/ui/button'

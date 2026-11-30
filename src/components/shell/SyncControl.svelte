@@ -6,8 +6,8 @@ import {
   CloudUploadIcon,
   RefreshIcon,
 } from '@hugeicons/core-free-icons'
-import { HugeiconsIcon } from '@hugeicons/svelte'
 import { onMount } from 'svelte'
+import HugeiconsIcon from '@/components/common/Icon.svelte'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,

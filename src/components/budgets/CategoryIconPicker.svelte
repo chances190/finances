@@ -1,6 +1,6 @@
 <script lang="ts">
 import { Tick02Icon } from '@hugeicons/core-free-icons'
-import { HugeiconsIcon } from '@hugeicons/svelte'
+import HugeiconsIcon from '@/components/common/Icon.svelte'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import {
   CATEGORY_HUE_LABELS,

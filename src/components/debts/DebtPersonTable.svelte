@@ -1,6 +1,6 @@
 <script lang="ts">
 import { CheckmarkCircle02Icon, PercentIcon } from '@hugeicons/core-free-icons'
-import { HugeiconsIcon } from '@hugeicons/svelte'
+import HugeiconsIcon from '@/components/common/Icon.svelte'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {

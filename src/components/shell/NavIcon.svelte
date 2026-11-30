@@ -8,7 +8,7 @@ import {
   UserGroupIcon,
   Wallet01Icon,
 } from '@hugeicons/core-free-icons'
-import { HugeiconsIcon } from '@hugeicons/svelte'
+import HugeiconsIcon from '@/components/common/Icon.svelte'
 import type { NavIconName } from './nav'
 
 interface Props {

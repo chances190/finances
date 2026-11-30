@@ -1,7 +1,7 @@
 <script lang="ts">
 import { ArrowDown01Icon } from '@hugeicons/core-free-icons'
-import { HugeiconsIcon } from '@hugeicons/svelte'
 import { Select as SelectPrimitive } from 'bits-ui'
+import HugeiconsIcon from '@/components/common/Icon.svelte'
 import { cn, type WithoutChildrenOrChild } from '@/lib/utils.js'
 
 let {

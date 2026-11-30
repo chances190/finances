@@ -1,5 +1,5 @@
 <script lang="ts">
-import { HugeiconsIcon } from '@hugeicons/svelte'
+import HugeiconsIcon from '@/components/common/Icon.svelte'
 import { findCategory } from '@/domain/categories'
 import type { Category } from '@/domain/entities'
 import { resolveCategoryColor, resolveCategoryIcon } from '@/lib/category-icons'

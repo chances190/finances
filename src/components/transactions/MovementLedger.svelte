@@ -1,8 +1,9 @@
 <script lang="ts">
-import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/svelte'
+import type { IconSvgElement } from '@hugeicons/svelte'
 import { createWindowVirtualizer } from '@tanstack/svelte-virtual'
 import { untrack } from 'svelte'
 import EmptyState from '@/components/common/EmptyState.svelte'
+import HugeiconsIcon from '@/components/common/Icon.svelte'
 import { Badge } from '@/components/ui/badge'
 import { findCategory } from '@/domain/categories'
 import type { Category } from '@/domain/entities'

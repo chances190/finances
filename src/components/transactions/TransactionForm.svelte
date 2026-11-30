@@ -1,8 +1,9 @@
 <script lang="ts">
 import { Delete02Icon } from '@hugeicons/core-free-icons'
-import { HugeiconsIcon } from '@hugeicons/svelte'
 import { tick, untrack } from 'svelte'
+import ConfirmDialog from '@/components/common/ConfirmDialog.svelte'
 import FieldError from '@/components/common/FieldError.svelte'
+import HugeiconsIcon from '@/components/common/Icon.svelte'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -172,6 +173,24 @@ let splitMode = $state<SplitMode>(
 )
 let showCsvImport = $state(false)
 let error = $state<string | null>(null)
+let confirmDiscard = $state(false)
+
+const draftSignature = (): string =>
+  JSON.stringify({
+    form,
+    splitMode,
+    people: splitMode === 'none' ? [] : splitPeople.map((person) => [person.name, person.amount]),
+  })
+const baseline = untrack(draftSignature)
+const dirty = $derived(draftSignature() !== baseline)
+
+function requestOpenChange(next: boolean) {
+  if (next || !dirty) {
+    onOpenChange(next)
+    return
+  }
+  confirmDiscard = true
+}
 
 const isGroupedInstallment = $derived(editGroup.length > 1)
 
@@ -402,7 +421,7 @@ function commit(movements: Movement[]) {
 }
 </script>
 
-<Dialog {open} {onOpenChange}>
+<Dialog {open} onOpenChange={requestOpenChange}>
   <DialogContent class="form-surface sm:max-h-[calc(100dvh-2rem)] sm:overflow-y-auto lg:max-w-md">
     <DialogHeader>
       <DialogTitle>
@@ -659,13 +678,27 @@ function commit(movements: Movement[]) {
           <HugeiconsIcon icon={Delete02Icon} size={16} /> Delete
         </Button>
       {/if}
-      <Button variant="outline" onclick={() => onOpenChange(false)}>Cancel</Button>
+      <Button variant="outline" onclick={() => requestOpenChange(false)}>Cancel</Button>
       <Button onclick={handleSave} disabled={!canSubmit}>
         {editMovement ? 'Update' : 'Add'}
       </Button>
     </DialogFooter>
   </DialogContent>
 </Dialog>
+
+<ConfirmDialog
+  open={confirmDiscard}
+  onOpenChange={(value) => {
+    confirmDiscard = value
+  }}
+  title="Discard changes?"
+  message="This transaction has unsaved edits. Closing now loses them."
+  confirmLabel="Discard"
+  destructive
+  onConfirm={() => {
+    onOpenChange(false)
+  }}
+/>
 
 {#if showCsvImport}
   {#await import('@/components/common/ImportDialog.svelte') then module}

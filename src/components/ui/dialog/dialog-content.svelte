@@ -1,8 +1,8 @@
 <script lang="ts">
 import { Cancel01Icon } from '@hugeicons/core-free-icons'
-import { HugeiconsIcon } from '@hugeicons/svelte'
 import { Dialog as DialogPrimitive } from 'bits-ui'
 import type { ComponentProps, Snippet } from 'svelte'
+import HugeiconsIcon from '@/components/common/Icon.svelte'
 import { Button } from '@/components/ui/button/index.js'
 import { cn, type WithoutChildrenOrChild } from '@/lib/utils.js'
 import DialogOverlay from './dialog-overlay.svelte'
