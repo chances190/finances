@@ -632,22 +632,22 @@
 }
 
 .category-icon.category-icon {
-  background: color-mix(in oklab, var(--category-color, var(--brand)) 16%, var(--muted));
-  color: color-mix(in oklab, var(--category-color, var(--brand)) 70%, var(--foreground));
+  background: color-mix(in oklab, var(--category-color, var(--muted-foreground)) 16%, var(--card));
+  color: color-mix(in oklab, var(--category-color, var(--muted-foreground)) 70%, var(--foreground));
 }
 
 .dark .category-icon.category-icon {
-  background: color-mix(in oklab, var(--category-color, var(--brand)) 26%, var(--muted));
-  color: color-mix(in oklab, var(--category-color, var(--brand)) 62%, var(--foreground));
+  background: color-mix(in oklab, var(--category-color, var(--muted-foreground)) 26%, var(--card));
+  color: color-mix(in oklab, var(--category-color, var(--muted-foreground)) 62%, var(--foreground));
 }
 
 .category-chip.category-chip {
-  background: color-mix(in oklab, var(--category-color, var(--brand)) 14%, var(--card));
-  color: color-mix(in oklab, var(--category-color, var(--brand)) 62%, var(--foreground));
+  background: color-mix(in oklab, var(--category-color, var(--muted-foreground)) 14%, var(--card));
+  color: color-mix(in oklab, var(--category-color, var(--muted-foreground)) 62%, var(--foreground));
 }
 
 .dark .category-chip.category-chip {
-  background: color-mix(in oklab, var(--category-color, var(--brand)) 24%, var(--card));
+  background: color-mix(in oklab, var(--category-color, var(--muted-foreground)) 24%, var(--card));
 }
 
 .category-chip .category-icon.category-icon {
@@ -656,7 +656,7 @@
 
 /* Hue as identity, foreground as legibility: the mix keeps the label above AA in both themes. */
 .category-label.category-label {
-  color: color-mix(in oklab, var(--category-color, var(--brand)) 45%, var(--foreground));
+  color: color-mix(in oklab, var(--category-color, var(--muted-foreground)) 45%, var(--foreground));
 }
 
 .page-header-actions [data-slot="button"] {
