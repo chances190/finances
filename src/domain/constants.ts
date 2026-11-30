@@ -28,18 +28,3 @@ export const CHART_COLORS = {
   budgeted: '#3b82f6',
   actual: '#f59e0b',
 }
-
-export const CATEGORY_COLORS = [
-  '#3b82f6',
-  '#22c55e',
-  '#f59e0b',
-  '#a855f7',
-  '#ef4444',
-  '#06b6d4',
-  '#ec4899',
-  '#14b8a6',
-  '#f97316',
-  '#6366f1',
-  '#84cc16',
-  '#d946ef',
-]

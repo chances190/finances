@@ -556,7 +556,7 @@ function commit(movements: Movement[]) {
                   <FieldError id="tx-payer-error" message={counterpartyError} />
                 {/if}
               </div>
-            {:else if form.method === 'Credit' && (!editMovement || isGroupedInstallment)}
+            {:else if form.method === 'Credit'}
               <Select
                 type="single"
                 value={form.installmentTotal}

@@ -16,7 +16,7 @@ import {
 } from 'chart.js'
 import annotationPlugin from 'chartjs-plugin-annotation'
 import type { FutureCommitment, SpendingPaceResult } from '@/domain/calculations'
-import { CATEGORY_COLORS, CHART_COLORS } from '@/domain/constants'
+import { CHART_COLORS } from '@/domain/constants'
 import type { DisplayPaymentMethod } from '@/domain/ledger'
 import { formatAxisCurrency, formatCurrency } from '@/lib/currency'
 import { type Accent, appearance, type InkAccent } from '@/lib/stores/appearance.svelte'
@@ -47,7 +47,6 @@ export interface ChartPalette {
   popover: string
   surface: string
   series: typeof CHART_COLORS
-  categories: string[]
   actualBar: string
   payment: Record<DisplayPaymentMethod, string>
 }
@@ -63,21 +62,6 @@ const SERIES_DARK: typeof CHART_COLORS = {
   budgeted: '#5c6b73',
   actual: '#95d6c7',
 }
-
-const CATEGORY_COLORS_DARK = [
-  '#60a5fa',
-  '#4ade80',
-  '#fbbf24',
-  '#c084fc',
-  '#f87171',
-  '#22d3ee',
-  '#f472b6',
-  '#2dd4bf',
-  '#fb923c',
-  '#818cf8',
-  '#a3e635',
-  '#e879f9',
-]
 
 const PAYMENT_METHOD_VARS: Record<DisplayPaymentMethod, string> = {
   'Debit/PIX': '--pay-debit',
@@ -154,7 +138,6 @@ export function chartPalette(): ChartPalette {
       budgeted: read('--chart-budgeted', series.budgeted),
       actual: chart(1, series.actual),
     },
-    categories: dark ? CATEGORY_COLORS_DARK : CATEGORY_COLORS,
     actualBar: chart(1, dark ? SERIES_DARK.actual : CHART_COLORS.actual),
     payment,
   }
@@ -315,15 +298,15 @@ export function buildPaceChart(
             palette.series.actual,
           ),
           lineDataset(
+            'Trend',
+            data.map((entry) => entry.trend),
+            palette.series.projection,
+          ),
+          lineDataset(
             'Daily quota',
             data.map((entry) => entry.reference),
             palette.series.primary,
             true,
-          ),
-          lineDataset(
-            'Trend',
-            data.map((entry) => entry.trend),
-            palette.series.projection,
           ),
         ]
       : [
@@ -431,25 +414,22 @@ export function buildMonthlyChart(
 
 export function buildCategoryTrends(
   data: { month: string; [category: string]: number | string }[],
-  categories: string[],
+  series: { name: string; color: string }[],
   palette: ChartPalette,
 ): { data: ChartData; options: ChartOptions } {
   return {
     data: {
       labels: data.map((entry) => monthLabel(entry.month)),
-      datasets: categories.map((category, index) => {
-        const color = palette.categories[index % palette.categories.length]
-        return {
-          ...lineDataset(
-            category,
-            data.map((entry) => Number(entry[category] ?? 0)),
-            color,
-          ),
-          tension: 0.2,
-          pointRadius: 0,
-          pointHoverRadius: 0,
-        }
-      }),
+      datasets: series.map(({ name, color }) => ({
+        ...lineDataset(
+          name,
+          data.map((entry) => Number(entry[name] ?? 0)),
+          color,
+        ),
+        tension: 0.2,
+        pointRadius: 0,
+        pointHoverRadius: 0,
+      })),
     },
     options: baseOptions(palette),
   }

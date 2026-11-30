@@ -68,11 +68,11 @@
 :root {
   color-scheme: light;
   --radius: 4px;
-  --category-l: 45%;
+  --category-l: 55%;
   --category-c: 0.14;
   --background: #f0f2f3;
   --foreground: #192a31;
-  --card: rgb(255 255 255 / 86%);
+  --card: #fff;
   --card-foreground: #192a31;
   --popover: #fff;
   --popover-foreground: #192a31;
@@ -93,7 +93,6 @@
   --state-selected: color-mix(in oklab, var(--brand) 15%, #fff);
   --positive: #157a41;
   --negative: #b91c1c;
-  --surface-solid: #fff;
   --page-bg:
     radial-gradient(1000px 560px at 12% 0%, #e8ecee 0%, transparent 60%),
     radial-gradient(820px 460px at 100% 28%, #edf0f2 0%, transparent 56%),
@@ -136,13 +135,13 @@
 
 .dark {
   color-scheme: dark;
-  --category-l: 72%;
+  --category-l: 78%;
   --category-c: 0.1;
   --background: #1e2427;
   --foreground: #eaf3ef;
-  --card: rgb(32 37 40 / 74%);
+  --card: #202528;
   --card-foreground: #edf1f2;
-  --popover: rgb(27 32 35 / 96%);
+  --popover: #1b2023;
   --popover-foreground: #edf1f2;
   --primary: #e6ecef;
   --primary-foreground: #1a2024;
@@ -161,7 +160,6 @@
   --state-selected: color-mix(in oklab, var(--brand) 13%, var(--card));
   --positive: #4ade80;
   --negative: #f87171;
-  --surface-solid: rgb(26 30 32 / 94%);
   --page-bg:
     radial-gradient(900px 540px at 15% 0%, #232a2d 0%, transparent 60%),
     radial-gradient(700px 420px at 100% 25%, #242a2e 0%, transparent 55%),
@@ -253,9 +251,9 @@
 .dark[data-accent="sage"] {
   --background: #14211f;
   --foreground: #eaf3ef;
-  --card: rgb(24 38 36 / 68%);
+  --card: #182624;
   --card-foreground: #eaf3ef;
-  --popover: rgb(20 31 30 / 96%);
+  --popover: #141f1e;
   --popover-foreground: #eaf3ef;
   --primary: #95d6c7;
   --primary-foreground: #102a26;
@@ -263,7 +261,6 @@
   --brand: #95d6c7;
   --border: rgb(190 236 225 / 11%);
   --input: rgb(190 236 225 / 14%);
-  --surface-solid: rgb(22 35 33 / 94%);
   --page-bg:
     radial-gradient(900px 540px at 15% 0%, #1d3a34 0%, transparent 60%),
     radial-gradient(700px 420px at 100% 25%, #24323b 0%, transparent 55%),
@@ -280,9 +277,9 @@
 .dark[data-accent="steel"] {
   --background: #14212b;
   --foreground: #e9f2f8;
-  --card: rgb(24 34 44 / 72%);
+  --card: #18222c;
   --card-foreground: #e9f2f8;
-  --popover: rgb(20 29 38 / 96%);
+  --popover: #141d26;
   --popover-foreground: #e9f2f8;
   --primary: #9cc0d4;
   --primary-foreground: #132630;
@@ -290,7 +287,6 @@
   --brand: #9cc0d4;
   --border: rgb(190 225 245 / 12%);
   --input: rgb(190 225 245 / 15%);
-  --surface-solid: rgb(22 29 37 / 94%);
   --page-bg:
     radial-gradient(900px 540px at 15% 0%, #1a3040 0%, transparent 60%),
     radial-gradient(700px 420px at 100% 25%, #1c2b38 0%, transparent 55%),
@@ -306,9 +302,9 @@
 .dark[data-accent="plum"] {
   --background: #211826;
   --foreground: #f2e9f1;
-  --card: rgb(36 28 40 / 74%);
+  --card: #241c28;
   --card-foreground: #f2e9f1;
-  --popover: rgb(30 23 34 / 96%);
+  --popover: #1e1722;
   --popover-foreground: #f2e9f1;
   --primary: #c79ab9;
   --primary-foreground: #2c1824;
@@ -316,7 +312,6 @@
   --brand: #c79ab9;
   --border: rgb(235 200 235 / 12%);
   --input: rgb(235 200 235 / 15%);
-  --surface-solid: rgb(31 24 34 / 94%);
   --page-bg:
     radial-gradient(900px 540px at 15% 0%, #302034 0%, transparent 60%),
     radial-gradient(700px 420px at 100% 25%, #2b2033 0%, transparent 55%),
@@ -501,8 +496,6 @@
   .list-panel {
     @apply rounded-xl border border-border bg-card;
     box-shadow: var(--shadow-panel);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
   }
 
   .list-panel {
@@ -543,8 +536,6 @@
 
   .app-header {
     background: var(--card);
-    backdrop-filter: blur(18px);
-    -webkit-backdrop-filter: blur(18px);
   }
 
   .dark .app-header {
@@ -552,58 +543,26 @@
   }
 
   .dialog-overlay {
-    background: rgb(3 9 11 / 48%);
-    backdrop-filter: blur(12px) saturate(0.9);
-    -webkit-backdrop-filter: blur(12px) saturate(0.9);
+    background: rgb(3 9 11 / 58%);
   }
 
   .sheet-overlay {
-    background: rgb(3 9 11 / 38%);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
+    background: rgb(3 9 11 / 48%);
   }
 
   .floating-surface,
   .dialog-surface {
     border: 1px solid var(--border);
     border-radius: 4px;
-    background: color-mix(in srgb, var(--popover) 88%, transparent);
+    background: var(--popover);
   }
 
   .floating-surface {
     box-shadow: var(--shadow-floating);
-    backdrop-filter: blur(22px) saturate(1.12);
-    -webkit-backdrop-filter: blur(22px) saturate(1.12);
   }
 
   .dialog-surface {
     box-shadow: var(--shadow-dialog);
-    backdrop-filter: blur(24px) saturate(1.12);
-    -webkit-backdrop-filter: blur(24px) saturate(1.12);
-  }
-
-  .dark .floating-surface,
-  .dark .dialog-surface {
-    background: color-mix(in srgb, var(--popover) 94%, transparent);
-  }
-
-  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-    .panel,
-    .list-panel,
-    .app-header,
-    .dialog-surface,
-    .floating-surface {
-      background: var(--surface-solid);
-      backdrop-filter: none;
-      -webkit-backdrop-filter: none;
-    }
-
-    .dialog-overlay,
-    .sheet-overlay {
-      background: rgb(3 9 11 / 55%);
-      backdrop-filter: none;
-      -webkit-backdrop-filter: none;
-    }
   }
 
   .nav-item {
@@ -689,6 +648,10 @@
 
 .dark .category-chip.category-chip {
   background: color-mix(in oklab, var(--category-color, var(--brand)) 24%, var(--card));
+}
+
+.category-chip .category-icon.category-icon {
+  background: transparent;
 }
 
 /* Hue as identity, foreground as legibility: the mix keeps the label above AA in both themes. */

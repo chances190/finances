@@ -56,28 +56,30 @@ $effect(() => {
     <canvas bind:this={canvas} aria-hidden="true"></canvas>
   </div>
   {#if table.rows.length > 0}
-    <table class="sr-only">
-      <caption>
-        {label}
-      </caption>
-      <thead>
-        <tr>
-          <th scope="col">Period</th>
-          {#each table.headers as header (header)}
-            <th scope="col">{header}</th>
-          {/each}
-        </tr>
-      </thead>
-      <tbody>
-        {#each table.rows as row (row.label)}
+    <div class="sr-only">
+      <table>
+        <caption>
+          {label}
+        </caption>
+        <thead>
           <tr>
-            <th scope="row">{row.label}</th>
-            {#each row.values as value, index (index)}
-              <td>{value}</td>
+            <th scope="col">Period</th>
+            {#each table.headers as header (header)}
+              <th scope="col">{header}</th>
             {/each}
           </tr>
-        {/each}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {#each table.rows as row (row.label)}
+            <tr>
+              <th scope="row">{row.label}</th>
+              {#each row.values as value, index (index)}
+                <td>{value}</td>
+              {/each}
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+    </div>
   {/if}
 </div>

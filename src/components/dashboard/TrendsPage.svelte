@@ -15,6 +15,8 @@ import {
   futureCommitments,
   yearSummary,
 } from '@/domain/calculations'
+import { findCategory } from '@/domain/categories'
+import { resolveCategoryColor } from '@/lib/category-icons'
 import { addCurrency, formatCurrency } from '@/lib/currency'
 import { navigate } from '@/lib/router.svelte'
 import { finance } from '@/lib/stores/finance.svelte'
@@ -75,7 +77,7 @@ const yearlyBudgetVsActual = $derived(
   budgetVsActualYear(financeState.movements, financeState.budgets, Number(year)),
 )
 
-const topCategories = $derived.by(() => {
+const topCategorySeries = $derived.by(() => {
   const totals = new Map<string, number>()
   for (const entry of timeSeriesData) {
     for (const [category, value] of Object.entries(entry)) {
@@ -87,11 +89,14 @@ const topCategories = $derived.by(() => {
     .filter(([, total]) => total > 0)
     .sort((a, b) => b[1] - a[1])
     .slice(0, 6)
-    .map(([category]) => category)
+    .map(([category]) => ({
+      name: category,
+      color: resolveCategoryColor(category, findCategory(financeState.categories, category)?.color),
+    }))
 })
 
 const monthlyChart = $derived(buildMonthlyChart(yearData.months, palette))
-const categoryChart = $derived(buildCategoryTrends(timeSeriesData, topCategories, palette))
+const categoryChart = $derived(buildCategoryTrends(timeSeriesData, topCategorySeries, palette))
 const commitmentsChart = $derived(buildCommitmentsChart(commitmentsData, commitmentsMax, palette))
 </script>
 
@@ -191,16 +196,16 @@ const commitmentsChart = $derived(buildCommitmentsChart(commitmentsData, commitm
     <div class="panel space-y-3 p-4">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <h2 class="text-base font-semibold">Category Trends</h2>
-        {#if topCategories.length > 0}
+        {#if topCategorySeries.length > 0}
           <ChartLegend
-            items={topCategories.map((category, index) => ({
-              label: category,
-              color: palette.categories[index % palette.categories.length],
+            items={topCategorySeries.map((series) => ({
+              label: series.name,
+              color: series.color,
             }))}
           />
         {/if}
       </div>
-      {#if timeSeriesData.length === 0 || topCategories.length === 0}
+      {#if timeSeriesData.length === 0 || topCategorySeries.length === 0}
         <EmptyState variant="cell" message="Not enough data." />
       {:else}
         <LazyChart class="h-64">
