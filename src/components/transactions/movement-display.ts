@@ -83,6 +83,16 @@ export function paymentLabelOf(movement: Movement): string {
   return account ? ACCOUNT_LABELS[account] : '—'
 }
 
+export function formatMovementDate(date: string, now = new Date()): string {
+  const hasYear = Number(date.slice(0, 4)) !== now.getFullYear()
+  return new Date(`${date}T00:00:00`).toLocaleDateString('en-GB', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    ...(hasYear ? { year: 'numeric' as const } : {}),
+  })
+}
+
 export function kindLabelOf(movement: Movement): string | null {
   if (
     movement.kind === 'purchase' ||

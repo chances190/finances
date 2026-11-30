@@ -239,6 +239,9 @@ const emptyMessage = $derived(
       ? 'No spending transactions yet.'
       : 'No activity yet.',
 )
+const resultLabel = $derived(
+  `${filtered.length} ${filtered.length === 1 ? 'transaction' : 'transactions'} found`,
+)
 
 function clearFilters() {
   applyParams(new URLSearchParams())
@@ -369,49 +372,56 @@ function handleDelete(id: string) {
         <SmartTransactionInput onAdd={handleSmartAdd} categories={quickAddCategories} />
       </div>
 
-      <div class="tx-filter-bar">
-        <SearchInput
-          class="min-w-0 flex-1"
-          placeholder="Search description..."
-          value={localSearch}
-          oninput={(event) => {
-            localSearch = event.currentTarget.value
-          }}
-          aria-label="Search transactions"
-        />
-
-        {#if desktop.current}
-          <div class="tx-filter-inline">
-            <TransactionFilters
-              {filterType}
-              {filterMonth}
-              {filterCategories}
-              {filterPayments}
-              {filterCounterparties}
-              {months}
-              {allCategories}
-              {allPaymentMethods}
-              {allCounterparties}
-              showOtherType={view === 'activity'}
-              showBookkeeping={view === 'activity'}
-              onToggleBookkeeping={() => setView(view === 'activity' ? 'spending' : 'activity')}
-              {updateParam}
-            />
-          </div>
-          {#if hasFilters}
-            <button type="button" class="tx-filter-clear" onclick={clearFilters}>Clear</button>
-          {/if}
-        {:else}
-          <Button
-            variant="outline"
-            class="h-10 shrink-0 rounded-[calc(var(--radius)*0.8)] text-xs font-semibold sm:h-8"
-            onclick={() => {
-              showFilters = true
+      <div class="space-y-1">
+        <div class="tx-filter-bar">
+          <SearchInput
+            class="min-w-0 flex-1"
+            placeholder="Search description..."
+            value={localSearch}
+            oninput={(event) => {
+              localSearch = event.currentTarget.value
             }}
-          >
-            <HugeiconsIcon icon={FilterIcon} size={16} class="size-3" />
-            Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
-          </Button>
+            aria-label="Search transactions"
+          />
+
+          {#if desktop.current}
+            <div class="tx-filter-inline">
+              <TransactionFilters
+                {filterType}
+                {filterMonth}
+                {filterCategories}
+                {filterPayments}
+                {filterCounterparties}
+                {months}
+                {allCategories}
+                {allPaymentMethods}
+                {allCounterparties}
+                showOtherType={view === 'activity'}
+                showBookkeeping={view === 'activity'}
+                onToggleBookkeeping={() => setView(view === 'activity' ? 'spending' : 'activity')}
+                {updateParam}
+              />
+            </div>
+            {#if hasFilters}
+              <button type="button" class="tx-filter-clear" onclick={clearFilters}>Clear</button>
+            {/if}
+          {:else}
+            <Button
+              variant="outline"
+              class="h-10 shrink-0 rounded-[calc(var(--radius)*0.8)] text-xs font-semibold sm:h-8"
+              onclick={() => {
+                showFilters = true
+              }}
+            >
+              <HugeiconsIcon icon={FilterIcon} size={16} class="size-3" />
+              Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
+            </Button>
+          {/if}
+        </div>
+        {#if hasFilters}
+          <p class="px-0.5 text-[11px] font-semibold text-muted-foreground" aria-live="polite">
+            {resultLabel}
+          </p>
         {/if}
       </div>
 

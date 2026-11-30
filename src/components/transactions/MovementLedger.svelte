@@ -18,6 +18,7 @@ import {
   amountOf,
   debtSummaryOf,
   detailOf,
+  formatMovementDate,
   kindLabelOf,
   paymentColorForMovement,
   paymentLabelOf,
@@ -60,14 +61,6 @@ function colorFor(category: string | undefined): string | undefined {
   return category
     ? resolveCategoryColor(category, findCategory(categories, category)?.color)
     : undefined
-}
-
-function dateLabel(date: string): string {
-  return new Date(`${date}T00:00:00`).toLocaleDateString('en-GB', {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-  })
 }
 
 function isFuture(movement: Movement): boolean {
@@ -191,7 +184,7 @@ function groupKey(index: number): string | number {
             style="transform: translateY({virtualRow.start - scrollMargin}px);"
           >
             <div class="tx-hybrid-date">
-              <span>{dateLabel(group.date)}</span>
+              <span>{formatMovementDate(group.date)}</span>
               {#if group.total !== 0}
                 <span class="tx-date-total {totalClass(group.total)}">
                   {sign(group.total)}{formatCurrency(Math.abs(group.total))}
@@ -271,7 +264,7 @@ function groupKey(index: number): string | number {
           style="transform: translateY({virtualRow.start - scrollMargin}px);"
         >
           <div class="tx-date-header">
-            <span>{dateLabel(group.date)}</span>
+            <span>{formatMovementDate(group.date)}</span>
             {#if group.total !== 0}
               <span class="tx-date-total {totalClass(group.total)}">
                 {sign(group.total)}{formatCurrency(Math.abs(group.total))}
