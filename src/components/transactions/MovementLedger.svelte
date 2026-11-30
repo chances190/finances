@@ -173,8 +173,8 @@ function groupKey(index: number): string | number {
     <div class="tx-hybrid-head tx-hybrid-grid">
       <span></span>
       <span>Entry</span>
-      <span class="tx-hybrid-payment">Payment</span>
       <span class="tx-hybrid-category">Category</span>
+      <span class="tx-hybrid-payment">Payment</span>
       <span class="tx-hybrid-inst">Inst.</span>
       <span class="tx-hybrid-amount">Amount</span>
       <span></span>
@@ -239,12 +239,12 @@ function groupKey(index: number): string | number {
                     </span>
                   {/if}
                 </span>
-                <span class="tx-hybrid-payment"><PaymentBadge {movement} /></span>
                 <span
                   class="tx-hybrid-category category-label"
                   style={iconColor ? `--category-color: ${iconColor}` : undefined}
                   >{category ?? '—'}</span
                 >
+                <span class="tx-hybrid-payment"><PaymentBadge {movement} /></span>
                 <span class="tx-hybrid-inst">
                   {installment ? `${installment.index + 1}/${installment.total}` : '—'}
                 </span>
@@ -317,17 +317,17 @@ function groupKey(index: number): string | number {
                   <span
                     class="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground"
                   >
-                    <span style={payVar ? `color: ${payVar}` : undefined}
-                      >{paymentLabelOf(movement)}</span
-                    >
                     {#if category}
-                      <span>·</span>
                       <span
                         class="category-label"
                         style={iconColor ? `--category-color: ${iconColor}` : undefined}
                         >{category}</span
                       >
+                      <span>·</span>
                     {/if}
+                    <span style={payVar ? `color: ${payVar}` : undefined}
+                      >{paymentLabelOf(movement)}</span
+                    >
                     {#if installment}
                       <span>·</span>
                       <span>{installment.index + 1}/{installment.total}</span>
