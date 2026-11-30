@@ -15,7 +15,7 @@ import {
   futureCommitments,
   yearSummary,
 } from '@/domain/calculations'
-import { formatCurrency } from '@/lib/currency'
+import { addCurrency, formatCurrency } from '@/lib/currency'
 import { navigate } from '@/lib/router.svelte'
 import { finance } from '@/lib/stores/finance.svelte'
 import BudgetActualList from './BudgetActualList.svelte'
@@ -64,8 +64,11 @@ const commitmentsMax = $derived.by(() => {
   )
   const latest = sorted[0]
   if (!latest) return 0
-  const categoryTotal = Object.values(latest.categoryLimits).reduce((sum, value) => sum + value, 0)
-  return categoryTotal + latest.plannedMealVoucher
+  const categoryTotal = Object.values(latest.categoryLimits).reduce(
+    (sum, value) => addCurrency(sum, value),
+    0,
+  )
+  return addCurrency(categoryTotal, latest.plannedMealVoucher)
 })
 
 const yearlyBudgetVsActual = $derived(
@@ -149,7 +152,7 @@ const commitmentsChart = $derived(buildCommitmentsChart(commitmentsData, commitm
 
     <div class="panel space-y-3 p-4">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <h3 class="text-sm font-semibold">Monthly Income vs Spending</h3>
+        <h2 class="text-base font-semibold">Monthly Income vs Spending</h2>
         <ChartLegend
           items={[
             { label: 'Income', color: palette.series.income },
@@ -158,20 +161,28 @@ const commitmentsChart = $derived(buildCommitmentsChart(commitmentsData, commitm
         />
       </div>
       <LazyChart class="h-64">
-        <ChartView type="bar" data={monthlyChart.data} options={monthlyChart.options} />
+        <ChartView
+          type="bar"
+          data={monthlyChart.data}
+          options={monthlyChart.options}
+          label="Monthly income versus spending chart"
+        />
       </LazyChart>
     </div>
 
     {#if isCurrentYear}
       <div class="panel space-y-3 p-4">
-        <h3 class="text-sm font-semibold">Upcoming Spending</h3>
+        <h2 class="text-base font-semibold">Upcoming Spending</h2>
         {#if commitmentsData.length === 0}
-          <div class="flex h-48 items-center justify-center text-xs text-muted-foreground">
-            No upcoming spending.
-          </div>
+          <EmptyState variant="cell" message="No upcoming spending." />
         {:else}
           <LazyChart class="h-64">
-            <ChartView type="bar" data={commitmentsChart.data} options={commitmentsChart.options} />
+            <ChartView
+              type="bar"
+              data={commitmentsChart.data}
+              options={commitmentsChart.options}
+              label="Upcoming spending chart"
+            />
           </LazyChart>
         {/if}
       </div>
@@ -179,7 +190,7 @@ const commitmentsChart = $derived(buildCommitmentsChart(commitmentsData, commitm
 
     <div class="panel space-y-3 p-4">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <h3 class="text-sm font-semibold">Category Trends</h3>
+        <h2 class="text-base font-semibold">Category Trends</h2>
         {#if topCategories.length > 0}
           <ChartLegend
             items={topCategories.map((category, index) => ({
@@ -190,22 +201,23 @@ const commitmentsChart = $derived(buildCommitmentsChart(commitmentsData, commitm
         {/if}
       </div>
       {#if timeSeriesData.length === 0 || topCategories.length === 0}
-        <div class="flex h-48 items-center justify-center text-xs text-muted-foreground">
-          Not enough data.
-        </div>
+        <EmptyState variant="cell" message="Not enough data." />
       {:else}
         <LazyChart class="h-64">
-          <ChartView type="line" data={categoryChart.data} options={categoryChart.options} />
+          <ChartView
+            type="line"
+            data={categoryChart.data}
+            options={categoryChart.options}
+            label="Category spending trends chart"
+          />
         </LazyChart>
       {/if}
     </div>
 
     <div class="panel space-y-3 p-4">
-      <h3 class="text-sm font-semibold">Year Budget vs Actual</h3>
+      <h2 class="text-base font-semibold">Year Budget vs Actual</h2>
       {#if yearlyBudgetVsActual.length === 0}
-        <div class="flex h-48 items-center justify-center text-xs text-muted-foreground">
-          No budgets set for this year.
-        </div>
+        <EmptyState variant="cell" message="No budgets set for this year." />
       {:else}
         <div class="max-h-80 overflow-y-auto pr-1">
           <BudgetActualList data={yearlyBudgetVsActual} categories={financeState.categories} />

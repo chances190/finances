@@ -1,25 +1,50 @@
 import {
   Airplane01Icon,
+  Baby01Icon,
+  BankIcon,
+  Basketball01Icon,
   Book01Icon,
   Briefcase01Icon,
+  Bus01Icon,
+  Camera01Icon,
   Car01Icon,
   Coffee01Icon,
   ComputerIcon,
+  CreditCardIcon,
   Dumbbell01Icon,
   Film01Icon,
+  FuelIcon,
+  GameController01Icon,
   GiftIcon,
   GraduationCapIcon,
   HeartPulseIcon,
   Home01Icon,
   Invoice01Icon,
+  Key01Icon,
+  MusicNote01Icon,
   PawPrintIcon,
+  PiggyBankIcon,
+  Plant01Icon,
+  ReceiptTextIcon,
+  RepeatIcon,
   Restaurant01Icon,
+  School01Icon,
+  Shield01Icon,
   ShoppingBag01Icon,
   Tag01Icon,
   UserGroupIcon,
   Wallet01Icon,
+  WashingMachineIcon,
 } from '@hugeicons/core-free-icons'
 import type { IconSvgElement } from '@hugeicons/svelte'
+
+export {
+  CATEGORY_HUE_LABELS,
+  CATEGORY_HUES,
+  categoryHueColor,
+  resolveCategoryColor,
+  resolveCategoryHue,
+} from '@/domain/category-colors'
 
 export const CATEGORY_ICONS = {
   tag: Tag01Icon,
@@ -41,6 +66,23 @@ export const CATEGORY_ICONS = {
   coffee: Coffee01Icon,
   book: Book01Icon,
   wallet: Wallet01Icon,
+  subscriptions: RepeatIcon,
+  insurance: Shield01Icon,
+  taxes: ReceiptTextIcon,
+  childcare: Baby01Icon,
+  school: School01Icon,
+  sports: Basketball01Icon,
+  music: MusicNote01Icon,
+  games: GameController01Icon,
+  photography: Camera01Icon,
+  garden: Plant01Icon,
+  savings: PiggyBankIcon,
+  credit: CreditCardIcon,
+  bank: BankIcon,
+  fuel: FuelIcon,
+  transit: Bus01Icon,
+  rent: Key01Icon,
+  laundry: WashingMachineIcon,
 } as const
 
 export type CategoryIconName = keyof typeof CATEGORY_ICONS
@@ -49,30 +91,6 @@ export const CATEGORY_ICON_OPTIONS = Object.entries(CATEGORY_ICONS).map(([name, 
   name: name as CategoryIconName,
   icon,
 }))
-
-export const CATEGORY_COLORS = [
-  '#7b4a68',
-  '#2563eb',
-  '#b45309',
-  '#6d28d9',
-  '#0e7490',
-  '#be185d',
-  '#4d7c0f',
-  '#c2410c',
-  '#4338ca',
-  '#0f766e',
-  '#a21caf',
-  '#475569',
-] as const
-
-export function resolveCategoryColor(category: string): string {
-  const key = category.trim().toLowerCase()
-  let hash = 0
-  for (let index = 0; index < key.length; index++) {
-    hash = (hash * 31 + key.charCodeAt(index)) | 0
-  }
-  return CATEGORY_COLORS[(hash >>> 0) % CATEGORY_COLORS.length]
-}
 
 const DEFAULT_ICON: Record<string, CategoryIconName> = {
   food: 'food',

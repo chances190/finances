@@ -24,6 +24,7 @@ import {
   addCurrency,
   formatCurrency,
   formatPlainCurrency,
+  multiplyCurrency,
   parseCurrency,
   parseCurrencyStrict,
 } from '@/lib/currency'
@@ -77,12 +78,14 @@ const categoryTotal = $derived(
 )
 const plannedTotal = $derived(
   addCurrency(
-    draftBudget.plannedIncome * (1 - draftBudget.investmentRate),
+    multiplyCurrency(draftBudget.plannedIncome, 1 - draftBudget.investmentRate),
     draftBudget.plannedMealVoucher,
   ),
 )
 const budgetOverage = $derived(Math.max(0, addCurrency(categoryTotal, -plannedTotal)))
-const investedAmount = $derived(draftBudget.plannedIncome * draftBudget.investmentRate)
+const investedAmount = $derived(
+  multiplyCurrency(draftBudget.plannedIncome, draftBudget.investmentRate),
+)
 
 const monthError = $derived(form.referenceMonth ? null : 'Month is required')
 const rangeEndError = $derived(
@@ -114,7 +117,7 @@ function categoryIcon(name: string) {
 }
 
 function categoryColor(name: string) {
-  return resolveCategoryColor(name)
+  return resolveCategoryColor(name, findCategory(finance.state.categories, name)?.color)
 }
 
 const canSubmit = $derived(!monthError && !rangeEndError && !investmentRateError && !emptyError)
@@ -357,31 +360,14 @@ function handleSave() {
       </div>
 
       <div>
-        <div class="mb-2 flex items-baseline justify-between gap-2">
-          <Label class="text-xs font-medium">Category Limits</Label>
-          <button
-            type="button"
-            class="text-[11px] text-muted-foreground hover:text-foreground"
-            onclick={() => {
-              onOpenChange(false)
-              requestAnimationFrame(() => {
-                document
-                  .getElementById('planning-categories')
-                  ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-              })
-            }}
-          >
-            Manage categories
-          </button>
-        </div>
-
+        <Label class="text-xs font-medium">Category Limits</Label>
         <div class="mt-1 space-y-1.5">
           {#each categoryRows as cat (cat)}
             {@const category = findCategory(finance.state.categories, cat)}
             <div class="flex items-center gap-2">
               <span
-                class="grid size-8 shrink-0 place-items-center sm:size-7"
-                style:color={categoryColor(cat)}
+                class="category-icon grid size-8 shrink-0 place-items-center rounded-md sm:size-7"
+                style="--category-color: {categoryColor(cat)}"
               >
                 <HugeiconsIcon icon={categoryIcon(cat)} size={16} class="size-4" />
               </span>

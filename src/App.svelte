@@ -23,10 +23,23 @@ const monthLabel = new Date().toLocaleDateString('en-GB', {
   year: 'numeric',
 })
 
-const activePath = $derived(
-  navItems.find((item) => item.path === router.path)?.path ?? navItems[0].path,
-)
+const activeItem = $derived(navItems.find((item) => item.path === router.path) ?? navItems[0])
+const activePath = $derived(activeItem.path)
 const stopAppearance = initAppearance()
+
+let lastPath = router.path
+let focusFrame = 0
+$effect(() => {
+  const path = router.path
+  if (path === lastPath) return
+  lastPath = path
+  cancelAnimationFrame(focusFrame)
+  focusFrame = requestAnimationFrame(() => {
+    window.scrollTo({ top: 0 })
+    document.getElementById('main-content')?.focus({ preventScroll: true })
+  })
+  return () => cancelAnimationFrame(focusFrame)
+})
 
 function handleKeydown(event: KeyboardEvent) {
   if (!(event.ctrlKey || event.metaKey)) return
@@ -77,6 +90,13 @@ onMount(() => {
 
 <svelte:window onkeydown={handleKeydown} />
 
+<a
+  href="#main-content"
+  class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-card focus:px-3 focus:py-2 focus:text-sm focus:shadow"
+>
+  Skip to content
+</a>
+
 <div class="min-h-dvh">
   <header class="app-header sticky top-0 z-40 border-b border-border pt-[env(safe-area-inset-top)]">
     <div
@@ -119,7 +139,12 @@ onMount(() => {
     </div>
   </header>
 
-  <main class="mx-auto max-w-7xl px-4 py-4 max-lg:px-3 max-lg:py-3">
+  <main
+    id="main-content"
+    tabindex="-1"
+    aria-label={activeItem.label}
+    class="mx-auto max-w-7xl px-4 py-4 outline-none max-lg:px-3 max-lg:py-3"
+  >
     <svelte:boundary onerror={(error) => console.error(error)}>
       {#if router.path === '/budgets'}
         <BudgetPage />

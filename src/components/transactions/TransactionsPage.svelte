@@ -2,6 +2,7 @@
 import { FilterIcon, PlusSignIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/svelte'
 import { MediaQuery } from 'svelte/reactivity'
+import PageHeader from '@/components/common/PageHeader.svelte'
 import SearchInput from '@/components/common/SearchInput.svelte'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -23,7 +24,7 @@ import {
   type PaymentMethod,
 } from '@/domain/ledger'
 import { DESKTOP_QUERY } from '@/lib/breakpoints'
-import { navigate, router } from '@/lib/router.svelte'
+import { navigate, replaceQuery, router, setQueryParam } from '@/lib/router.svelte'
 import { finance } from '@/lib/stores/finance.svelte'
 import { toast } from '@/lib/stores/toast.svelte'
 import { toastUndo } from '@/lib/undo-toast'
@@ -103,22 +104,11 @@ $effect(() => {
 })
 
 function applyParams(next: URLSearchParams, replace = true) {
-  const query = next.toString()
-  navigate(query ? `${router.path}?${query}` : router.path, { replace })
+  replaceQuery(next, replace)
 }
 
 function updateParam(key: string, value: string | string[] | null) {
-  const next = new URLSearchParams(router.search)
-  if (value === null || value === '' || (Array.isArray(value) && value.length === 0)) {
-    next.delete(key)
-  } else if (Array.isArray(value)) {
-    next.set(key, value.join(','))
-  } else if (value === 'all') {
-    next.delete(key)
-  } else {
-    next.set(key, value)
-  }
-  applyParams(next)
+  setQueryParam(key, value, { removeValues: ['all'] })
 }
 
 const months = $derived.by(() => {
@@ -359,18 +349,19 @@ function handleDelete(id: string) {
 </script>
 
 <div class="space-y-4">
-  <div class="flex items-center justify-between">
-    <h2 class="text-lg font-semibold text-foreground">Transactions</h2>
-    <Button
-      size="sm"
-      class="h-10 text-xs sm:h-7"
-      onclick={() => {
-        showAddForm = true
-      }}
-    >
-      <HugeiconsIcon icon={PlusSignIcon} size={16} /> Add Transaction
-    </Button>
-  </div>
+  <PageHeader title="Transactions">
+    {#snippet actions()}
+      <Button
+        size="sm"
+        class="h-10 text-xs sm:h-7"
+        onclick={() => {
+          showAddForm = true
+        }}
+      >
+        <HugeiconsIcon icon={PlusSignIcon} size={16} /> Add Transaction
+      </Button>
+    {/snippet}
+  </PageHeader>
 
   <div class="tx-workspace">
     <div class="tx-workspace-main space-y-4">

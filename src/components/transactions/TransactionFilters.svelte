@@ -40,7 +40,10 @@ let {
 </script>
 
 <Select type="single" value={filterType} onValueChange={(value) => updateParam('type', value)}>
-  <SelectTrigger class={wide ? 'h-10 w-full text-sm sm:h-8 sm:text-xs' : 'h-8 w-24 text-xs'}>
+  <SelectTrigger
+    class={wide ? 'h-10 w-full text-sm sm:h-8 sm:text-xs' : 'h-8 w-24 text-xs'}
+    aria-label="Filter by type"
+  >
     {filterType === 'all' ? 'All types' : filterType}
   </SelectTrigger>
   <SelectContent>
@@ -54,7 +57,10 @@ let {
 </Select>
 
 <Select type="single" value={filterMonth} onValueChange={(value) => updateParam('month', value)}>
-  <SelectTrigger class={wide ? 'h-10 w-full text-sm sm:h-8 sm:text-xs' : 'h-8 w-28 text-xs'}>
+  <SelectTrigger
+    class={wide ? 'h-10 w-full text-sm sm:h-8 sm:text-xs' : 'h-8 w-28 text-xs'}
+    aria-label="Filter by month"
+  >
     {filterMonth === 'all' ? 'All months' : filterMonth}
   </SelectTrigger>
   <SelectContent>

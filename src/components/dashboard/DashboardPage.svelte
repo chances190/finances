@@ -8,6 +8,7 @@ import {
 import { HugeiconsIcon } from '@hugeicons/svelte'
 import EmptyState from '@/components/common/EmptyState.svelte'
 import LazyChart from '@/components/common/LazyChart.svelte'
+import PageHeader from '@/components/common/PageHeader.svelte'
 import StatCard from '@/components/common/StatCard.svelte'
 import { Badge } from '@/components/ui/badge'
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/ui/select'
@@ -27,7 +28,7 @@ import {
 } from '@/domain/calculations'
 import { type DisplayPaymentMethod, expensesByPaymentMethod } from '@/domain/ledger'
 import { formatCurrency } from '@/lib/currency'
-import { navigate, router } from '@/lib/router.svelte'
+import { navigate, replaceQuery, router } from '@/lib/router.svelte'
 import { finance } from '@/lib/stores/finance.svelte'
 import BudgetActualList from './BudgetActualList.svelte'
 import CashflowBar from './CashflowBar.svelte'
@@ -81,16 +82,14 @@ function setSelectedMonth(month: string) {
   const next = new URLSearchParams(router.search)
   if (month === defaultMonth) next.delete('month')
   else next.set('month', month)
-  const query = next.toString()
-  navigate(query ? `${router.path}?${query}` : router.path, { replace: true })
+  replaceQuery(next)
 }
 
 function setSelectedYear(year: string) {
   const next = new URLSearchParams(router.search)
   if (year === defaultYear) next.delete('year')
   else next.set('year', year)
-  const query = next.toString()
-  navigate(query ? `${router.path}?${query}` : router.path, { replace: true })
+  replaceQuery(next)
 }
 
 const budget = $derived(
@@ -163,9 +162,8 @@ const paymentPie = $derived(buildPaymentPie(paymentMethodData, palette))
 {/snippet}
 
 <div class="space-y-4">
-  <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-    <h2 class="text-lg font-semibold text-foreground">Dashboard</h2>
-    <div class="flex items-center gap-2">
+  <PageHeader title="Dashboard" actionsClass="w-full sm:w-auto">
+    {#snippet actions()}
       {#if view === 'monthly'}
         <Select
           type="single"
@@ -222,8 +220,8 @@ const paymentPie = $derived(buildPaymentPie(paymentMethodData, palette))
         </Select>
       {/if}
       <DashboardViewSwitch />
-    </div>
-  </div>
+    {/snippet}
+  </PageHeader>
 
   {#if view === 'yearly'}
     <TrendsPage year={selectedYear} />
@@ -284,10 +282,10 @@ const paymentPie = $derived(buildPaymentPie(paymentMethodData, palette))
     {#if currentDay > 0 && dailyQuota > 0}
       <div class="panel space-y-4 p-4">
         <div class="flex items-center justify-between">
-          <h3 class="flex items-center gap-2 text-sm font-semibold">
+          <h2 class="flex items-center gap-2 text-base font-semibold">
             <HugeiconsIcon icon={TrendingDownIcon} size={16} class="size-4" />
             Spending Pace
-          </h3>
+          </h2>
           <Badge variant="outline" class={paceStatus.color}>{paceStatus.label}</Badge>
         </div>
 
@@ -302,14 +300,14 @@ const paymentPie = $derived(buildPaymentPie(paymentMethodData, palette))
           <p class="text-xs text-muted-foreground">Remaining budget</p>
         </div>
 
-        <div class="grid grid-cols-2 gap-2">
+        <div class="flex flex-wrap items-start gap-x-10 gap-y-3">
           <div>
             <p class="font-mono text-base text-primary">
               {formatCurrency(pace.suggestionPerDay)}
             </p>
             <p class="text-xs text-muted-foreground">Recommended per day</p>
           </div>
-          <div>
+          <div class="border-l border-border pl-10">
             <p class="font-mono text-base text-foreground">{formatCurrency(dailyAvg)}</p>
             <p class="text-xs text-muted-foreground">Average per day</p>
           </div>
@@ -336,7 +334,7 @@ const paymentPie = $derived(buildPaymentPie(paymentMethodData, palette))
         </div>
 
         <div>
-          <h4 class="mb-1 text-xs font-medium text-muted-foreground">Daily Spending</h4>
+          <h3 class="mb-1 text-xs font-medium text-muted-foreground">Daily Spending</h3>
           <ChartLegend
             class="mb-2"
             items={[
@@ -346,12 +344,17 @@ const paymentPie = $derived(buildPaymentPie(paymentMethodData, palette))
             ]}
           />
           <LazyChart class="h-56">
-            <ChartView type="bar" data={dailyChart.data} options={dailyChart.options} />
+            <ChartView
+              type="bar"
+              data={dailyChart.data}
+              options={dailyChart.options}
+              label="Daily spending chart"
+            />
           </LazyChart>
         </div>
 
         <div>
-          <h4 class="mb-1 text-xs font-medium text-muted-foreground">Cumulative Spending</h4>
+          <h3 class="mb-1 text-xs font-medium text-muted-foreground">Cumulative Spending</h3>
           <ChartLegend
             class="mb-2"
             items={[
@@ -361,7 +364,12 @@ const paymentPie = $derived(buildPaymentPie(paymentMethodData, palette))
             ]}
           />
           <LazyChart class="h-56">
-            <ChartView type="bar" data={cumulativeChart.data} options={cumulativeChart.options} />
+            <ChartView
+              type="bar"
+              data={cumulativeChart.data}
+              options={cumulativeChart.options}
+              label="Cumulative spending chart"
+            />
           </LazyChart>
         </div>
       </div>
@@ -369,26 +377,27 @@ const paymentPie = $derived(buildPaymentPie(paymentMethodData, palette))
 
     <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
       <div class="panel space-y-3 p-4 lg:col-span-2">
-        <h3 class="text-sm font-semibold">Budget vs Actual</h3>
+        <h2 class="text-base font-semibold">Budget vs Actual</h2>
         {#if budgetVsActualData.length === 0}
-          <div class="flex h-48 items-center justify-center text-xs text-muted-foreground">
-            No budget set for this month.
-          </div>
+          <EmptyState variant="cell" message="No budget set for this month." />
         {:else}
           <BudgetActualList data={budgetVsActualData} categories={financeState.categories} />
         {/if}
       </div>
 
       <div class="panel space-y-3 p-4">
-        <h3 class="text-sm font-semibold">Spending by Payment Method</h3>
+        <h2 class="text-base font-semibold">Spending by Payment Method</h2>
         {#if paymentMethodData.length === 0}
-          <div class="flex h-48 items-center justify-center text-xs text-muted-foreground">
-            No spending this month.
-          </div>
+          <EmptyState variant="cell" message="No spending this month." />
         {:else}
           <div class="flex flex-col items-center">
             <LazyChart class="h-48 w-full">
-              <ChartView type="pie" data={paymentPie.data} options={paymentPie.options} />
+              <ChartView
+                type="pie"
+                data={paymentPie.data}
+                options={paymentPie.options}
+                label="Spending by payment method chart"
+              />
             </LazyChart>
             <div class="mt-2 flex flex-wrap justify-center gap-3">
               {#each paymentMethodData as entry (entry.name)}

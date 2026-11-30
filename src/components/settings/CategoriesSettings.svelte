@@ -1,13 +1,15 @@
 <script lang="ts">
-import { ChevronRightIcon, Delete02Icon, PlusSignIcon } from '@hugeicons/core-free-icons'
+import { Delete02Icon, PlusSignIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/svelte'
 import CategoryIconPicker from '@/components/budgets/CategoryIconPicker.svelte'
 import ConfirmDialog from '@/components/common/ConfirmDialog.svelte'
+import EmptyState from '@/components/common/EmptyState.svelte'
+import RemovedCategories from '@/components/settings/RemovedCategories.svelte'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { categoryUsage, findCategory, isReservedCategory } from '@/domain/categories'
 import type { Category } from '@/domain/entities'
-import { resolveCategoryColor, resolveCategoryIcon } from '@/lib/category-icons'
+import { CATEGORY_HUES } from '@/lib/category-icons'
 import { finance } from '@/lib/stores/finance.svelte'
 import { toastUndo } from '@/lib/undo-toast'
 
@@ -32,6 +34,7 @@ const removed = $derived(
 
 let newName = $state('')
 let newIcon = $state('tag')
+let newColor = $state<string>(String(CATEGORY_HUES[0]))
 let renameDrafts = $state<Record<string, string>>({})
 let pendingRename = $state<PendingRename | null>(null)
 
@@ -59,9 +62,13 @@ function clearDraft(name: string) {
 function create() {
   const name = newName.trim()
   if (!name || newNameError) return
-  finance.dispatch({ type: 'CREATE_CATEGORY', payload: { name, icon: newIcon } })
+  finance.dispatch({
+    type: 'CREATE_CATEGORY',
+    payload: { name, icon: newIcon, color: newColor },
+  })
   newName = ''
   newIcon = 'tag'
+  newColor = String(CATEGORY_HUES[0])
 }
 
 function commitRename(category: Category) {
@@ -96,6 +103,10 @@ function setIcon(name: string, icon: string) {
   finance.dispatch({ type: 'SET_CATEGORY_ICON', payload: { name, icon } })
 }
 
+function setColor(name: string, color: string) {
+  finance.dispatch({ type: 'SET_CATEGORY_COLOR', payload: { name, color } })
+}
+
 function remove(category: Category) {
   const auditId = finance.dispatchUndoable({
     type: 'REMOVE_CATEGORY',
@@ -115,61 +126,77 @@ function usageLabel(name: string): string {
 
 <section id="planning-categories" class="space-y-2">
   <div>
-    <h3 class="text-sm font-semibold text-foreground">Categories</h3>
+    <h2 class="text-base font-semibold text-foreground">Categories</h2>
   </div>
 
   <div class="panel overflow-hidden">
-    <div class="divide-y divide-border/60">
-      {#each active as category (category.name)}
-        <div class="flex items-center gap-2 px-3 py-2">
-          <CategoryIconPicker
-            category={category.name}
-            value={category.icon}
-            onSelect={(name) => setIcon(category.name, name)}
-          />
-          <div class="min-w-0 flex-1">
-            <Input
-              value={draftOf(category.name)}
-              aria-label={`Rename ${category.name}`}
-              class="h-9"
-              oninput={(event) => {
-                renameDrafts = {
-                  ...renameDrafts,
-                  [category.name]: event.currentTarget.value,
-                }
-              }}
-              onblur={() => commitRename(category)}
-              onkeydown={(event) => {
-                if (event.key !== 'Enter') return
-                event.preventDefault()
-                event.currentTarget.blur()
-              }}
+    {#if active.length === 0}
+      <EmptyState variant="cell" message="No categories yet. Add one below." />
+    {:else}
+      <div class="divide-y divide-border/60">
+        {#each active as category (category.name)}
+          <div class="flex items-center gap-2 px-3 py-2">
+            <CategoryIconPicker
+              category={category.name}
+              value={category.icon}
+              color={category.color}
+              onSelect={(name) => setIcon(category.name, name)}
+              onColorSelect={(color) => setColor(category.name, color)}
             />
-            <p class="text-[11px] text-muted-foreground sm:hidden">{usageLabel(category.name)}</p>
+            <div class="min-w-0 flex-1">
+              <Input
+                value={draftOf(category.name)}
+                aria-label={`Rename ${category.name}`}
+                class="max-w-md"
+                oninput={(event) => {
+                  renameDrafts = {
+                    ...renameDrafts,
+                    [category.name]: event.currentTarget.value,
+                  }
+                }}
+                onblur={() => commitRename(category)}
+                onkeydown={(event) => {
+                  if (event.key === 'Escape') {
+                    event.preventDefault()
+                    clearDraft(category.name)
+                    event.currentTarget.blur()
+                    return
+                  }
+                  if (event.key !== 'Enter') return
+                  event.preventDefault()
+                  event.currentTarget.blur()
+                }}
+              />
+              <p class="text-[11px] text-muted-foreground sm:hidden">{usageLabel(category.name)}</p>
+            </div>
+            <span class="hidden w-56 shrink-0 text-right text-xs text-muted-foreground sm:block">
+              {usageLabel(category.name)}
+            </span>
+            <Button
+              variant="ghost"
+              size="icon"
+              class="size-10 shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive sm:size-8"
+              onclick={() => remove(category)}
+              aria-label={`Remove ${category.name}`}
+            >
+              <HugeiconsIcon icon={Delete02Icon} size={16} />
+            </Button>
           </div>
-          <span class="hidden w-56 shrink-0 text-right text-xs text-muted-foreground sm:block">
-            {usageLabel(category.name)}
-          </span>
-          <Button
-            variant="ghost"
-            size="icon"
-            class="size-10 shrink-0 text-destructive hover:text-destructive sm:size-8"
-            onclick={() => remove(category)}
-            aria-label={`Remove ${category.name}`}
-          >
-            <HugeiconsIcon icon={Delete02Icon} size={16} />
-          </Button>
-        </div>
-      {/each}
-    </div>
+        {/each}
+      </div>
+    {/if}
 
     <div class="space-y-1 border-t border-border p-3">
       <div class="flex items-center gap-2">
         <CategoryIconPicker
           category={newName || 'New category'}
           value={newIcon}
+          color={newColor}
           onSelect={(name) => {
             newIcon = name
+          }}
+          onColorSelect={(color) => {
+            newColor = color
           }}
         />
         <Input
@@ -184,10 +211,10 @@ function usageLabel(name: string): string {
             event.preventDefault()
             create()
           }}
-          class="h-9 min-w-0 flex-1"
+          class="min-w-0 flex-1"
         />
         <Button
-          class="h-9 shrink-0 px-3"
+          class="shrink-0"
           disabled={!newName.trim() || Boolean(newNameError)}
           onclick={create}
         >
@@ -196,53 +223,11 @@ function usageLabel(name: string): string {
       </div>
     </div>
 
-    {#if removed.length > 0}
-      <details class="group border-t border-border px-3 py-2">
-        <summary
-          class="flex cursor-pointer list-none items-center gap-1 text-xs font-medium text-muted-foreground"
-        >
-          <HugeiconsIcon
-            icon={ChevronRightIcon}
-            size={12}
-            class="size-3 transition-transform group-open:rotate-90"
-          />
-          Removed ({removed.length})
-        </summary>
-        <p class="mt-1 text-[11px] text-muted-foreground">
-          Removed categories stay here while transactions or budget limits still use them. Use again
-          to bring one back.
-        </p>
-        <div class="mt-1 divide-y divide-border/60">
-          {#each removed as category (category.name)}
-            <div class="flex items-center gap-2 py-2">
-              <span
-                class="grid size-8 shrink-0 place-items-center"
-                style:color={resolveCategoryColor(category.name)}
-              >
-                <HugeiconsIcon
-                  icon={resolveCategoryIcon(category.name, category.icon)}
-                  size={16}
-                  class="size-4"
-                />
-              </span>
-              <div class="min-w-0 flex-1">
-                <p class="truncate text-sm text-muted-foreground">{category.name}</p>
-                <p class="text-[11px] text-muted-foreground">{usageLabel(category.name)}</p>
-              </div>
-              <Button
-                variant="outline"
-                size="xs"
-                class="shrink-0"
-                onclick={() =>
-                  finance.dispatch({ type: 'USE_CATEGORY_AGAIN', payload: category.name })}
-              >
-                Use again
-              </Button>
-            </div>
-          {/each}
-        </div>
-      </details>
-    {/if}
+    <RemovedCategories
+      categories={removed}
+      {usageLabel}
+      onUseAgain={(name) => finance.dispatch({ type: 'USE_CATEGORY_AGAIN', payload: name })}
+    />
   </div>
 </section>
 

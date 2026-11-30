@@ -3,8 +3,10 @@ import { Delete02Icon, Redo02Icon, Undo02Icon } from '@hugeicons/core-free-icons
 import { HugeiconsIcon } from '@hugeicons/svelte'
 import ConfirmDialog from '@/components/common/ConfirmDialog.svelte'
 import EmptyState from '@/components/common/EmptyState.svelte'
+import PageHeader from '@/components/common/PageHeader.svelte'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { navigate } from '@/lib/router.svelte'
 import { finance } from '@/lib/stores/finance.svelte'
 
 interface Props {
@@ -18,17 +20,13 @@ let showClearConfirm = $state(false)
 </script>
 
 <div class="space-y-4">
-  <div class="flex items-start justify-between gap-3">
-    <div>
-      <h2 class="text-lg font-semibold text-foreground">{heading}</h2>
-      <p class="text-xs text-muted-foreground">
-        Undo recent changes with Ctrl+Z, or redo with Ctrl+Shift+Z.
-      </p>
-    </div>
-    <div class="flex shrink-0 gap-1">
+  <PageHeader
+    title={heading}
+    description="Undo recent changes with Ctrl+Z, or redo with Ctrl+Shift+Z."
+  >
+    {#snippet actions()}
       <Button
-        variant="ghost"
-        size="xs"
+        variant="outline"
         onclick={() => finance.dispatch({ type: 'REDO' })}
         disabled={financeState.redoStack.length === 0}
         aria-label="Redo"
@@ -48,14 +46,15 @@ let showClearConfirm = $state(false)
           <HugeiconsIcon icon={Delete02Icon} size={16} /> Clear
         </Button>
       {/if}
-    </div>
-  </div>
+    {/snippet}
+  </PageHeader>
 
   {#if financeState.auditLog.length === 0}
     <div class="panel">
       <EmptyState
         variant="cell"
         message="No actions recorded yet. Add, edit, or delete transactions and budgets to build history."
+        action={{ label: 'Go to Transactions', onClick: () => navigate('/') }}
       />
     </div>
   {:else}

@@ -68,6 +68,8 @@
 :root {
   color-scheme: light;
   --radius: 4px;
+  --category-l: 45%;
+  --category-c: 0.14;
   --background: #f0f2f3;
   --foreground: #192a31;
   --card: rgb(255 255 255 / 86%);
@@ -82,15 +84,15 @@
   --muted-foreground: #4c616b;
   --accent: color-mix(in oklab, var(--brand) 14%, #fff);
   --accent-foreground: #192a31;
-  --destructive: #dc2626;
+  --destructive: #b91c1c;
   --border: rgb(40 50 55 / 22%);
   --input: rgb(40 50 55 / 26%);
   --ring: #262b30;
   --brand: #262b30;
   --state-hover: color-mix(in oklab, var(--brand) 10%, #fff);
   --state-selected: color-mix(in oklab, var(--brand) 15%, #fff);
-  --positive: #16a34a;
-  --negative: #dc2626;
+  --positive: #157a41;
+  --negative: #b91c1c;
   --surface-solid: #fff;
   --page-bg:
     radial-gradient(1000px 560px at 12% 0%, #e8ecee 0%, transparent 60%),
@@ -106,11 +108,11 @@
   --chart-expense: #dc2626;
   --chart-budgeted: #8a979e;
   --chart-grid: rgb(36 62 72 / 9%);
-  --pay-debit: #0f766e;
+  --pay-debit: #115e59;
   --pay-credit: #6d28d9;
   --pay-voucher: #be123c;
   --pay-cash: #0369a1;
-  --pay-salary: #a16207;
+  --pay-salary: #854d0e;
   --pay-transfer: #1d4ed8;
   --pay-voucher-income: #c2410c;
   --pay-other: #475569;
@@ -121,8 +123,21 @@
   --sheet-height: 100dvh;
 }
 
+/* Every interactive control shares one height: roomy on touch, compact with a pointer. */
+:root {
+  --control-h: 2.5rem;
+}
+
+@media (min-width: 40rem) {
+  :root {
+    --control-h: 2rem;
+  }
+}
+
 .dark {
   color-scheme: dark;
+  --category-l: 72%;
+  --category-c: 0.1;
   --background: #1e2427;
   --foreground: #eaf3ef;
   --card: rgb(32 37 40 / 74%);
@@ -152,8 +167,8 @@
     radial-gradient(700px 420px at 100% 25%, #242a2e 0%, transparent 55%),
     linear-gradient(135deg, #15191b 0%, #1e2427 50%, #171b1e 100%);
   --chart-1: #f4f7f8;
-  --chart-2: #b7c3c9;
-  --chart-3: #7f8f97;
+  --chart-2: #9fadb4;
+  --chart-3: #63727a;
   --chart-4: #d9e2e6;
   --chart-5: #5d6c74;
   --chart-6: #9fadb4;
@@ -197,10 +212,10 @@
 
 [data-accent="steel"] {
   --background: #f1f4f7;
-  --primary: #5f7f93;
+  --primary: #456070;
   --primary-foreground: #f7fcff;
-  --ring: #5f7f93;
-  --brand: #5f7f93;
+  --ring: #456070;
+  --brand: #456070;
   --border: rgb(44 70 96 / 23%);
   --input: rgb(44 70 96 / 27%);
   --page-bg:
@@ -330,18 +345,16 @@
 
 /* AccentColor is missing on Chrome Android/ChromeOS; the blocks above are the fallback. */
 @supports (color: AccentColor) {
+  /* The OS accent is only ever used for chrome (ring, brand tint), never behind
+     white text: AccentColorText cannot be verified against an arbitrary OS hue. */
   [data-accent="ink"][data-ink-accent="system"] {
-    --primary: AccentColor;
-    --primary-foreground: AccentColorText;
     --ring: AccentColor;
-    --brand: AccentColor;
+    --brand: color-mix(in oklab, AccentColor 62%, var(--foreground));
   }
 
   .dark[data-accent="ink"][data-ink-accent="system"] {
-    --primary: AccentColor;
-    --primary-foreground: AccentColorText;
     --ring: AccentColor;
-    --brand: AccentColor;
+    --brand: color-mix(in oklab, AccentColor 55%, var(--foreground));
   }
 }
 
@@ -597,10 +610,11 @@
     display: flex;
     align-items: center;
     gap: 7px;
+    min-height: var(--control-h);
     border-radius: 3.4px;
-    padding: 6px 9px;
+    padding: 6px 10px;
     color: var(--muted-foreground);
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 600;
     white-space: nowrap;
     transition:
@@ -615,7 +629,7 @@
 
   .nav-item.is-active {
     background: color-mix(in oklab, var(--brand) 12%, transparent);
-    color: var(--brand);
+    color: var(--foreground);
   }
 
   .nav-item-vertical {
@@ -639,7 +653,7 @@
   /* Scoped field skin: utilities outrank the form primitives' own background and border utilities. */
   .form-surface
     :is(input, textarea, [data-slot="select-trigger"]):not([type="checkbox"], [type="radio"]) {
-    min-height: 38px;
+    min-height: var(--control-h);
     border-color: color-mix(in srgb, var(--foreground) 18%, var(--border));
     background: color-mix(in srgb, var(--card) 74%, var(--background));
     box-shadow: inset 0 1px 0 rgb(255 255 255 / 5%);
@@ -656,4 +670,32 @@
     color: var(--foreground);
     font-weight: 500;
   }
+}
+
+.category-icon.category-icon {
+  background: color-mix(in oklab, var(--category-color, var(--brand)) 16%, var(--muted));
+  color: color-mix(in oklab, var(--category-color, var(--brand)) 70%, var(--foreground));
+}
+
+.dark .category-icon.category-icon {
+  background: color-mix(in oklab, var(--category-color, var(--brand)) 26%, var(--muted));
+  color: color-mix(in oklab, var(--category-color, var(--brand)) 62%, var(--foreground));
+}
+
+.category-chip.category-chip {
+  background: color-mix(in oklab, var(--category-color, var(--brand)) 14%, var(--card));
+  color: color-mix(in oklab, var(--category-color, var(--brand)) 62%, var(--foreground));
+}
+
+.dark .category-chip.category-chip {
+  background: color-mix(in oklab, var(--category-color, var(--brand)) 24%, var(--card));
+}
+
+/* Hue as identity, foreground as legibility: the mix keeps the label above AA in both themes. */
+.category-label.category-label {
+  color: color-mix(in oklab, var(--category-color, var(--brand)) 45%, var(--foreground));
+}
+
+.page-header-actions [data-slot="button"] {
+  height: var(--control-h);
 }

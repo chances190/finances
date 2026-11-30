@@ -144,7 +144,7 @@ const debtCount = $derived(receivablePeople.length + payablePeople.length)
         {onGoToDebt}
       />
     {:else}
-      <p class="py-5 text-xs text-muted-foreground">Select an entry.</p>
+      <p class="py-3 text-xs text-muted-foreground">Pick a row above to see its details.</p>
     {/if}
   </section>
 

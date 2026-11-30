@@ -29,10 +29,9 @@ const STATUS_LABEL: Record<string, string> = {
   conflict: 'Needs review',
 }
 
-const stopSync = startSync()
 onMount(() => {
   preloadGoogleIdentity()
-  return stopSync
+  return startSync()
 })
 
 let open = $state(false)
@@ -59,8 +58,8 @@ function formatLastSynced(timestamp: number | null): string {
 
 <Button
   variant="ghost"
-  size="icon-lg"
-  class="size-8 {sync.status === 'needs-reconnect' ? 'text-muted-foreground' : ''}"
+  size="icon"
+  class={sync.status === 'needs-reconnect' ? 'text-muted-foreground' : ''}
   aria-label={`Backup and sync: ${STATUS_LABEL[sync.status] ?? sync.status}`}
   onclick={() => {
     open = true

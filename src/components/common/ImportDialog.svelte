@@ -3,6 +3,7 @@ import { FileCodeIcon, FileSpreadsheetIcon, FileTextIcon } from '@hugeicons/core
 import { HugeiconsIcon } from '@hugeicons/svelte'
 import { onDestroy } from 'svelte'
 import ConfirmDialog from '@/components/common/ConfirmDialog.svelte'
+import ImportPlanControls from '@/components/common/ImportPlanControls.svelte'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -26,7 +27,6 @@ import {
   buildImportCommit,
   type ImportPlan,
   isBlocked,
-  type MatchAction,
   planImport,
 } from '@/data/exchange/reconcile'
 import type { Budget, Category } from '@/domain/entities'
@@ -267,45 +267,7 @@ const matched = $derived(
   {#if plan.candidates.length === 0}
     <span class="text-xs text-muted-foreground">New</span>
   {:else}
-    <div class="w-40 max-w-full space-y-1">
-      {#if plan.candidates.length > 1}
-        <select
-          aria-label="Choose the purchase to match"
-          value={plan.targetId ?? ''}
-          onchange={(event) =>
-            updatePlan(plan.movement.id, { targetId: event.currentTarget.value || null })}
-          class="h-7 w-full min-w-0 border border-input bg-transparent px-1 text-xs"
-        >
-          <option value="">Choose purchase…</option>
-          {#each plan.candidates as candidate (candidate.id)}
-            <option value={candidate.id}>
-              {candidate.description} · {candidate.date} ·
-              {formatCurrency(movementTotal(candidate))}
-            </option>
-          {/each}
-        </select>
-      {:else}
-        <p class="truncate text-[11px] text-muted-foreground">
-          Matches {plan.candidates[0].description} · {plan.candidates[0].date}
-        </p>
-      {/if}
-      <select
-        aria-label="What to do with this match"
-        value={plan.action ?? ''}
-        onchange={(event) =>
-          updatePlan(plan.movement.id, {
-            action: (event.currentTarget.value || null) as MatchAction | null,
-          })}
-        class="h-7 w-full min-w-0 border border-input bg-transparent px-1 text-xs"
-      >
-        {#if plan.candidates.length > 1}
-          <option value="">Choose…</option>
-        {/if}
-        <option value="link">Use existing</option>
-        <option value="overwrite">Replace existing</option>
-        <option value="keep">Add separately</option>
-      </select>
-    </div>
+    <ImportPlanControls {plan} onUpdate={(patch) => updatePlan(plan.movement.id, patch)} />
   {/if}
 {/snippet}
 

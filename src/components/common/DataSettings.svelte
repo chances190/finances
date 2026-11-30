@@ -14,7 +14,7 @@ let showImport = $state(false)
     <p class="mb-1 text-xs text-muted-foreground">Import</p>
     <Button
       variant="outline"
-      size="xs"
+      class="w-full justify-start sm:w-auto"
       onclick={() => {
         showImport = true
       }}

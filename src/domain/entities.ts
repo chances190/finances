@@ -12,6 +12,7 @@ export interface Budget {
 export interface Category {
   name: string
   icon?: string
+  color?: string
   removed: boolean
 }
 

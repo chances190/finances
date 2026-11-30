@@ -4,6 +4,7 @@ import { HugeiconsIcon } from '@hugeicons/svelte'
 import { MediaQuery } from 'svelte/reactivity'
 import ConfirmDialog from '@/components/common/ConfirmDialog.svelte'
 import EmptyState from '@/components/common/EmptyState.svelte'
+import PageHeader from '@/components/common/PageHeader.svelte'
 import CategoriesSettings from '@/components/settings/CategoriesSettings.svelte'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -25,7 +26,7 @@ import {
 } from '@/domain/ledger'
 import { DESKTOP_QUERY } from '@/lib/breakpoints'
 import { resolveCategoryColor, resolveCategoryIcon } from '@/lib/category-icons'
-import { formatCurrency } from '@/lib/currency'
+import { formatCurrency, multiplyCurrency } from '@/lib/currency'
 import { finance } from '@/lib/stores/finance.svelte'
 import BudgetFormDialog from './BudgetFormDialog.svelte'
 import { formatPercent } from './budget-form'
@@ -65,7 +66,7 @@ function categoryIcon(name: string) {
 }
 
 function categoryColor(name: string) {
-  return resolveCategoryColor(name)
+  return resolveCategoryColor(name, findCategory(financeState.categories, name)?.color)
 }
 
 function openEdit(range: BudgetRange) {
@@ -75,7 +76,7 @@ function openEdit(range: BudgetRange) {
 }
 
 function investedOf(budget: BudgetRange['budget']): number {
-  return budget.plannedIncome * budget.investmentRate
+  return multiplyCurrency(budget.plannedIncome, budget.investmentRate)
 }
 
 function closeForm() {
@@ -142,7 +143,10 @@ function closeForm() {
           <div class="flex items-center justify-between gap-2 text-xs">
             <span class="flex min-w-0 items-center gap-1.5 text-muted-foreground">
               {#key categoryIcon(category)}
-                <span class="shrink-0" style:color={categoryColor(category)}>
+                <span
+                  class="category-icon grid size-5 shrink-0 place-items-center rounded-md"
+                  style="--category-color: {categoryColor(category)}"
+                >
                   <HugeiconsIcon icon={categoryIcon(category)} size={12} class="size-3" />
                 </span>
               {/key}
@@ -157,20 +161,17 @@ function closeForm() {
 {/snippet}
 
 <div class="space-y-4">
-  <div>
-    <h2 class="text-lg font-semibold text-foreground">Planning</h2>
-  </div>
+  <PageHeader title="Planning" />
 
-  <div class="flex items-end justify-between gap-3">
+  <div class="flex flex-wrap items-start justify-between gap-3 sm:items-end">
     <div>
-      <h3 class="text-sm font-semibold text-foreground">Budgets</h3>
+      <h2 class="text-base font-semibold text-foreground">Budgets</h2>
       <p class="text-xs text-muted-foreground">
         Planned income, meal voucher, and monthly category limits.
       </p>
     </div>
     <Button
-      size="sm"
-      class="h-10 shrink-0 text-xs sm:h-7"
+      class="shrink-0"
       onclick={() => {
         editingMonth = null
         editingRange = null
@@ -252,10 +253,14 @@ function closeForm() {
                     .filter(([, value]) => value > 0)
                     .sort(([a], [b]) => a.localeCompare(b)) as [category, value] (category)}
                     <span
-                      class="flex items-center gap-1 rounded-[3px] bg-muted px-1.5 py-0.5 text-xs"
+                      class="category-chip flex items-center gap-1 rounded-[3px] px-1.5 py-0.5 text-xs"
+                      style="--category-color: {categoryColor(category)}"
                     >
                       {#key categoryIcon(category)}
-                        <span class="shrink-0" style:color={categoryColor(category)}>
+                        <span
+                          class="category-icon grid size-5 shrink-0 place-items-center rounded-md"
+                          style="--category-color: {categoryColor(category)}"
+                        >
                           <HugeiconsIcon icon={categoryIcon(category)} size={12} class="size-3" />
                         </span>
                       {/key}

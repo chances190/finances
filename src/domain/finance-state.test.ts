@@ -50,7 +50,7 @@ describe('category state transitions', () => {
     const undoId = removed.auditLog[0]?.id
     if (!undoId) throw new Error('missing undo entry')
     const undone = reduceFinance(removed, { type: 'UNDO', payload: undoId })
-    expect(findCategory(undone.categories, 'Travel')).toEqual({
+    expect(findCategory(undone.categories, 'Travel')).toMatchObject({
       name: 'Travel',
       icon: 'travel',
       removed: false,
@@ -90,7 +90,7 @@ describe('category state transitions', () => {
     })
 
     expect(created.categories.filter((category) => category.name === 'Gym')).toHaveLength(1)
-    expect(findCategory(created.categories, 'Gym')).toEqual({
+    expect(findCategory(created.categories, 'Gym')).toMatchObject({
       name: 'Gym',
       icon: 'wallet',
       removed: false,

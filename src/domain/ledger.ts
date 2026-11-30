@@ -1,4 +1,4 @@
-import { addCurrency } from '../lib/currency'
+import { addCurrency, multiplyCurrency } from '../lib/currency'
 import { SES_ALPHA } from './constants'
 import type { Budget, FinanceData } from './entities'
 
@@ -970,7 +970,7 @@ export function spendingPace(
   const plannedMealVoucher = budget?.plannedMealVoucher ?? 0
   const investmentRate = budget?.investmentRate ?? 0
   const totalSalary = addCurrency(plannedIncome, plannedMealVoucher)
-  const limit = addCurrency(plannedIncome * (1 - investmentRate), plannedMealVoucher)
+  const limit = addCurrency(multiplyCurrency(plannedIncome, 1 - investmentRate), plannedMealVoucher)
   const referenceMonth = budget?.referenceMonth ?? currentYM()
   const monthDays = daysInMonth(referenceMonth)
 

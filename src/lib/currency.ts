@@ -41,3 +41,7 @@ export function formatAxisCurrency(value: number): string {
 export function addCurrency(a: number, b: number): number {
   return c(a).add(b).value
 }
+
+export function multiplyCurrency(a: number, b: number): number {
+  return c(a).multiply(b).value
+}

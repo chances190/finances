@@ -147,9 +147,10 @@
 .tx-hybrid-head.tx-hybrid-grid {
   border-bottom: 1px solid var(--border);
   padding: 10px 12px;
-  color: var(--foreground);
-  font-size: 14px;
-  font-weight: 500;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
 }
 
 .tx-hybrid-head .tx-hybrid-payment,

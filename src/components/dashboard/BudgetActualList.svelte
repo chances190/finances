@@ -29,8 +29,9 @@ function differenceLabel(value: number): string {
 
 <ul class="divide-y divide-border/60">
   {#each rows as row (row.category)}
-    {@const icon = resolveCategoryIcon(row.category, findCategory(categories, row.category)?.icon)}
-    {@const color = resolveCategoryColor(row.category)}
+    {@const category = findCategory(categories, row.category)}
+    {@const icon = resolveCategoryIcon(row.category, category?.icon)}
+    {@const color = resolveCategoryColor(row.category, category?.color)}
     {@const over = row.budgeted > 0 && row.actual > row.budgeted + 0.004}
     {@const pct = row.budgeted > 0 ? Math.round((row.actual / row.budgeted) * 100) : null}
     {@const spentWidth = (row.actual / scaleMax) * 100}
@@ -40,8 +41,8 @@ function differenceLabel(value: number): string {
 
     <li class="flex items-center gap-3 px-1 py-2.5">
       <span
-        class="grid size-11 shrink-0 place-items-center rounded-full"
-        style="color: {color}; background: color-mix(in oklab, {color} 15%, transparent)"
+        class="category-icon grid size-11 shrink-0 place-items-center rounded-full"
+        style="--category-color: {color}"
       >
         {#key icon}
           <HugeiconsIcon {icon} size={22} class="size-[22px]" />

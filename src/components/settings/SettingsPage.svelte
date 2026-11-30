@@ -1,5 +1,6 @@
 <script lang="ts">
 import DataSettings from '@/components/common/DataSettings.svelte'
+import PageHeader from '@/components/common/PageHeader.svelte'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import {
   type Accent,
@@ -72,15 +73,12 @@ function setInk(value: InkAccent) {
 </script>
 
 <div class="space-y-4">
-  <div>
-    <h2 class="text-lg font-semibold text-foreground">Settings</h2>
-    <p class="text-xs text-muted-foreground">Appearance and data</p>
-  </div>
+  <PageHeader title="Settings" description="Appearance and data" />
 
   <section class="panel space-y-5 p-4 sm:p-5">
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div>
-        <h3 class="text-sm font-semibold text-foreground">Theme</h3>
+        <h2 class="text-base font-semibold text-foreground">Theme</h2>
         <p class="text-xs text-muted-foreground">Glass in the dark, clay in the light.</p>
       </div>
       <SegmentedControl
@@ -97,7 +95,7 @@ function setInk(value: InkAccent) {
 
     <div class="space-y-2.5">
       <div>
-        <h3 class="text-sm font-semibold text-foreground">Base colour</h3>
+        <h2 class="text-base font-semibold text-foreground">Base colour</h2>
         <p class="text-xs text-muted-foreground">The surface family for the whole app.</p>
       </div>
       <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -108,7 +106,7 @@ function setInk(value: InkAccent) {
             aria-pressed={selected}
             onclick={() => setBase(base.value)}
             class={cn(
-              'flex items-center gap-2.5 rounded-md border px-3 py-2.5 text-left transition-colors',
+              'flex h-[var(--control-h)] items-center gap-2.5 rounded-md border px-3 text-left transition-colors',
               selected ? 'border-primary bg-primary/10' : 'border-border bg-card hover:bg-muted',
             )}
           >
@@ -125,7 +123,7 @@ function setInk(value: InkAccent) {
     {#if appearance.accent === 'ink'}
       <div class="space-y-2.5 border-t border-border pt-5">
         <div>
-          <h3 class="text-sm font-semibold text-foreground">Accent colour</h3>
+          <h2 class="text-base font-semibold text-foreground">Accent colour</h2>
           <p class="text-xs text-muted-foreground">Highlights for the neutral Ink surface.</p>
         </div>
         <div class="flex flex-wrap gap-1.5">
@@ -155,7 +153,7 @@ function setInk(value: InkAccent) {
 
   <section class="panel space-y-3 p-4 sm:p-5">
     <div>
-      <h3 class="text-sm font-semibold text-foreground">Data</h3>
+      <h2 class="text-base font-semibold text-foreground">Data</h2>
       <p class="text-xs text-muted-foreground">Back up or restore your ledger.</p>
     </div>
     <DataSettings />

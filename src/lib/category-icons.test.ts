@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { CATEGORY_COLORS, resolveCategoryColor, resolveCategoryIconName } from './category-icons'
+import { CATEGORY_HUES, resolveCategoryHue, resolveCategoryIconName } from './category-icons'
 
 describe('category icons', () => {
   test('known names resolve and unknown names fall back to tag', () => {
@@ -14,9 +14,8 @@ describe('category icons', () => {
   })
 
   test('colors are stable per category name', () => {
-    expect(resolveCategoryColor('Food')).toBe(resolveCategoryColor('food'))
-    expect(CATEGORY_COLORS).toContain(
-      resolveCategoryColor('Food') as (typeof CATEGORY_COLORS)[number],
-    )
+    expect(resolveCategoryHue('Food')).toBe(resolveCategoryHue('food'))
+    expect(CATEGORY_HUES as readonly number[]).toContain(resolveCategoryHue('Food'))
+    expect(resolveCategoryHue('Food', '200')).toBe(200)
   })
 })

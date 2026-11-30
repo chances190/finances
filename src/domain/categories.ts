@@ -1,3 +1,4 @@
+import { resolveCategoryHue } from './category-colors'
 import type { Budget, Category, FinanceData } from './entities'
 import type { Movement } from './ledger'
 
@@ -63,13 +64,18 @@ export function normalizeCategoryData(data: FinanceData): FinanceData {
     byKey.set(key, {
       name: reserved ?? name,
       ...(category.icon ? { icon: category.icon } : {}),
+      color: String(resolveCategoryHue(reserved ?? name, category.color)),
       removed: !reserved && category.removed === true,
     })
   }
 
   for (const reserved of RESERVED_CATEGORY_NAMES) {
     if (!byKey.has(categoryKey(reserved))) {
-      byKey.set(categoryKey(reserved), { name: reserved, removed: false })
+      byKey.set(categoryKey(reserved), {
+        name: reserved,
+        color: String(resolveCategoryHue(reserved)),
+        removed: false,
+      })
     }
   }
 
@@ -78,7 +84,11 @@ export function normalizeCategoryData(data: FinanceData): FinanceData {
     const key = categoryKey(name)
     const existing = byKey.get(key)
     if (existing) return existing.name
-    byKey.set(key, { name, removed: false })
+    byKey.set(key, {
+      name,
+      color: String(resolveCategoryHue(name)),
+      removed: false,
+    })
     return name
   }
 
@@ -158,7 +168,12 @@ export function normalizeCategoryData(data: FinanceData): FinanceData {
   }
 }
 
-export function createCategory(data: FinanceData, name: string, icon?: string): FinanceData {
+export function createCategory(
+  data: FinanceData,
+  name: string,
+  icon?: string,
+  color?: string,
+): FinanceData {
   const current = normalizeCategoryData(data)
   const nextName = name.trim()
   if (!nextName) return current
@@ -168,7 +183,12 @@ export function createCategory(data: FinanceData, name: string, icon?: string): 
       ...current,
       categories: [
         ...current.categories,
-        { name: nextName, ...(icon ? { icon } : {}), removed: false },
+        {
+          name: nextName,
+          ...(icon ? { icon } : {}),
+          color: String(resolveCategoryHue(nextName, color)),
+          removed: false,
+        },
       ],
     })
   }
@@ -176,7 +196,14 @@ export function createCategory(data: FinanceData, name: string, icon?: string): 
   return normalizeCategoryData({
     ...current,
     categories: current.categories.map((category) =>
-      category === existing ? { ...category, removed: false, ...(icon ? { icon } : {}) } : category,
+      category === existing
+        ? {
+            ...category,
+            removed: false,
+            ...(icon ? { icon } : {}),
+            ...(color ? { color: String(resolveCategoryHue(existing.name, color)) } : {}),
+          }
+        : category,
     ),
   })
 }
@@ -216,9 +243,24 @@ export function setCategoryIcon(data: FinanceData, name: string, icon: string): 
       candidate === category
         ? {
             name: candidate.name,
+            color: candidate.color,
             removed: candidate.removed,
             ...(nextIcon ? { icon: nextIcon } : {}),
           }
+        : candidate,
+    ),
+  })
+}
+
+export function setCategoryColor(data: FinanceData, name: string, color: string): FinanceData {
+  const current = normalizeCategoryData(data)
+  const category = findCategory(current.categories, name)
+  if (!category) return current
+  return normalizeCategoryData({
+    ...current,
+    categories: current.categories.map((candidate) =>
+      candidate === category
+        ? { ...candidate, color: String(resolveCategoryHue(name, color)) }
         : candidate,
     ),
   })
@@ -305,6 +347,7 @@ export function mergeCategories(data: FinanceData, from: string, to: string): Fi
       category === target
         ? {
             name: category.name,
+            color: category.color,
             removed: false,
             ...(icon ? { icon } : {}),
           }

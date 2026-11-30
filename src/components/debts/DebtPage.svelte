@@ -3,6 +3,7 @@ import { CheckmarkCircle02Icon, FilterIcon, PercentIcon } from '@hugeicons/core-
 import { HugeiconsIcon } from '@hugeicons/svelte'
 import { MediaQuery } from 'svelte/reactivity'
 import EmptyState from '@/components/common/EmptyState.svelte'
+import PageHeader from '@/components/common/PageHeader.svelte'
 import SearchInput from '@/components/common/SearchInput.svelte'
 import FilterGroup from '@/components/transactions/FilterGroup.svelte'
 import { Badge } from '@/components/ui/badge'
@@ -10,14 +11,6 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/ui/select'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
 import {
   buildSettlement,
   counterpartyOf,
@@ -28,11 +21,19 @@ import {
 } from '@/domain/ledger'
 import { DESKTOP_QUERY } from '@/lib/breakpoints'
 import { addCurrency, formatCurrency } from '@/lib/currency'
-import { navigate, router } from '@/lib/router.svelte'
+import {
+  navigate,
+  replaceQuery,
+  router,
+  setQueryParam,
+  toggleQueryParam,
+} from '@/lib/router.svelte'
 import { finance } from '@/lib/stores/finance.svelte'
 import { toast } from '@/lib/stores/toast.svelte'
 import { toastUndo } from '@/lib/undo-toast'
 import { getParamList } from '@/lib/url'
+import DebtPersonTable from './DebtPersonTable.svelte'
+import DebtPurchaseTable from './DebtPurchaseTable.svelte'
 import {
   aggregate,
   BADGE_GREEN,
@@ -144,24 +145,15 @@ const payableData = $derived(sectionOf(visiblePayable))
 const receivableData = $derived(sectionOf(visibleReceivable))
 
 function applyParams(next: URLSearchParams) {
-  const query = next.toString()
-  navigate(query ? `${router.path}?${query}` : router.path, { replace: true })
+  replaceQuery(next)
 }
 
 function updateParam(key: string, value: string | string[] | null) {
-  const next = new URLSearchParams(router.search)
-  if (value === null || value === '' || (Array.isArray(value) && value.length === 0)) {
-    next.delete(key)
-  } else if (Array.isArray(value)) {
-    next.set(key, value.join(','))
-  } else {
-    next.set(key, value)
-  }
-  applyParams(next)
+  setQueryParam(key, value)
 }
 
 function toggleListParam(key: string, selected: string[], value: string, on: boolean) {
-  updateParam(key, on ? [...selected, value] : selected.filter((item) => item !== value))
+  toggleQueryParam(key, selected, value, on)
 }
 
 const activeFilterCount = $derived(personFilter.length + statusFilter.length)
@@ -178,13 +170,6 @@ function handleView(item: { counterparty: string; movementId?: string }) {
 
 function openPurchase(group: PurchaseGroup) {
   handleView({ counterparty: group.rows[0].counterparty, movementId: group.movementId })
-}
-
-function activateOnKey(event: KeyboardEvent, action: () => void) {
-  if (event.target !== event.currentTarget) return
-  if (event.key !== 'Enter' && event.key !== ' ') return
-  event.preventDefault()
-  action()
 }
 
 function recordSettlements(rows: OutstandingMovement[]) {
@@ -299,16 +284,6 @@ function targetFor(person: PersonData, rows: OutstandingMovement[]): SettleTarge
   {/if}
 {/snippet}
 
-{#snippet debtorInfo(row: OutstandingMovement, open: boolean)}
-  <p class="text-sm leading-normal text-muted-foreground {open ? '' : 'line-through'}">
-    <span class="font-medium text-foreground">{row.counterparty}</span>:
-    <span class="font-mono">{formatCurrency(open ? row.outstanding : row.total)}</span>
-  </p>
-  {#if settlementHistory(row)}
-    <p class="text-xs leading-normal text-muted-foreground">{settlementHistory(row)}</p>
-  {/if}
-{/snippet}
-
 {#snippet debtorLine(row: OutstandingMovement)}
   <div class="flex min-w-0 items-center gap-2">
     <button
@@ -387,61 +362,6 @@ function targetFor(person: PersonData, rows: OutstandingMovement[]): SettleTarge
   </div>
 {/snippet}
 
-{#snippet purchaseTable(groups: PurchaseGroup[])}
-  <div class="panel overflow-hidden">
-    <Table class="table-fixed">
-      <TableHeader>
-        <TableRow>
-          <TableHead class="w-36">Due</TableHead>
-          <TableHead class="w-28 text-right">Amount</TableHead>
-          <TableHead>Purchase</TableHead>
-          <TableHead>Split</TableHead>
-          <TableHead class="w-20 text-right">Actions</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {#each groups as group (group.movementId)}
-          {@const allSettled = group.rows.every((row) => row.outstanding <= 0.004)}
-          {@const status = groupStatus(group, allSettled)}
-          {#each group.rows as row, index (row.counterparty)}
-            <TableRow
-              class="cursor-pointer {allSettled ? 'opacity-60' : ''}"
-              tabindex={0}
-              onclick={() => openPurchase(group)}
-              onkeydown={(event) => activateOnKey(event, () => openPurchase(group))}
-            >
-              {#if index === 0}
-                <TableCell rowspan={group.rows.length} class="align-top">
-                  <Badge variant="outline" class={status.color}>{status.label}</Badge>
-                </TableCell>
-                <TableCell rowspan={group.rows.length} class="text-right align-top font-mono">
-                  {formatCurrency(group.outstanding)}
-                </TableCell>
-                <TableCell rowspan={group.rows.length} class="align-top font-medium">
-                  {group.description}
-                </TableCell>
-              {/if}
-              <TableCell class="align-middle">
-                {@render debtorInfo(row, row.outstanding > 0.004)}
-              </TableCell>
-              <TableCell
-                class="text-right align-middle"
-                onclick={(event) => {
-                  event.stopPropagation()
-                }}
-              >
-                <div class="flex justify-end">
-                  {@render debtorControls(row, 'size-7')}
-                </div>
-              </TableCell>
-            </TableRow>
-          {/each}
-        {/each}
-      </TableBody>
-    </Table>
-  </div>
-{/snippet}
-
 {#snippet personList(
   people: PersonData[],
   rows: OutstandingMovement[],
@@ -497,77 +417,15 @@ function targetFor(person: PersonData, rows: OutstandingMovement[]): SettleTarge
       {/each}
     </div>
   {:else}
-    <div class="panel overflow-hidden">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Person</TableHead>
-            <TableHead class="text-right">
-              {relation === 'receivable' ? 'Owed to you' : 'You owe'}
-            </TableHead>
-            <TableHead class="text-right">Purchases</TableHead>
-            <TableHead class="text-right">Actions</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {#each people as person (person.counterparty)}
-            <TableRow
-              class="cursor-pointer hover:bg-muted/50"
-              tabindex={0}
-              onclick={() => handleView({ counterparty: person.counterparty })}
-              onkeydown={(event) =>
-                activateOnKey(event, () => handleView({ counterparty: person.counterparty }))}
-            >
-              <TableCell class="font-medium">
-                <span class="inline-flex items-center gap-1">
-                  {person.counterparty}
-                  {@render personStatus(person)}
-                </span>
-              </TableCell>
-              <TableCell class="text-right font-mono">
-                {formatCurrency(person.outstanding)}
-              </TableCell>
-              <TableCell class="text-right text-xs text-muted-foreground">
-                {person.count}
-              </TableCell>
-              <TableCell
-                class="text-right"
-                onclick={(event) => {
-                  event.stopPropagation()
-                }}
-              >
-                {#if person.outstanding > 0.004}
-                  <div class="flex justify-end">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      class="size-8"
-                      title={`Settle a different amount with ${person.counterparty}`}
-                      aria-label={`Settle a different amount with ${person.counterparty}`}
-                      onclick={() => {
-                        target = targetFor(person, rows)
-                      }}
-                    >
-                      <HugeiconsIcon icon={PercentIcon} size={16} class="size-4" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      class="size-8"
-                      title={`Settle ${formatCurrency(person.outstanding)} with ${person.counterparty}`}
-                      aria-label={`Settle ${formatCurrency(person.outstanding)} with ${person.counterparty}`}
-                      onclick={() => recordSettlements(targetFor(person, rows).rows)}
-                    >
-                      <HugeiconsIcon icon={CheckmarkCircle02Icon} size={16} class="size-4" />
-                    </Button>
-                  </div>
-                {/if}
-              </TableCell>
-            </TableRow>
-          {/each}
-        </TableBody>
-      </Table>
-    </div>
+    <DebtPersonTable
+      {people}
+      {relation}
+      onOpenPerson={(counterparty) => handleView({ counterparty })}
+      onSettlePerson={(person) => recordSettlements(targetFor(person, rows).rows)}
+      onSettleCustomPerson={(person) => {
+        target = targetFor(person, rows)
+      }}
+    />
   {/if}
 {/snippet}
 
@@ -580,7 +438,7 @@ function targetFor(person: PersonData, rows: OutstandingMovement[]): SettleTarge
   <section class="space-y-2">
     <div class="flex items-end justify-between gap-2">
       <div>
-        <h3 class="text-sm font-semibold text-foreground">{props.title}</h3>
+        <h2 class="text-base font-semibold text-foreground">{props.title}</h2>
         <p class="text-xs text-muted-foreground">{props.description}</p>
       </div>
       {#if props.data.total > 0.004}
@@ -606,7 +464,15 @@ function targetFor(person: PersonData, rows: OutstandingMovement[]): SettleTarge
     {:else if viewMode === 'person'}
       {@render personList(props.data.people, props.data.active, props.relation)}
     {:else if isDesktop.current}
-      {@render purchaseTable(props.data.groups)}
+      <DebtPurchaseTable
+        groups={props.data.groups}
+        onOpenPurchase={openPurchase}
+        onSettleRows={recordSettlements}
+        onSettleCustom={(row) => {
+          target = { rows: [row] }
+        }}
+        onUndoSettlement={revokeSettlement}
+      />
     {:else}
       {@render purchaseCards(props.data.groups)}
     {/if}
@@ -614,18 +480,19 @@ function targetFor(person: PersonData, rows: OutstandingMovement[]): SettleTarge
 {/snippet}
 
 <div class="space-y-4">
-  <div class="flex flex-wrap items-center justify-between gap-2">
-    <h2 class="text-lg font-semibold text-foreground">Debts</h2>
-    <SegmentedControl
-      aria-label="Debt view"
-      value={viewMode}
-      onValueChange={(value) => updateParam('view', value === 'person' ? 'person' : null)}
-      options={[
-        { value: 'purchase', label: 'By purchase' },
-        { value: 'person', label: 'By person' },
-      ]}
-    />
-  </div>
+  <PageHeader title="Debts">
+    {#snippet actions()}
+      <SegmentedControl
+        aria-label="Debt view"
+        value={viewMode}
+        onValueChange={(value) => updateParam('view', value === 'person' ? 'person' : null)}
+        options={[
+          { value: 'purchase', label: 'By purchase' },
+          { value: 'person', label: 'By person' },
+        ]}
+      />
+    {/snippet}
+  </PageHeader>
 
   <div class="flex flex-wrap items-center gap-2">
     <SearchInput

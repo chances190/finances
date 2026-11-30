@@ -2,13 +2,14 @@
 import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/svelte'
 import { createWindowVirtualizer } from '@tanstack/svelte-virtual'
 import { untrack } from 'svelte'
+import EmptyState from '@/components/common/EmptyState.svelte'
 import { Badge } from '@/components/ui/badge'
 import { findCategory } from '@/domain/categories'
 import type { Category } from '@/domain/entities'
 import type { InstallmentInfo, Movement, OutstandingMovement } from '@/domain/ledger'
 import { categoryOf, grossPurchaseAmount, monthRelation, movementMonth } from '@/domain/ledger'
 import { resolveCategoryColor, resolveCategoryIcon } from '@/lib/category-icons'
-import { formatCurrency } from '@/lib/currency'
+import { addCurrency, formatCurrency } from '@/lib/currency'
 import { cn } from '@/lib/utils'
 import DebtStatusBadge from './DebtStatusBadge.svelte'
 import {
@@ -54,6 +55,12 @@ function iconFor(category: string | undefined): IconSvgElement {
   return resolveCategoryIcon(category ?? '', findCategory(categories, category ?? '')?.icon)
 }
 
+function colorFor(category: string | undefined): string | undefined {
+  return category
+    ? resolveCategoryColor(category, findCategory(categories, category)?.color)
+    : undefined
+}
+
 function dateLabel(date: string): string {
   return new Date(`${date}T00:00:00`).toLocaleDateString('en-GB', {
     weekday: 'short',
@@ -97,7 +104,7 @@ const groups = $derived.by<Group[]>(() => {
   return [...map.entries()].map(([date, items]) => ({
     date,
     items,
-    total: items.reduce((sum, movement) => sum + signedAmount(movement), 0),
+    total: items.reduce((sum, movement) => addCurrency(sum, signedAmount(movement)), 0),
   }))
 })
 
@@ -157,9 +164,8 @@ function groupKey(index: number): string | number {
 </script>
 
 {#if groups.length === 0}
-  <div class="panel px-4 py-14 text-center">
-    <p class="text-sm font-medium">{emptyMessage}</p>
-    <p class="mt-1 text-xs text-muted-foreground">Try a different filter or clear the search.</p>
+  <div class="panel">
+    <EmptyState message={emptyMessage} hint="Try a different filter or clear the search." />
   </div>
 {:else if hybrid}
   <div class="panel overflow-hidden">
@@ -198,7 +204,7 @@ function groupKey(index: number): string | number {
               {@const debtRows = debtRowsById.get(movement.id) ?? []}
               {@const detail = debtSummaryOf(movement, debtRows) || detailOf(movement, debtRows)}
               {@const Icon = iconFor(category)}
-              {@const iconColor = category ? resolveCategoryColor(category) : undefined}
+              {@const iconColor = colorFor(category)}
               <button
                 type="button"
                 class={cn(
@@ -210,10 +216,8 @@ function groupKey(index: number): string | number {
                 onclick={() => onSelect(movement)}
               >
                 <span
-                  class="tx-hybrid-icon"
-                  style={iconColor
-                    ? `color: ${iconColor}; background: color-mix(in oklab, ${iconColor} 16%, var(--muted))`
-                    : undefined}
+                  class="tx-hybrid-icon category-icon"
+                  style={iconColor ? `--category-color: ${iconColor}` : undefined}
                   >{#key Icon}
                     <HugeiconsIcon icon={Icon} size={16} class="size-4" />
                   {/key}</span
@@ -235,7 +239,11 @@ function groupKey(index: number): string | number {
                   {/if}
                 </span>
                 <span class="tx-hybrid-payment"><PaymentBadge {movement} /></span>
-                <span class="tx-hybrid-category">{category ?? '—'}</span>
+                <span
+                  class="tx-hybrid-category category-label"
+                  style={iconColor ? `--category-color: ${iconColor}` : undefined}
+                  >{category ?? '—'}</span
+                >
                 <span class="tx-hybrid-inst">
                   {installment ? `${installment.index + 1}/${installment.total}` : '—'}
                 </span>
@@ -277,7 +285,7 @@ function groupKey(index: number): string | number {
               {@const debtRows = debtRowsById.get(movement.id) ?? []}
               {@const detail = debtSummaryOf(movement, debtRows) || detailOf(movement, debtRows)}
               {@const Icon = iconFor(category)}
-              {@const iconColor = category ? resolveCategoryColor(category) : undefined}
+              {@const iconColor = colorFor(category)}
               {@const payVar = paymentColorForMovement(movement)}
               <button
                 type="button"
@@ -290,10 +298,8 @@ function groupKey(index: number): string | number {
                 onclick={() => onSelect(movement)}
               >
                 <span
-                  class="tx-feed-icon"
-                  style={iconColor
-                    ? `color: ${iconColor}; background: color-mix(in oklab, ${iconColor} 16%, var(--muted))`
-                    : undefined}
+                  class="tx-feed-icon category-icon"
+                  style={iconColor ? `--category-color: ${iconColor}` : undefined}
                   >{#key Icon}
                     <HugeiconsIcon icon={Icon} size={16} class="size-4" />
                   {/key}</span
@@ -315,7 +321,11 @@ function groupKey(index: number): string | number {
                     >
                     {#if category}
                       <span>·</span>
-                      <span>{category}</span>
+                      <span
+                        class="category-label"
+                        style={iconColor ? `--category-color: ${iconColor}` : undefined}
+                        >{category}</span
+                      >
                     {/if}
                     {#if installment}
                       <span>·</span>
@@ -333,7 +343,7 @@ function groupKey(index: number): string | number {
                   <span class="font-mono text-sm font-semibold {amountClass(movement)}">
                     {movement.kind === 'income' ? '+' : ''}{formatCurrency(displayAmount(movement))}
                   </span>
-                  <span class="text-muted-foreground/50">›</span>
+                  <span class="text-[13px] text-muted-foreground" aria-hidden="true">›</span>
                 </span>
               </button>
             {/each}

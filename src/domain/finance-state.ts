@@ -4,6 +4,7 @@ import {
   normalizeCategoryData,
   removeCategory,
   renameCategory,
+  setCategoryColor,
   setCategoryIcon,
   useCategoryAgain,
 } from './categories'
@@ -27,10 +28,11 @@ export type FinanceAction =
   | { type: 'DELETE_MOVEMENTS'; payload: string[] }
   | { type: 'UPSERT_BUDGET'; payload: Budget }
   | { type: 'DELETE_BUDGET'; payload: string }
-  | { type: 'CREATE_CATEGORY'; payload: { name: string; icon?: string } }
+  | { type: 'CREATE_CATEGORY'; payload: { name: string; icon?: string; color?: string } }
   | { type: 'REMOVE_CATEGORY'; payload: string }
   | { type: 'USE_CATEGORY_AGAIN'; payload: string }
   | { type: 'SET_CATEGORY_ICON'; payload: { name: string; icon: string } }
+  | { type: 'SET_CATEGORY_COLOR'; payload: { name: string; color: string } }
   | { type: 'RENAME_CATEGORY'; payload: { from: string; to: string } }
   | { type: 'MERGE_CATEGORY'; payload: { from: string; to: string } }
   | { type: 'IMPORT'; payload: FinanceData }
@@ -69,6 +71,8 @@ function describeAction(action: FinanceAction): string {
       return `Used category "${action.payload}" again`
     case 'SET_CATEGORY_ICON':
       return `Changed the icon for "${action.payload.name}"`
+    case 'SET_CATEGORY_COLOR':
+      return `Changed the color for "${action.payload.name}"`
     case 'RENAME_CATEGORY':
       return `Renamed category "${action.payload.from}" to "${action.payload.to}"`
     case 'MERGE_CATEGORY':
@@ -141,7 +145,10 @@ function mutate(state: FinanceState, action: FinanceAction): FinanceState {
       }
 
     case 'CREATE_CATEGORY':
-      return { ...state, ...createCategory(state, action.payload.name, action.payload.icon) }
+      return {
+        ...state,
+        ...createCategory(state, action.payload.name, action.payload.icon, action.payload.color),
+      }
 
     case 'REMOVE_CATEGORY':
       return { ...state, ...removeCategory(state, action.payload) }
@@ -151,6 +158,9 @@ function mutate(state: FinanceState, action: FinanceAction): FinanceState {
 
     case 'SET_CATEGORY_ICON':
       return { ...state, ...setCategoryIcon(state, action.payload.name, action.payload.icon) }
+
+    case 'SET_CATEGORY_COLOR':
+      return { ...state, ...setCategoryColor(state, action.payload.name, action.payload.color) }
 
     case 'RENAME_CATEGORY':
       return {
@@ -188,6 +198,7 @@ const MUTATION_TYPES = new Set<FinanceAction['type']>([
   'REMOVE_CATEGORY',
   'USE_CATEGORY_AGAIN',
   'SET_CATEGORY_ICON',
+  'SET_CATEGORY_COLOR',
   'RENAME_CATEGORY',
   'MERGE_CATEGORY',
   'IMPORT',

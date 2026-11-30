@@ -7,12 +7,31 @@ interface Props {
   type: ChartType
   data: ChartData
   options: ChartOptions
+  label: string
 }
 
-let { type, data, options }: Props = $props()
+let { type, data, options, label }: Props = $props()
 
 let canvas = $state<HTMLCanvasElement | null>(null)
 let chart: ChartJS | null = null
+
+const table = $derived.by(() => {
+  const labels = data.labels ?? []
+  const series = data.datasets.map((dataset) => ({
+    label: dataset.label ?? 'Value',
+    values: (dataset.data ?? []) as unknown[],
+  }))
+  return {
+    headers: series.map((entry) => entry.label),
+    rows: labels.map((entry, index) => ({
+      label: String(entry),
+      values: series.map((entry) => {
+        const value = entry.values[index]
+        return value === null || value === undefined ? '—' : String(value)
+      }),
+    })),
+  }
+})
 
 onMount(() => {
   if (!canvas) return
@@ -32,6 +51,33 @@ $effect(() => {
 })
 </script>
 
-<div class="relative h-full w-full">
-  <canvas bind:this={canvas}></canvas>
+<div class="contents">
+  <div class="relative h-full w-full" role="img" aria-label={label}>
+    <canvas bind:this={canvas} aria-hidden="true"></canvas>
+  </div>
+  {#if table.rows.length > 0}
+    <table class="sr-only">
+      <caption>
+        {label}
+      </caption>
+      <thead>
+        <tr>
+          <th scope="col">Period</th>
+          {#each table.headers as header (header)}
+            <th scope="col">{header}</th>
+          {/each}
+        </tr>
+      </thead>
+      <tbody>
+        {#each table.rows as row (row.label)}
+          <tr>
+            <th scope="row">{row.label}</th>
+            {#each row.values as value, index (index)}
+              <td>{value}</td>
+            {/each}
+          </tr>
+        {/each}
+      </tbody>
+    </table>
+  {/if}
 </div>

@@ -59,7 +59,7 @@ function attemptSubmit() {
       autocomplete="off"
       spellcheck="false"
       placeholder="iFood 34,90 #Food @Debit hoje"
-      class="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
+      class="min-w-0 flex-1 bg-transparent text-base text-foreground outline-none placeholder:text-muted-foreground sm:text-sm"
       aria-label="Quick add"
     >
 
