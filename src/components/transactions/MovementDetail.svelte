@@ -12,11 +12,14 @@ import {
   categoryOf,
   grossPurchaseAmount,
   installmentInfo,
+  linkedPurchase,
   type Movement,
   monthRelation,
   movementMonth,
   outstandingMovements,
+  refundAmount,
   refundableAmount,
+  reimbursementSummary,
 } from '@/domain/ledger'
 import { formatCurrency } from '@/lib/currency'
 
@@ -47,6 +50,12 @@ const counterparties = $derived([
 const canEdit = $derived(movement.kind === 'purchase' || movement.kind === 'income')
 const refundable = $derived(
   movement.kind === 'purchase' ? refundableAmount(movement, allMovements) : 0,
+)
+const reimbursement = $derived(
+  movement.kind === 'purchase' ? reimbursementSummary(movement, allMovements) : null,
+)
+const purchase = $derived(
+  movement.kind === 'refund' ? linkedPurchase(movement, allMovements) : null,
 )
 const hasDebt = $derived(
   movement.kind === 'purchase' &&
@@ -80,6 +89,11 @@ function formatDate(date: string): string {
     {#if kindLabelOf(movement)}
       <Badge variant="outline" class="shrink-0 text-[10px]">{kindLabelOf(movement)}</Badge>
     {/if}
+    {#if reimbursement && reimbursement.status !== 'none'}
+      <Badge variant="outline" class="shrink-0 text-[10px]">
+        {reimbursement.status === 'full' ? 'Reimbursed' : 'Partially reimbursed'}
+      </Badge>
+    {/if}
   </div>
 
   <div class="tx-entry-kv">
@@ -94,6 +108,9 @@ function formatDate(date: string): string {
     {/if}
     {#if counterparties.length > 0 && debtRows.length === 0}
       <div><span>Person</span><strong>{counterparties.join(', ')}</strong></div>
+    {/if}
+    {#if purchase}
+      <div><span>Purchase</span><strong>{purchase.description}</strong></div>
     {/if}
   </div>
 
@@ -120,6 +137,27 @@ function formatDate(date: string): string {
                 {formatCurrency(row.total)}
               {/if}
             </strong>
+          </div>
+        {/each}
+      </div>
+    </div>
+  {/if}
+
+  {#if reimbursement && reimbursement.refunds.length > 0}
+    <div class="mt-2 border-t border-border pt-2">
+      <div class="flex items-baseline justify-between gap-3">
+        <span class="tx-eyebrow">Reimbursed</span>
+        <span class="text-[11px] text-muted-foreground">
+          {formatCurrency(reimbursement.reimbursed)} of {formatCurrency(reimbursement.total)}
+        </span>
+      </div>
+      <div class="mt-1 space-y-1 text-[11px]">
+        {#each reimbursement.refunds as refund (refund.id)}
+          <div class="flex items-baseline justify-between gap-3">
+            <span class="min-w-0 truncate text-muted-foreground">
+              {formatDate(refund.date)} · {paymentLabelOf(refund)}
+            </span>
+            <strong class="shrink-0 font-medium">{formatCurrency(refundAmount(refund))}</strong>
           </div>
         {/each}
       </div>

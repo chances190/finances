@@ -22,6 +22,8 @@ import {
   outstandingMovements,
   PAYMENT_METHODS,
   type PaymentMethod,
+  type ReimbursementSummary,
+  reimbursementSummary,
 } from '@/domain/ledger'
 import { DESKTOP_QUERY } from '@/lib/breakpoints'
 import { navigate, replaceQuery, router, setQueryParam } from '@/lib/router.svelte'
@@ -57,12 +59,6 @@ const searchParams = $derived(new URLSearchParams(router.search))
 const filterSearch = $derived(searchParams.get('search') ?? '')
 const filterMonth = $derived(searchParams.get('month') ?? 'all')
 const filterType = $derived(searchParams.get('type') ?? 'all')
-const viewParam = $derived(searchParams.get('view'))
-const view = $derived<'spending' | 'activity'>(
-  viewParam === 'activity' || (!viewParam && searchParams.has('movement'))
-    ? 'activity'
-    : 'spending',
-)
 const filterCategories = $derived(getParamList(searchParams, 'category'))
 const filterPayments = $derived(getParamList(searchParams, 'payment'))
 const filterCounterparties = $derived(getParamList(searchParams, 'person'))
@@ -71,6 +67,22 @@ const filterMovementId = $derived(
   movementParam && financeState.movements.some((movement) => movement.id === movementParam)
     ? movementParam
     : null,
+)
+const showValues = $derived(getParamList(searchParams, 'show'))
+const linkedMovement = $derived(
+  filterMovementId
+    ? financeState.movements.find((movement) => movement.id === filterMovementId)
+    : undefined,
+)
+const showReimbursements = $derived(
+  showValues.includes('reimbursements') || linkedMovement?.kind === 'refund',
+)
+const showSettlements = $derived(
+  showValues.includes('settlements') ||
+    (linkedMovement !== undefined &&
+      (linkedMovement.kind === 'settlement' ||
+        linkedMovement.kind === 'transfer' ||
+        linkedMovement.kind === 'adjustment')),
 )
 
 let localSearch = $state('')
@@ -151,38 +163,55 @@ const debtRowsById = $derived.by(() => {
   return map
 })
 
+const reimbursementsById = $derived.by(() => {
+  const map = new Map<string, ReimbursementSummary>()
+  for (const movement of financeState.movements) {
+    if (movement.kind !== 'purchase') continue
+    const summary = reimbursementSummary(movement, financeState.movements)
+    if (summary.status !== 'none') map.set(movement.id, summary)
+  }
+  return map
+})
+
 const allPaymentMethods = $derived.by(() => {
   const labels = new Set<string>([...PAYMENT_METHODS, 'Someone else'])
   for (const movement of financeState.movements) labels.add(paymentLabelOf(movement))
   return Array.from(labels).sort()
 })
 
-function setView(next: 'spending' | 'activity') {
-  const params = new URLSearchParams(router.search)
-  params.set('view', next)
-  if (next === 'spending' && params.get('type') === 'Other') params.delete('type')
-  applyParams(params)
+function toggleShow(value: 'reimbursements' | 'settlements') {
+  updateParam(
+    'show',
+    showValues.includes(value)
+      ? showValues.filter((item) => item !== value)
+      : [...showValues, value],
+  )
 }
 
-const baseFiltered = $derived.by(() => {
+const filtered = $derived.by(() => {
   let movements = financeState.movements
   if (filterMovementId) {
     movements = movements.filter((movement) => movement.id === filterMovementId)
   }
   if (filterType === 'Expense') {
-    movements = movements.filter(
-      (movement) => movement.kind === 'purchase' || movement.kind === 'refund',
-    )
+    movements = movements.filter((movement) => movement.kind === 'purchase')
   } else if (filterType === 'Income') {
     movements = movements.filter((movement) => movement.kind === 'income')
   } else if (filterType === 'Other') {
     movements = movements.filter(
       (movement) =>
-        movement.kind === 'transfer' ||
-        movement.kind === 'settlement' ||
-        movement.kind === 'adjustment',
+        (showSettlements &&
+          (movement.kind === 'transfer' ||
+            movement.kind === 'settlement' ||
+            movement.kind === 'adjustment')) ||
+        (showReimbursements && movement.kind === 'refund'),
     )
   }
+  movements = movements.filter((movement) => {
+    if (movement.kind === 'purchase' || movement.kind === 'income') return true
+    if (movement.kind === 'refund') return showReimbursements
+    return showSettlements
+  })
   if (filterMonth !== 'all') {
     movements = movements.filter((movement) => movementMonth(movement) === filterMonth)
   }
@@ -209,15 +238,6 @@ const baseFiltered = $derived.by(() => {
   return movements
 })
 
-const filtered = $derived(
-  view === 'spending'
-    ? baseFiltered.filter(
-        (movement) =>
-          movement.kind === 'purchase' || movement.kind === 'income' || movement.kind === 'refund',
-      )
-    : baseFiltered,
-)
-
 const activeFilterCount = $derived(
   (filterMovementId ? 1 : 0) +
     (filterType !== 'all' ? 1 : 0) +
@@ -235,9 +255,9 @@ const railMonth = $derived(filterMonth === 'all' ? currentYM() : filterMonth)
 const emptyMessage = $derived(
   hasFilters
     ? 'No transactions match'
-    : view === 'spending'
-      ? 'No spending transactions yet.'
-      : 'No activity yet.',
+    : showReimbursements || showSettlements
+      ? 'No activity yet.'
+      : 'No spending transactions yet.',
 )
 const resultLabel = $derived(
   `${filtered.length} ${filtered.length === 1 ? 'transaction' : 'transactions'} found`,
@@ -396,9 +416,11 @@ function handleDelete(id: string) {
                 {allCategories}
                 {allPaymentMethods}
                 {allCounterparties}
-                showOtherType={view === 'activity'}
-                showBookkeeping={view === 'activity'}
-                onToggleBookkeeping={() => setView(view === 'activity' ? 'spending' : 'activity')}
+                showOtherType={showReimbursements || showSettlements}
+                {showReimbursements}
+                {showSettlements}
+                onToggleReimbursements={() => toggleShow('reimbursements')}
+                onToggleSettlements={() => toggleShow('settlements')}
                 {updateParam}
               />
             </div>
@@ -429,6 +451,7 @@ function handleDelete(id: string) {
         movements={filtered}
         categories={financeState.categories}
         {debtRowsById}
+        {reimbursementsById}
         {installmentsById}
         selectedId={selected?.id ?? null}
         hybrid={desktop.current}
@@ -514,9 +537,11 @@ function handleDelete(id: string) {
           {allCategories}
           {allPaymentMethods}
           {allCounterparties}
-          showOtherType={view === 'activity'}
-          showBookkeeping={view === 'activity'}
-          onToggleBookkeeping={() => setView(view === 'activity' ? 'spending' : 'activity')}
+          showOtherType={showReimbursements || showSettlements}
+          {showReimbursements}
+          {showSettlements}
+          onToggleReimbursements={() => toggleShow('reimbursements')}
+          onToggleSettlements={() => toggleShow('settlements')}
           {updateParam}
           wide
         />

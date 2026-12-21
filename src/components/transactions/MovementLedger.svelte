@@ -7,7 +7,12 @@ import HugeiconsIcon from '@/components/common/Icon.svelte'
 import { Badge } from '@/components/ui/badge'
 import { findCategory } from '@/domain/categories'
 import type { Category } from '@/domain/entities'
-import type { InstallmentInfo, Movement, OutstandingMovement } from '@/domain/ledger'
+import type {
+  InstallmentInfo,
+  Movement,
+  OutstandingMovement,
+  ReimbursementSummary,
+} from '@/domain/ledger'
 import { categoryOf, grossPurchaseAmount, monthRelation, movementMonth } from '@/domain/ledger'
 import { resolveCategoryColor, resolveCategoryIcon } from '@/lib/category-icons'
 import { addCurrency, formatCurrency } from '@/lib/currency'
@@ -24,11 +29,13 @@ import {
   paymentLabelOf,
 } from './movement-display'
 import PaymentBadge from './PaymentBadge.svelte'
+import ReimbursementStatusBadge from './ReimbursementStatusBadge.svelte'
 
 interface Props {
   movements: Movement[]
   categories: Category[]
   debtRowsById: Map<string, OutstandingMovement[]>
+  reimbursementsById: Map<string, ReimbursementSummary>
   installmentsById: Map<string, InstallmentInfo>
   selectedId: string | null
   hybrid: boolean
@@ -40,6 +47,7 @@ let {
   movements,
   categories,
   debtRowsById,
+  reimbursementsById,
   installmentsById,
   selectedId,
   hybrid,
@@ -196,6 +204,7 @@ function groupKey(index: number): string | number {
               {@const category = categoryOf(movement)}
               {@const installment = installmentsById.get(movement.id)}
               {@const debtRows = debtRowsById.get(movement.id) ?? []}
+              {@const reimbursement = reimbursementsById.get(movement.id)}
               {@const detail = debtSummaryOf(movement, debtRows) || detailOf(movement, debtRows)}
               {@const Icon = iconFor(category)}
               {@const iconColor = colorFor(category)}
@@ -225,10 +234,11 @@ function groupKey(index: number): string | number {
                       </Badge>
                     {/if}
                   </span>
-                  {#if detail}
+                  {#if detail || reimbursement}
                     <span class="tx-hybrid-detail">
                       {detail}
                       <DebtStatusBadge rows={debtRows} />
+                      <ReimbursementStatusBadge summary={reimbursement} />
                     </span>
                   {/if}
                 </span>
@@ -277,6 +287,7 @@ function groupKey(index: number): string | number {
               {@const category = categoryOf(movement)}
               {@const installment = installmentsById.get(movement.id)}
               {@const debtRows = debtRowsById.get(movement.id) ?? []}
+              {@const reimbursement = reimbursementsById.get(movement.id)}
               {@const detail = debtSummaryOf(movement, debtRows) || detailOf(movement, debtRows)}
               {@const Icon = iconFor(category)}
               {@const iconColor = colorFor(category)}
@@ -326,10 +337,11 @@ function groupKey(index: number): string | number {
                       <span>{installment.index + 1}/{installment.total}</span>
                     {/if}
                   </span>
-                  {#if detail}
+                  {#if detail || reimbursement}
                     <span class="mt-0.5 block truncate text-[11px] text-muted-foreground">
                       {detail}
                       <DebtStatusBadge rows={debtRows} />
+                      <ReimbursementStatusBadge summary={reimbursement} />
                     </span>
                   {/if}
                 </span>

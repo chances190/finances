@@ -17,6 +17,12 @@ const ACTION_LABELS: Record<MatchAction, string> = {
   keep: 'Add separately',
 }
 
+const refundLabels = $derived(
+  plan.movement.kind === 'refund'
+    ? { link: 'Link to purchase', overwrite: 'Link to purchase', keep: 'Add without purchase' }
+    : ACTION_LABELS,
+)
+
 const targetLabel = $derived.by(() => {
   const candidate = plan.candidates.find((item) => item.id === plan.targetId)
   return candidate
@@ -24,7 +30,7 @@ const targetLabel = $derived.by(() => {
     : 'Choose purchase…'
 })
 
-const actionLabel = $derived(plan.action ? ACTION_LABELS[plan.action] : 'Choose…')
+const actionLabel = $derived(plan.action ? refundLabels[plan.action] : 'Choose…')
 </script>
 
 <div class="w-44 max-w-full space-y-1">
@@ -63,9 +69,11 @@ const actionLabel = $derived(plan.action ? ACTION_LABELS[plan.action] : 'Choose�
     </SelectTrigger>
     <SelectContent>
       <SelectItem value="unset">Choose…</SelectItem>
-      <SelectItem value="link">Use existing</SelectItem>
-      <SelectItem value="overwrite">Replace existing</SelectItem>
-      <SelectItem value="keep">Add separately</SelectItem>
+      <SelectItem value="link">{refundLabels.link}</SelectItem>
+      {#if plan.movement.kind !== 'refund'}
+        <SelectItem value="overwrite">{refundLabels.overwrite}</SelectItem>
+      {/if}
+      <SelectItem value="keep">{refundLabels.keep}</SelectItem>
     </SelectContent>
   </Select>
 </div>

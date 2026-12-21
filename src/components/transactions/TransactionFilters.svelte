@@ -15,8 +15,10 @@ interface Props {
   allPaymentMethods: string[]
   allCounterparties: string[]
   showOtherType: boolean
-  showBookkeeping: boolean
-  onToggleBookkeeping: () => void
+  showReimbursements: boolean
+  showSettlements: boolean
+  onToggleReimbursements: () => void
+  onToggleSettlements: () => void
   updateParam: (key: string, value: string | string[] | null) => void
   wide?: boolean
 }
@@ -32,8 +34,10 @@ let {
   allPaymentMethods,
   allCounterparties,
   showOtherType,
-  showBookkeeping,
-  onToggleBookkeeping,
+  showReimbursements,
+  showSettlements,
+  onToggleReimbursements,
+  onToggleSettlements,
   updateParam,
   wide = false,
 }: Props = $props()
@@ -133,9 +137,19 @@ let {
     <div class="flex flex-wrap gap-1.5">
       <button
         type="button"
-        aria-pressed={showBookkeeping}
-        onclick={onToggleBookkeeping}
-        class={showBookkeeping
+        aria-pressed={showReimbursements}
+        onclick={onToggleReimbursements}
+        class={showReimbursements
+          ? 'rounded-md border border-primary bg-primary px-2.5 py-1 text-xs font-semibold text-primary-foreground'
+          : 'rounded-md border border-border bg-card px-2.5 py-1 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground'}
+      >
+        Show reimbursements
+      </button>
+      <button
+        type="button"
+        aria-pressed={showSettlements}
+        onclick={onToggleSettlements}
+        class={showSettlements
           ? 'rounded-md border border-primary bg-primary px-2.5 py-1 text-xs font-semibold text-primary-foreground'
           : 'rounded-md border border-border bg-card px-2.5 py-1 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground'}
       >
@@ -145,13 +159,24 @@ let {
   </div>
 {:else}
   <label
+    for="show-reimbursements"
+    class="flex h-8 shrink-0 cursor-pointer items-center gap-2 text-xs text-muted-foreground"
+  >
+    <Checkbox
+      id="show-reimbursements"
+      checked={showReimbursements}
+      onCheckedChange={() => onToggleReimbursements()}
+    />
+    <span>Show reimbursements</span>
+  </label>
+  <label
     for="show-settlements"
     class="flex h-8 shrink-0 cursor-pointer items-center gap-2 text-xs text-muted-foreground"
   >
     <Checkbox
       id="show-settlements"
-      checked={showBookkeeping}
-      onCheckedChange={() => onToggleBookkeeping()}
+      checked={showSettlements}
+      onCheckedChange={() => onToggleSettlements()}
     />
     <span>Show settlements</span>
   </label>

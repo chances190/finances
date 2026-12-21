@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { buildIncome, buildPurchase, type Movement } from '../../domain/ledger'
+import { buildIncome, buildPurchase, buildRefund, type Movement } from '../../domain/ledger'
 import { buildImportCommit, planImport } from './reconcile'
 
 function purchase(overrides: Partial<Parameters<typeof buildPurchase>[0]> = {}): Movement {
@@ -24,6 +24,20 @@ function income(id: string): Movement {
     amount: 100,
     account: 'checking',
     category: 'Income',
+  })
+  if (!result.ok) throw new Error(result.reason)
+  return result.value
+}
+
+function refund(id: string, purchase: Movement, overrides: Record<string, unknown> = {}): Movement {
+  const result = buildRefund({
+    id,
+    date: '2026-11-05',
+    description: 'Received back',
+    amount: 100,
+    account: 'card',
+    purchase,
+    ...overrides,
   })
   if (!result.ok) throw new Error(result.reason)
   return result.value
@@ -73,6 +87,117 @@ describe('planImport', () => {
     const plans = planImport([first, second], [])
 
     expect(plans[1]).toMatchObject({ candidates: [first], action: 'link', targetId: 'i1' })
+  })
+
+  test('links an imported refund to a matching purchase', () => {
+    const existing = purchase({ id: 'e1' })
+    const unlinkedRefund: Movement = {
+      id: 'r1',
+      date: '2026-11-05',
+      kind: 'refund',
+      description: 'Refund store',
+      postings: [
+        { account: 'card', amount: 100 },
+        { account: 'expense', amount: -100, category: 'Other' },
+      ],
+    }
+
+    const [refundPlan] = planImport([unlinkedRefund], [existing])
+
+    expect(refundPlan).toMatchObject({
+      movement: unlinkedRefund,
+      candidates: [existing],
+      action: 'link',
+      targetId: 'e1',
+    })
+  })
+
+  test('links a partial imported refund when the description matches', () => {
+    const existing = purchase({ id: 'e1', description: 'Store', amount: 100 })
+    const unlinkedRefund: Movement = {
+      id: 'r1',
+      date: '2026-11-05',
+      kind: 'refund',
+      description: 'Refund store',
+      postings: [
+        { account: 'card', amount: 30 },
+        { account: 'expense', amount: -30, category: 'Other' },
+      ],
+    }
+
+    const [refundPlan] = planImport([unlinkedRefund], [existing])
+
+    expect(refundPlan).toMatchObject({
+      candidates: [existing],
+      action: 'link',
+      targetId: 'e1',
+    })
+  })
+
+  test('keeps an imported refund without a matching purchase', () => {
+    const existing = purchase({ id: 'e1', amount: 80 })
+    const unlinkedRefund: Movement = {
+      id: 'r1',
+      date: '2026-11-05',
+      kind: 'refund',
+      description: 'Refund store',
+      postings: [
+        { account: 'card', amount: 100 },
+        { account: 'expense', amount: -100, category: 'Other' },
+      ],
+    }
+
+    const [refundPlan] = planImport([unlinkedRefund], [existing])
+
+    expect(refundPlan).toMatchObject({
+      candidates: [],
+      action: 'keep',
+      targetId: null,
+    })
+  })
+
+  test('asks when an imported refund matches several purchases', () => {
+    const existing = [
+      purchase({ id: 'e1', date: '2026-11-01' }),
+      purchase({ id: 'e2', date: '2026-11-02' }),
+    ]
+    const unlinkedRefund: Movement = {
+      id: 'r1',
+      date: '2026-11-05',
+      kind: 'refund',
+      description: 'Refund store',
+      postings: [
+        { account: 'card', amount: 100 },
+        { account: 'expense', amount: -100, category: 'Other' },
+      ],
+    }
+
+    const [refundPlan] = planImport([unlinkedRefund], existing)
+
+    expect(refundPlan).toMatchObject({ candidates: existing, action: null, targetId: null })
+  })
+
+  test('links an imported refund to a purchase added in the same batch', () => {
+    const incomingPurchase = purchase({ id: 'i1' })
+    const unlinkedRefund: Movement = {
+      id: 'r1',
+      date: '2026-11-05',
+      kind: 'refund',
+      description: 'Refund store',
+      postings: [
+        { account: 'card', amount: 100 },
+        { account: 'expense', amount: -100, category: 'Other' },
+      ],
+    }
+
+    const [refundPlan, purchasePlan] = planImport([unlinkedRefund, incomingPurchase], [])
+
+    expect(purchasePlan).toMatchObject({ action: 'keep' })
+    expect(refundPlan).toMatchObject({
+      candidates: [incomingPurchase],
+      action: 'link',
+      targetId: 'i1',
+    })
   })
 })
 
@@ -138,6 +263,35 @@ describe('buildImportCommit', () => {
 
     expect(commit.additions).toEqual([{ ...first, importId: 'b' }])
     expect(commit.updates).toHaveLength(0)
+    expect(commit.unresolved).toBe(0)
+  })
+
+  test('link adds an imported refund linked to the matched purchase', () => {
+    const existing = purchase({ id: 'e1' })
+    const incoming = refund('r1', existing)
+
+    const commit = buildImportCommit(planImport([incoming], [existing]), [existing])
+
+    expect(commit.additions).toEqual([{ ...incoming, links: ['e1'] }])
+    expect(commit.updates).toHaveLength(0)
+    expect(commit.unresolved).toBe(0)
+  })
+
+  test('keep adds an unlinked refund without a matching purchase', () => {
+    const unlinkedRefund: Movement = {
+      id: 'r1',
+      date: '2026-11-05',
+      kind: 'refund',
+      description: 'Refund store',
+      postings: [
+        { account: 'card', amount: 100 },
+        { account: 'expense', amount: -100, category: 'Other' },
+      ],
+    }
+
+    const commit = buildImportCommit(planImport([unlinkedRefund], []), [])
+
+    expect(commit.additions).toEqual([unlinkedRefund])
     expect(commit.unresolved).toBe(0)
   })
 })

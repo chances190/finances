@@ -478,16 +478,52 @@ export function counterpartyOf(movement: Movement): string | undefined {
   return movement.postings.find((posting) => posting.counterparty)?.counterparty
 }
 
-export function refundableAmount(purchase: Movement, movements: Movement[]): number {
-  const already = movements
+export interface ReimbursementSummary {
+  status: 'none' | 'partial' | 'full'
+  total: number
+  reimbursed: number
+  remaining: number
+  refunds: Movement[]
+}
+
+export function linkedRefunds(purchase: Movement, movements: Movement[]): Movement[] {
+  if (purchase.kind !== 'purchase') return []
+  return movements
     .filter(
       (movement) =>
         movement.kind === 'refund' &&
-        (movement.links ?? []).includes(purchase.id) &&
-        movement.id !== purchase.id,
+        movement.id !== purchase.id &&
+        (movement.links ?? []).includes(purchase.id),
     )
-    .reduce((sum, movement) => addCurrency(sum, refundAmount(movement)), 0)
-  return Math.max(0, addCurrency(expenseAmount(purchase), -already))
+    .sort((a, b) => a.date.localeCompare(b.date))
+}
+
+export function linkedPurchase(refund: Movement, movements: Movement[]): Movement | null {
+  if (refund.kind !== 'refund') return null
+  for (const id of refund.links ?? []) {
+    const movement = movements.find(
+      (candidate) => candidate.id === id && candidate.kind === 'purchase',
+    )
+    if (movement) return movement
+  }
+  return null
+}
+
+export function reimbursementSummary(
+  purchase: Movement,
+  movements: Movement[],
+): ReimbursementSummary {
+  const total = purchase.kind === 'purchase' ? expenseAmount(purchase) : 0
+  const refunds = linkedRefunds(purchase, movements)
+  const reimbursed = refunds.reduce((sum, refund) => addCurrency(sum, refundAmount(refund)), 0)
+  const remaining = Math.max(0, addCurrency(total, -reimbursed))
+  const status: ReimbursementSummary['status'] =
+    reimbursed <= 0.004 ? 'none' : remaining <= 0.004 ? 'full' : 'partial'
+  return { status, total, reimbursed, remaining, refunds }
+}
+
+export function refundableAmount(purchase: Movement, movements: Movement[]): number {
+  return reimbursementSummary(purchase, movements).remaining
 }
 
 export interface RefundInput {

@@ -20,12 +20,15 @@ import {
   incomeByMonth,
   installmentInfo,
   isBalanced,
+  linkedPurchase,
+  linkedRefunds,
   type Movement,
   movementTotal,
   outstanding,
   outstandingMovements,
   paceByMonth,
   paymentMethodOf,
+  reimbursementSummary,
   spendingPace,
   voucherBalance,
   yearSummary,
@@ -385,6 +388,60 @@ describe('buildRefund', () => {
 
     expect(second.ok).toBe(false)
   })
+
+  test('summarizes linked reimbursements and ignores unlinked refunds', () => {
+    const dinner = purchase({ amount: 100 })
+    const partial = must(
+      buildRefund({
+        id: 'r1',
+        date: '2026-11-05',
+        description: 'Partial',
+        amount: 40,
+        account: 'card',
+        purchase: dinner,
+      }),
+    )
+    const rest = must(
+      buildRefund({
+        id: 'r2',
+        date: '2026-11-06',
+        description: 'Rest',
+        amount: 60,
+        account: 'card',
+        purchase: dinner,
+        existing: [partial],
+      }),
+    )
+    const unlinked: Movement = {
+      id: 'r3',
+      date: '2026-11-07',
+      kind: 'refund',
+      description: 'Card credit',
+      postings: [
+        { account: 'card', amount: 25 },
+        { account: 'expense', amount: -25, category: 'Other' },
+      ],
+    }
+
+    expect(reimbursementSummary(dinner, [dinner])).toMatchObject({
+      status: 'none',
+      reimbursed: 0,
+      remaining: 100,
+      refunds: [],
+    })
+    expect(reimbursementSummary(dinner, [dinner, partial])).toMatchObject({
+      status: 'partial',
+      reimbursed: 40,
+      remaining: 60,
+    })
+    expect(reimbursementSummary(dinner, [dinner, partial, rest])).toMatchObject({
+      status: 'full',
+      reimbursed: 100,
+      remaining: 0,
+    })
+    expect(linkedRefunds(dinner, [dinner, partial, unlinked])).toEqual([partial])
+    expect(linkedPurchase(partial, [dinner, partial])).toBe(dinner)
+  })
 })
 
 describe('buildTransfer', () => {
@@ -507,7 +564,7 @@ describe('selectors', () => {
     const future = must(
       buildPurchase({
         id: 'p3',
-        date: '2026-11-20',
+        date: `${currentYM()}-20`,
         description: 'Laptop',
         amount: 300,
         category: 'Electronics',
