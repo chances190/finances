@@ -8,7 +8,7 @@ export const badgeVariants = tv({
       default: 'bg-primary text-primary-foreground [a]:hover:bg-primary/90',
       secondary: 'bg-secondary text-secondary-foreground [a]:hover:bg-secondary/90',
       destructive: 'bg-destructive/10 text-destructive [a]:hover:bg-destructive/20',
-      outline: 'border-outline bg-transparent text-foreground [a]:hover:bg-primary/8',
+      outline: 'border-outline-variant bg-transparent text-foreground [a]:hover:bg-primary/8',
       ghost: 'text-muted-foreground hover:bg-primary/8 hover:text-foreground',
       link: 'text-primary underline-offset-4 hover:underline',
     },

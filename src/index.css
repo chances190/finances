@@ -17,7 +17,7 @@
   --m3v-bottom-offset: 72px;
 
   --radius: var(--m3-shape-medium);
-  --control-h: 3rem;
+  --control-h: 2.625rem;
   --category-l: 55%;
   --category-c: 0.14;
   --sheet-lift: 0px;
@@ -50,7 +50,7 @@
   --accent-foreground: var(--m3c-on-secondary-container);
   --destructive: var(--m3c-error);
   --border: var(--m3c-outline-variant);
-  --input: var(--m3c-outline);
+  --input: var(--m3c-outline-variant);
   --ring: var(--m3c-primary);
   --brand: var(--m3c-primary);
   --state-hover: color-mix(in oklab, var(--m3c-on-surface) 8%, transparent);
@@ -203,8 +203,8 @@
 @layer components {
   .panel,
   .list-panel {
-    @apply border border-border bg-card;
-    border-radius: var(--m3-shape-large);
+    @apply bg-card;
+    border-radius: var(--m3-shape-medium);
     box-shadow: var(--m3-elevation-1);
   }
 
@@ -213,7 +213,6 @@
   }
 
   .panel-inset {
-    @apply border border-border;
     border-radius: var(--m3-shape-medium);
     background: var(--m3c-surface-container-high);
   }
@@ -259,7 +258,6 @@
 
   .floating-surface,
   .dialog-surface {
-    border: 1px solid var(--m3c-outline-variant);
     background: var(--m3c-surface-container-high);
     color: var(--m3c-on-surface);
   }
@@ -323,7 +321,7 @@
   .form-surface
     :is(input, textarea, [data-slot="select-trigger"]):not([type="checkbox"], [type="radio"]) {
     min-height: var(--control-h);
-    border-color: var(--m3c-outline);
+    border-color: var(--m3c-outline-variant);
     background: var(--m3c-surface-container-highest);
     box-shadow: none;
   }

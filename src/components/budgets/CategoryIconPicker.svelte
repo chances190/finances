@@ -34,7 +34,7 @@ const resolvedColor = $derived(resolveCategoryColor(category, color))
 
 <button
   type="button"
-  class="category-icon relative grid size-10 shrink-0 place-items-center rounded-xl ring-1 ring-border outline-none transition-colors after:absolute after:-inset-1.5 hover:ring-ring focus-visible:ring-2 focus-visible:ring-ring"
+  class="category-icon relative grid size-9 shrink-0 place-items-center rounded-xl ring-1 ring-border outline-none transition-colors after:absolute after:-inset-1.5 hover:ring-ring focus-visible:ring-2 focus-visible:ring-ring"
   style="--category-color: {resolvedColor}"
   aria-label={`Choose icon and color for ${category}`}
   title="Change icon and color"
@@ -53,11 +53,11 @@ const resolvedColor = $derived(resolveCategoryColor(category, color))
       <DialogTitle>Icon & colour</DialogTitle>
     </DialogHeader>
 
-    <div class="grid grid-cols-6 gap-2 pb-2">
+    <div class="grid grid-cols-6 justify-items-center gap-1 pb-1.5">
       {#each CATEGORY_HUES as hue (hue)}
         <button
           type="button"
-          class="relative grid aspect-square place-items-center rounded-xl ring-1 ring-black/10 ring-inset outline-none transition-transform focus-visible:ring-2 focus-visible:ring-ring active:scale-95 dark:ring-white/20 {resolvedHue ===
+          class="relative grid size-9 place-items-center rounded-xl ring-1 ring-black/10 ring-inset outline-none transition-transform after:absolute after:-inset-1 focus-visible:ring-2 focus-visible:ring-ring active:scale-95 dark:ring-white/20 {resolvedHue ===
           hue
             ? 'ring-2 ring-primary'
             : ''}"
@@ -68,21 +68,21 @@ const resolvedColor = $derived(resolveCategoryColor(category, color))
         >
           {#if resolvedHue === hue}
             <span
-              class="grid size-5 place-items-center rounded-full bg-background/90 text-foreground"
+              class="grid size-4 place-items-center rounded-full bg-background/90 text-foreground"
             >
-              <HugeiconsIcon icon={Tick02Icon} size={12} class="size-3" />
+              <HugeiconsIcon icon={Tick02Icon} size={10} class="size-2.5" />
             </span>
           {/if}
         </button>
       {/each}
     </div>
 
-    <div class="grid grid-cols-6 gap-1 border-t border-border pt-3">
+    <div class="grid grid-cols-6 justify-items-center gap-1 border-t border-border pt-1.5">
       {#each CATEGORY_ICON_OPTIONS as option (option.name)}
         <button
           type="button"
           class={cn(
-            'grid aspect-square place-items-center rounded-full outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring',
+            'relative grid size-9 place-items-center rounded-full outline-none transition-colors after:absolute after:-inset-1 focus-visible:ring-2 focus-visible:ring-ring',
             selected === option.name
               ? 'bg-primary text-primary-foreground'
               : 'text-muted-foreground hover:bg-primary/8 hover:text-foreground',

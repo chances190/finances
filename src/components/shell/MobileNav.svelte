@@ -15,8 +15,6 @@ interface Props {
 
 let { items, active, onChange }: Props = $props()
 let open = $state(false)
-
-const sheetOverlay = 'sheet-overlay data-open:animate-none data-closed:animate-none'
 </script>
 
 <Dialog bind:open>
@@ -35,7 +33,7 @@ const sheetOverlay = 'sheet-overlay data-open:animate-none data-closed:animate-n
     {/snippet}
   </DialogTrigger>
 
-  <DialogContent variant="top-sheet" overlayClass={sheetOverlay} showCloseButton={false}>
+  <DialogContent variant="top-sheet">
     <div
       class="mx-2.5 mt-2.5 flex items-center justify-between border-b border-border px-1 pt-0.5 pb-2"
     >

@@ -66,12 +66,12 @@ function attemptSubmit() {
     <Button
       type="submit"
       size="icon"
-      variant={canAdd ? 'default' : 'ghost'}
-      class="shrink-0"
+      variant={canAdd ? 'default' : 'secondary'}
+      class="size-11 shrink-0"
       disabled={!canAdd}
       aria-label="Submit transaction"
     >
-      <HugeiconsIcon icon={PlusSignIcon} size={18} class="size-[18px]" />
+      <HugeiconsIcon icon={PlusSignIcon} size={20} class="size-5" />
     </Button>
   </form>
 
@@ -83,8 +83,17 @@ function attemptSubmit() {
       <span>{parsed.paymentMethod ?? (parsed.kind === 'income' ? '@Transfer' : '@Debit/PIX')}</span>
       <span>{parsed.date ?? localYMD()}</span>
       {#if parsed.error}
-        <span class="text-destructive">{parsed.error}</span>
+        <span class="font-medium text-destructive">{parsed.error}</span>
       {/if}
+    </div>
+  {:else}
+    <div class="mt-3 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
+      <span class="rounded-lg bg-surface-container-high px-2 py-1">descrição</span>
+      <span class="rounded-lg bg-surface-container-high px-2 py-1">valor 34,90</span>
+      <span class="rounded-lg bg-surface-container-high px-2 py-1">#Food</span>
+      <span class="rounded-lg bg-surface-container-high px-2 py-1">@Debit</span>
+      <span class="rounded-lg bg-surface-container-high px-2 py-1">@Credit 2x</span>
+      <span class="rounded-lg bg-surface-container-high px-2 py-1">hoje</span>
     </div>
   {/if}
 </div>

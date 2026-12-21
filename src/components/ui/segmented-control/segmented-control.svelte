@@ -44,10 +44,7 @@ function handleKeydown(event: KeyboardEvent) {
   aria-label={ariaLabel}
   tabindex={-1}
   onkeydown={handleKeydown}
-  class={cn(
-    'inline-flex items-center rounded-full border border-outline bg-transparent p-0.5',
-    className,
-  )}
+  class={cn('inline-flex items-center rounded-full bg-surface-container-high p-0.5', className)}
 >
   {#each options as option, index (option.value)}
     {@const selected = option.value === value}

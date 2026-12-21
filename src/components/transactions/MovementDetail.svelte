@@ -1,4 +1,9 @@
 <script lang="ts">
+import iconCheckCircle from '@ktibow/iconset-material-symbols/check-circle'
+import iconDelete from '@ktibow/iconset-material-symbols/delete'
+import iconEdit from '@ktibow/iconset-material-symbols/edit'
+import iconGroup from '@ktibow/iconset-material-symbols/group'
+import { Icon } from 'm3-svelte'
 import {
   amountClass,
   amountOf,
@@ -7,7 +12,6 @@ import {
   paymentLabelOf,
 } from '@/components/transactions/movement-display'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
 import {
   categoryOf,
   grossPurchaseAmount,
@@ -168,24 +172,44 @@ function formatDate(date: string): string {
     <p class="tx-entry-detail-note">{detail}</p>
   {/if}
 
-  <div class="mt-3 grid grid-cols-2 gap-2">
+  <div class="-mx-4 mt-2 flex flex-col border-t border-border">
     {#if canEdit}
-      <Button variant="outline" class="w-full" onclick={() => onEdit(movement)}>
-        Edit entry
-      </Button>
+      <button
+        type="button"
+        class="flex h-12 w-full items-center gap-3 px-4 text-left text-sm font-medium transition-colors hover:bg-primary/8"
+        onclick={() => onEdit(movement)}
+      >
+        <Icon icon={iconEdit} size={20} class="text-muted-foreground" />
+        <span>Edit entry</span>
+      </button>
     {/if}
     {#if refundable > 0.004}
-      <Button variant="outline" class="w-full" onclick={() => onRefund(movement)}>
-        Reimburse
-      </Button>
+      <button
+        type="button"
+        class="flex h-12 w-full items-center gap-3 px-4 text-left text-sm font-medium transition-colors hover:bg-primary/8"
+        onclick={() => onRefund(movement)}
+      >
+        <Icon icon={iconCheckCircle} size={20} class="text-muted-foreground" />
+        <span>Reimburse</span>
+      </button>
     {/if}
     {#if hasDebt}
-      <Button variant="outline" class="w-full" onclick={() => onGoToDebt(movement)}>
-        Go to debt
-      </Button>
+      <button
+        type="button"
+        class="flex h-12 w-full items-center gap-3 px-4 text-left text-sm font-medium transition-colors hover:bg-primary/8"
+        onclick={() => onGoToDebt(movement)}
+      >
+        <Icon icon={iconGroup} size={20} class="text-muted-foreground" />
+        <span>Go to debt</span>
+      </button>
     {/if}
-    <Button variant="destructive" class="w-full" onclick={() => onDelete(movement.id)}>
-      Delete
-    </Button>
+    <button
+      type="button"
+      class="flex h-12 w-full items-center gap-3 px-4 text-left text-sm font-medium text-destructive transition-colors hover:bg-destructive/10"
+      onclick={() => onDelete(movement.id)}
+    >
+      <Icon icon={iconDelete} size={20} />
+      <span>Delete</span>
+    </button>
   </div>
 </div>

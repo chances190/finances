@@ -40,9 +40,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  border-top: 1px solid var(--m3c-outline-variant);
   margin-top: 10px;
-  padding-top: 10px;
   font-size: 11px;
 }
 

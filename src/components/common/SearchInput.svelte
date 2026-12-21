@@ -11,7 +11,7 @@ let { class: className, ...rest }: Props = $props()
 
 <div
   class={cn(
-    'flex items-center gap-2 rounded-full border border-outline bg-surface-container-high px-4 py-2 sm:py-1.5',
+    'flex items-center gap-2 rounded-full bg-surface-container-high px-4 py-2 sm:py-1.5',
     className,
   )}
 >

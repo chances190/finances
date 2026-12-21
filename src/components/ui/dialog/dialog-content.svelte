@@ -1,9 +1,6 @@
 <script lang="ts">
-import { Cancel01Icon } from '@hugeicons/core-free-icons'
 import { Dialog as DialogPrimitive } from 'bits-ui'
 import type { ComponentProps, Snippet } from 'svelte'
-import HugeiconsIcon from '@/components/common/Icon.svelte'
-import { Button } from '@/components/ui/button/index.js'
 import { cn, type WithoutChildrenOrChild } from '@/lib/utils.js'
 import DialogOverlay from './dialog-overlay.svelte'
 import DialogPortal from './dialog-portal.svelte'
@@ -16,14 +13,12 @@ let {
   overlayClass,
   portalProps,
   children,
-  showCloseButton = true,
   variant = 'dialog',
   ...restProps
 }: WithoutChildrenOrChild<DialogPrimitive.ContentProps> & {
   portalProps?: WithoutChildrenOrChild<ComponentProps<typeof DialogPortal>>
   children: Snippet
   overlayClass?: string
-  showCloseButton?: boolean
   variant?: DialogVariant
 } = $props()
 
@@ -56,15 +51,5 @@ const variants: Record<DialogVariant, string> = {
       )}
     ></div>
     {@render children?.()}
-    {#if showCloseButton}
-      <DialogPrimitive.Close data-slot="dialog-close">
-        {#snippet child({ props })}
-          <Button variant="ghost" class="absolute top-3 right-3" size="icon-sm" {...props}>
-            <HugeiconsIcon icon={Cancel01Icon} size={16} />
-            <span class="sr-only">Close</span>
-          </Button>
-        {/snippet}
-      </DialogPrimitive.Close>
-    {/if}
   </DialogPrimitive.Content>
 </DialogPortal>

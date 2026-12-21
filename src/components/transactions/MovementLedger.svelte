@@ -289,7 +289,7 @@ function openMovement(movement: Movement) {
 
                 <button
                   type="button"
-                  class="flex min-w-0 flex-1 items-center gap-3 rounded-xl py-2.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  class="flex min-w-0 flex-1 items-center gap-3 rounded-xl py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   onclick={() => openMovement(movement)}
                   onpointerdown={(event) => startLongPress(event, movement)}
                   onpointermove={moveLongPress}

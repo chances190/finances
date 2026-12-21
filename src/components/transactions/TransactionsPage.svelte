@@ -315,7 +315,7 @@ function openEdit(movement: Movement) {
 }
 
 function goToDebt(movement: Movement) {
-  navigate(`/debts?movement=${movement.id}&settled=1`)
+  navigate(`/debts?movement=${movement.id}`)
 }
 
 function openDebt(counterparty: string) {
@@ -751,7 +751,7 @@ function handleDelete(id: string) {
         type="button"
         aria-label="Quick add"
         title="Quick add"
-        class="flex size-12 items-center justify-center rounded-2xl bg-surface-container-high text-on-surface shadow-2 transition-transform active:scale-95"
+        class="flex size-12 items-center justify-center rounded-2xl bg-surface-container-highest text-on-surface shadow-3 transition-transform active:scale-95"
         onclick={() => {
           quickAddOpen = true
         }}
@@ -872,7 +872,7 @@ function handleDelete(id: string) {
       <div class="-mx-4 flex flex-col">
         <button
           type="button"
-          class="flex h-14 items-center gap-4 px-4 text-left text-sm font-medium transition-colors hover:bg-primary/8"
+          class="flex h-12 items-center gap-3 px-4 text-left text-sm font-medium transition-colors hover:bg-primary/8"
           onclick={() => {
             bulkActionsOpen = false
             bulkCategoryOpen = true
@@ -883,7 +883,7 @@ function handleDelete(id: string) {
         </button>
         <button
           type="button"
-          class="flex h-14 items-center gap-4 px-4 text-left text-sm font-medium transition-colors hover:bg-primary/8"
+          class="flex h-12 items-center gap-3 px-4 text-left text-sm font-medium transition-colors hover:bg-primary/8"
           onclick={() => {
             bulkActionsOpen = false
             bulkSplitOpen = true
@@ -894,7 +894,7 @@ function handleDelete(id: string) {
         </button>
         <button
           type="button"
-          class="flex h-14 items-center gap-4 px-4 text-left text-sm font-medium transition-colors hover:bg-primary/8"
+          class="flex h-12 items-center gap-3 px-4 text-left text-sm font-medium transition-colors hover:bg-primary/8"
           onclick={bulkReimburse}
         >
           <Icon icon={iconCheckCircle} size={22} class="text-muted-foreground" />
@@ -902,7 +902,7 @@ function handleDelete(id: string) {
         </button>
         <button
           type="button"
-          class="flex h-14 items-center gap-4 px-4 text-left text-sm font-medium text-destructive transition-colors hover:bg-destructive/10"
+          class="flex h-12 items-center gap-3 px-4 text-left text-sm font-medium text-destructive transition-colors hover:bg-destructive/10"
           onclick={bulkDelete}
         >
           <Icon icon={iconDelete} size={22} />
@@ -923,7 +923,7 @@ function handleDelete(id: string) {
         {#each quickAddCategories as category (category)}
           <button
             type="button"
-            class="flex h-14 shrink-0 items-center gap-4 px-4 text-left text-sm font-medium transition-colors hover:bg-primary/8"
+            class="flex h-12 shrink-0 items-center gap-3 px-4 text-left text-sm font-medium transition-colors hover:bg-primary/8"
             onclick={() => bulkUpdateCategory(category)}
           >
             <Icon icon={iconCategory} size={22} class="text-muted-foreground" />

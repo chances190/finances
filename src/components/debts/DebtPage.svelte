@@ -116,12 +116,16 @@ function matchesFilters(rows: OutstandingMovement[]): OutstandingMovement[] {
   const byPerson = personFilter.length
     ? rows.filter((row) => personFilter.includes(row.counterparty))
     : rows
-  if (statusFilter.length === 0) return byPerson.filter((row) => row.outstanding > 0.004)
+  if (statusFilter.length === 0) return byPerson
   return byPerson.filter((row) => statusFilter.includes(statusOf(row)))
 }
 
-const visibleReceivable = $derived(matchingPurchases(matchesFilters(receivableRows)))
-const visiblePayable = $derived(matchingPurchases(matchesFilters(payableRows)))
+const visibleReceivable = $derived(
+  movementFilter ? receivableRows : matchingPurchases(matchesFilters(receivableRows)),
+)
+const visiblePayable = $derived(
+  movementFilter ? payableRows : matchingPurchases(matchesFilters(payableRows)),
+)
 
 const allPeople = $derived(
   [...new Set([...debts.receivable, ...debts.payable].map((row) => row.counterparty))].sort(
@@ -302,9 +306,17 @@ function targetFor(person: PersonData, rows: OutstandingMovement[]): SettleTarge
           <span class="block truncate text-[10px] leading-tight text-muted-foreground">
             {settlementHistory(row)}
           </span>
+        {:else if row.outstanding <= 0.004}
+          <span class="block truncate text-[10px] leading-tight text-muted-foreground"
+            >Settled</span
+          >
         {/if}
       </span>
-      <span class="shrink-0 font-mono text-xs">
+      <span
+        class="shrink-0 font-mono text-xs {row.outstanding > 0.004
+          ? ''
+          : 'text-muted-foreground line-through'}"
+      >
         {formatCurrency(row.outstanding > 0.004 ? row.outstanding : row.total)}
       </span>
     </button>

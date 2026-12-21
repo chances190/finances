@@ -9,7 +9,7 @@ export const buttonVariants = tv({
     variant: {
       default: 'bg-primary text-primary-foreground hover:bg-primary/90 active:bg-primary/80',
       outline:
-        'border-outline bg-transparent text-primary hover:bg-primary/8 active:bg-primary/12 aria-expanded:bg-primary/10',
+        'border-outline-variant bg-transparent text-primary hover:bg-primary/8 hover:border-outline active:bg-primary/12 aria-expanded:bg-primary/10',
       secondary:
         'bg-secondary text-secondary-foreground hover:bg-secondary/90 aria-expanded:bg-secondary/90',
       ghost: 'text-primary hover:bg-primary/8 active:bg-primary/12 aria-expanded:bg-primary/10',
