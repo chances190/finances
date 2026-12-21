@@ -73,7 +73,6 @@ const statusFilter = $derived(getParamList(searchParams, 'status'))
 
 let target = $state<SettleTarget | null>(null)
 let showFilters = $state(false)
-const sheetOverlay = 'sheet-overlay data-open:animate-none data-closed:animate-none'
 
 const movementsById = $derived(
   new Map(financeState.movements.map((movement) => [movement.id, movement])),
@@ -232,7 +231,7 @@ function targetFor(person: PersonData, rows: OutstandingMovement[]): SettleTarge
       <HugeiconsIcon
         icon={PercentIcon}
         size={16}
-        class="size-3.5 text-amber-600 dark:text-amber-400"
+        class="size-3.5 text-tertiary"
         aria-label="Partially paid"
       />
     </span>
@@ -547,7 +546,7 @@ function targetFor(person: PersonData, rows: OutstandingMovement[]): SettleTarge
     {:else}
       <Button
         variant="outline"
-        class="h-10 shrink-0 rounded-[calc(var(--radius)*0.8)] text-xs font-semibold sm:h-8"
+        class="h-10 shrink-0 sm:h-9"
         onclick={() => {
           showFilters = true
         }}
@@ -597,21 +596,9 @@ function targetFor(person: PersonData, rows: OutstandingMovement[]): SettleTarge
 
 {#if showFilters}
   <Dialog bind:open={showFilters}>
-    <DialogContent variant="sheet" overlayClass={sheetOverlay} showCloseButton={false}>
-      <DialogHeader
-        class="flex flex-row items-center justify-between gap-0 border-b border-border px-1 pt-0.5 pb-2"
-      >
-        <DialogTitle class="text-xs font-semibold">Filters</DialogTitle>
-        <button
-          type="button"
-          aria-label="Close filters"
-          class="text-lg leading-none text-muted-foreground"
-          onclick={() => {
-            showFilters = false
-          }}
-        >
-          ×
-        </button>
+    <DialogContent variant="sheet">
+      <DialogHeader>
+        <DialogTitle>Filters</DialogTitle>
       </DialogHeader>
       <div class="flex flex-wrap gap-2 py-1">
         <div class="w-full space-y-1.5">
@@ -650,11 +637,7 @@ function targetFor(person: PersonData, rows: OutstandingMovement[]): SettleTarge
           wide
         />
       </div>
-      <Button
-        variant="outline"
-        class="mt-3 w-full rounded-[calc(var(--radius)*0.8)] py-2 text-xs"
-        onclick={clearFilters}
-      >
+      <Button variant="outline" class="mt-3 w-full" onclick={clearFilters}>
         Clear all filters
       </Button>
     </DialogContent>

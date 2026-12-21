@@ -1,7 +1,7 @@
 <script lang="ts">
 import { Tick02Icon } from '@hugeicons/core-free-icons'
 import HugeiconsIcon from '@/components/common/Icon.svelte'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import {
   CATEGORY_HUE_LABELS,
   CATEGORY_HUES,
@@ -13,6 +13,7 @@ import {
   resolveCategoryIcon,
   resolveCategoryIconName,
 } from '@/lib/category-icons'
+import { cn } from '@/lib/utils'
 
 interface Props {
   category: string
@@ -31,25 +32,34 @@ const resolvedHue = $derived(resolveCategoryHue(category, color))
 const resolvedColor = $derived(resolveCategoryColor(category, color))
 </script>
 
-<Popover bind:open>
-  <PopoverTrigger
-    class="category-icon relative grid size-10 shrink-0 place-items-center rounded-md ring-1 ring-border outline-none after:absolute after:-inset-1.5 hover:ring-ring focus-visible:ring-2 focus-visible:ring-ring sm:size-8"
-    style="--category-color: {resolvedColor}"
-    aria-label={`Choose icon and color for ${category}`}
-    title="Change icon and color"
-  >
-    {#key resolvedIcon}
-      <HugeiconsIcon icon={resolvedIcon} size={16} class="size-4.5 sm:size-4" />
-    {/key}
-  </PopoverTrigger>
-  <PopoverContent class="w-64 p-1.5" align="start">
-    <div class="mb-1.5 grid grid-cols-6 gap-1 border-b border-border pb-1.5">
+<button
+  type="button"
+  class="category-icon relative grid size-10 shrink-0 place-items-center rounded-xl ring-1 ring-border outline-none transition-colors after:absolute after:-inset-1.5 hover:ring-ring focus-visible:ring-2 focus-visible:ring-ring"
+  style="--category-color: {resolvedColor}"
+  aria-label={`Choose icon and color for ${category}`}
+  title="Change icon and color"
+  onclick={() => {
+    open = true
+  }}
+>
+  {#key resolvedIcon}
+    <HugeiconsIcon icon={resolvedIcon} size={16} class="size-4.5" />
+  {/key}
+</button>
+
+<Dialog bind:open>
+  <DialogContent variant="sheet">
+    <DialogHeader>
+      <DialogTitle>Icon & colour</DialogTitle>
+    </DialogHeader>
+
+    <div class="grid grid-cols-6 gap-2 pb-2">
       {#each CATEGORY_HUES as hue (hue)}
         <button
           type="button"
-          class="relative grid size-8 place-items-center rounded-md ring-1 ring-black/10 ring-inset outline-none after:absolute after:-inset-1.5 focus-visible:ring-2 focus-visible:ring-ring dark:ring-white/20 {resolvedHue ===
+          class="relative grid aspect-square place-items-center rounded-xl ring-1 ring-black/10 ring-inset outline-none transition-transform focus-visible:ring-2 focus-visible:ring-ring active:scale-95 dark:ring-white/20 {resolvedHue ===
           hue
-            ? 'ring-2 ring-ring'
+            ? 'ring-2 ring-primary'
             : ''}"
           style:background={categoryHueColor(hue)}
           aria-label={`Use ${CATEGORY_HUE_LABELS[hue]} category color`}
@@ -58,22 +68,25 @@ const resolvedColor = $derived(resolveCategoryColor(category, color))
         >
           {#if resolvedHue === hue}
             <span
-              class="grid size-4 place-items-center rounded-full bg-background/90 text-foreground"
+              class="grid size-5 place-items-center rounded-full bg-background/90 text-foreground"
             >
-              <HugeiconsIcon icon={Tick02Icon} size={10} class="size-2.5" />
+              <HugeiconsIcon icon={Tick02Icon} size={12} class="size-3" />
             </span>
           {/if}
         </button>
       {/each}
     </div>
-    <div class="grid grid-cols-6 gap-0.5">
+
+    <div class="grid grid-cols-6 gap-1 border-t border-border pt-3">
       {#each CATEGORY_ICON_OPTIONS as option (option.name)}
         <button
           type="button"
-          class="grid aspect-square place-items-center rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring {selected ===
-          option.name
-            ? 'bg-primary text-primary-foreground'
-            : 'text-muted-foreground hover:bg-muted hover:text-foreground'}"
+          class={cn(
+            'grid aspect-square place-items-center rounded-full outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring',
+            selected === option.name
+              ? 'bg-primary text-primary-foreground'
+              : 'text-muted-foreground hover:bg-primary/8 hover:text-foreground',
+          )}
           aria-label={`Use ${option.name} icon`}
           aria-pressed={selected === option.name}
           onclick={() => {
@@ -85,5 +98,5 @@ const resolvedColor = $derived(resolveCategoryColor(category, color))
         </button>
       {/each}
     </div>
-  </PopoverContent>
-</Popover>
+  </DialogContent>
+</Dialog>

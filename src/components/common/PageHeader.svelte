@@ -14,7 +14,7 @@ let { title, description, actions, actionsClass }: Props = $props()
 
 <div class="flex flex-wrap items-start justify-between gap-x-3 gap-y-2 sm:items-center">
   <div class="min-w-0">
-    <h1 class="text-xl font-semibold text-foreground">{title}</h1>
+    <h1 class="text-[1.375rem] font-normal text-foreground">{title}</h1>
     {#if description}
       <p class="text-xs text-muted-foreground">{description}</p>
     {/if}

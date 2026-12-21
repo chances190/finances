@@ -1,14 +1,11 @@
 <script lang="ts">
-import {
-  Analytics01Icon,
-  DashboardSquare01Icon,
-  HistoryIcon,
-  ReceiptTextIcon,
-  Settings01Icon,
-  UserGroupIcon,
-  Wallet01Icon,
-} from '@hugeicons/core-free-icons'
-import HugeiconsIcon from '@/components/common/Icon.svelte'
+import iconPlanning from '@ktibow/iconset-material-symbols/account-balance-wallet'
+import iconDashboard from '@ktibow/iconset-material-symbols/dashboard'
+import iconDebts from '@ktibow/iconset-material-symbols/group'
+import iconHistory from '@ktibow/iconset-material-symbols/history'
+import iconTransactions from '@ktibow/iconset-material-symbols/receipt-long'
+import iconSettings from '@ktibow/iconset-material-symbols/settings'
+import { Icon } from 'm3-svelte'
 import type { NavIconName } from './nav'
 
 interface Props {
@@ -16,17 +13,19 @@ interface Props {
   class?: string
 }
 
-let { name, class: className = 'size-4' }: Props = $props()
+let { name, class: className }: Props = $props()
 
 const icons = {
-  transactions: ReceiptTextIcon,
-  budgets: Wallet01Icon,
-  debts: UserGroupIcon,
-  dashboard: DashboardSquare01Icon,
-  trends: Analytics01Icon,
-  history: HistoryIcon,
-  settings: Settings01Icon,
+  transactions: iconTransactions,
+  budgets: iconPlanning,
+  debts: iconDebts,
+  dashboard: iconDashboard,
+  trends: iconDashboard,
+  history: iconHistory,
+  settings: iconSettings,
 }
 </script>
 
-<HugeiconsIcon icon={icons[name]} size={16} class={className} />
+<span class={className}>
+  <Icon icon={icons[name]} size={20} />
+</span>

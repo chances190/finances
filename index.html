@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en" data-accent="ink" data-ink-accent="mono">
+<html lang="en">
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="theme-color" content="#f0f2f3">
+    <meta name="theme-color" content="#fef7ff">
     <meta name="description" content="Personal finance tracker">
     <link rel="icon" href="/icon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -14,39 +14,37 @@
     <script>
     try {
       const themes = ['system', 'light', 'dark']
-      const accents = ['ink', 'sage', 'steel', 'plum']
-      const inkAccents = [
-        'mono',
-        'system',
-        'yellow',
-        'green',
-        'red',
-        'pink',
-        'blue',
-        'purple',
-        'orange',
-      ]
-      const pick = (value, allowed, fallback) => (allowed.includes(value) ? value : fallback)
+      const seeds = {
+        purple: '#6750a4',
+        blue: '#1a73e8',
+        teal: '#006a6a',
+        green: '#2e6c2e',
+        yellow: '#8b6c00',
+        orange: '#8f4c00',
+        red: '#b3261e',
+        pink: '#984061',
+      }
       let saved = {}
       try {
         const parsed = JSON.parse(localStorage.getItem('finances-theme') ?? '')
         if (parsed && typeof parsed === 'object') saved = parsed
       } catch {}
-      const theme = pick(saved.theme, themes, 'system')
+      const theme = themes.includes(saved.theme) ? saved.theme : 'system'
+      const seed = Object.hasOwn(seeds, saved.seed) ? saved.seed : 'purple'
       const dark =
         theme === 'dark' ||
         (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)
       const root = document.documentElement
       root.classList.toggle('dark', dark)
       root.style.colorScheme = dark ? 'dark' : 'light'
-      root.dataset.accent = pick(saved.accent, accents, 'ink')
-      root.dataset.inkAccent = pick(saved.inkAccent, inkAccents, 'mono')
+      root.style.setProperty('--m3v-source', seeds[seed])
+      root.dataset.seed = seed
       document
         .querySelector('link[rel="icon"]')
         ?.setAttribute('href', dark ? '/icon-dark.svg' : '/icon.svg')
       document
         .querySelector('meta[name="theme-color"]')
-        ?.setAttribute('content', dark ? '#1e2427' : '#f0f2f3')
+        ?.setAttribute('content', dark ? '#1c1b1f' : '#fef7ff')
     } catch {}
     </script>
   </head>

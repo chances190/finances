@@ -1,6 +1,8 @@
 <script lang="ts">
 import type { IconSvgElement } from '@hugeicons/svelte'
+import iconCheck from '@ktibow/iconset-material-symbols/check'
 import { createWindowVirtualizer } from '@tanstack/svelte-virtual'
+import { Icon } from 'm3-svelte'
 import { untrack } from 'svelte'
 import EmptyState from '@/components/common/EmptyState.svelte'
 import HugeiconsIcon from '@/components/common/Icon.svelte'
@@ -28,7 +30,6 @@ import {
   paymentColorForMovement,
   paymentLabelOf,
 } from './movement-display'
-import PaymentBadge from './PaymentBadge.svelte'
 import ReimbursementStatusBadge from './ReimbursementStatusBadge.svelte'
 
 interface Props {
@@ -38,9 +39,10 @@ interface Props {
   reimbursementsById: Map<string, ReimbursementSummary>
   installmentsById: Map<string, InstallmentInfo>
   selectedId: string | null
-  hybrid: boolean
+  selectedIds: Set<string>
   emptyMessage: string
   onSelect: (movement: Movement) => void
+  onToggleSelect: (movement: Movement) => void
 }
 
 let {
@@ -50,9 +52,10 @@ let {
   reimbursementsById,
   installmentsById,
   selectedId,
-  hybrid,
+  selectedIds,
   emptyMessage,
   onSelect,
+  onToggleSelect,
 }: Props = $props()
 
 interface Group {
@@ -127,7 +130,6 @@ function measureScrollMargin() {
 $effect(() => {
   const list = groups
   const margin = scrollMargin
-  const mode = hybrid
   untrack(() => {
     $virtualizer.setOptions({
       count: list.length,
@@ -135,7 +137,7 @@ $effect(() => {
       estimateSize: (index) => {
         const group = list[index]
         const rows = group?.items.length ?? 1
-        return mode ? 28 + rows * 46 : 39 + rows * 72
+        return 34 + rows * 68
       },
       overscan: 8,
       getItemKey: (index) => list[index]?.date ?? index,
@@ -163,104 +165,51 @@ function measureRow(node: Element) {
 function groupKey(index: number): string | number {
   return groups[index]?.date ?? index
 }
+
+let longPressTimer: ReturnType<typeof setTimeout> | null = null
+let longPressStart: { x: number; y: number } | null = null
+let suppressClick = false
+
+function startLongPress(event: PointerEvent, movement: Movement) {
+  if (event.pointerType === 'mouse') return
+  longPressStart = { x: event.clientX, y: event.clientY }
+  longPressTimer = setTimeout(() => {
+    longPressTimer = null
+    suppressClick = true
+    onToggleSelect(movement)
+    setTimeout(() => {
+      suppressClick = false
+    }, 100)
+  }, 450)
+}
+
+function moveLongPress(event: PointerEvent) {
+  if (!longPressTimer || !longPressStart) return
+  if (Math.hypot(event.clientX - longPressStart.x, event.clientY - longPressStart.y) > 10) {
+    clearTimeout(longPressTimer)
+    longPressTimer = null
+  }
+}
+
+function clearLongPress() {
+  if (longPressTimer) {
+    clearTimeout(longPressTimer)
+    longPressTimer = null
+  }
+}
+
+function openMovement(movement: Movement) {
+  if (suppressClick) {
+    suppressClick = false
+    return
+  }
+  onSelect(movement)
+}
 </script>
 
 {#if groups.length === 0}
   <div class="panel">
     <EmptyState message={emptyMessage} hint="Try a different filter or clear the search." />
-  </div>
-{:else if hybrid}
-  <div class="panel overflow-hidden">
-    <div class="tx-hybrid-head tx-hybrid-grid">
-      <span></span>
-      <span>Entry</span>
-      <span class="tx-hybrid-category">Category</span>
-      <span class="tx-hybrid-payment">Payment</span>
-      <span class="tx-hybrid-inst">Inst.</span>
-      <span class="tx-hybrid-amount">Amount</span>
-      <span></span>
-    </div>
-
-    <div bind:this={listEl} class="relative" style="height: {$virtualizer.getTotalSize()}px;">
-      {#each virtualRows as virtualRow (groupKey(virtualRow.index))}
-        {@const group = groups[virtualRow.index]}
-        {#if group}
-          <div
-            data-index={virtualRow.index}
-            {@attach measureRow}
-            class="absolute top-0 left-0 w-full"
-            style="transform: translateY({virtualRow.start - scrollMargin}px);"
-          >
-            <div class="tx-hybrid-date">
-              <span>{formatMovementDate(group.date)}</span>
-              {#if group.total !== 0}
-                <span class="tx-date-total {totalClass(group.total)}">
-                  {sign(group.total)}{formatCurrency(Math.abs(group.total))}
-                </span>
-              {/if}
-            </div>
-
-            {#each group.items as movement (movement.id)}
-              {@const category = categoryOf(movement)}
-              {@const installment = installmentsById.get(movement.id)}
-              {@const debtRows = debtRowsById.get(movement.id) ?? []}
-              {@const reimbursement = reimbursementsById.get(movement.id)}
-              {@const detail = debtSummaryOf(movement, debtRows) || detailOf(movement, debtRows)}
-              {@const Icon = iconFor(category)}
-              {@const iconColor = colorFor(category)}
-              <button
-                type="button"
-                class={cn(
-                  'tx-hybrid-row tx-hybrid-grid',
-                  isFuture(movement) && 'opacity-50',
-                  selectedId === movement.id && 'is-selected',
-                )}
-                aria-pressed={selectedId === movement.id}
-                onclick={() => onSelect(movement)}
-              >
-                <span
-                  class="tx-hybrid-icon category-icon"
-                  style={iconColor ? `--category-color: ${iconColor}` : undefined}
-                  >{#key Icon}
-                    <HugeiconsIcon icon={Icon} size={16} class="size-4" />
-                  {/key}</span
-                >
-                <span class="tx-hybrid-main">
-                  <span class="tx-hybrid-title">
-                    <span class="truncate text-sm font-medium">{movement.description}</span>
-                    {#if kindLabelOf(movement)}
-                      <Badge variant="outline" class="shrink-0 text-[10px]">
-                        {kindLabelOf(movement)}
-                      </Badge>
-                    {/if}
-                  </span>
-                  {#if detail || reimbursement}
-                    <span class="tx-hybrid-detail">
-                      {detail}
-                      <DebtStatusBadge rows={debtRows} />
-                      <ReimbursementStatusBadge summary={reimbursement} />
-                    </span>
-                  {/if}
-                </span>
-                <span
-                  class="tx-hybrid-category category-label"
-                  style={iconColor ? `--category-color: ${iconColor}` : undefined}
-                  >{category ?? '—'}</span
-                >
-                <span class="tx-hybrid-payment"><PaymentBadge {movement} /></span>
-                <span class="tx-hybrid-inst">
-                  {installment ? `${installment.index + 1}/${installment.total}` : '—'}
-                </span>
-                <span class="tx-hybrid-amount {amountClass(movement)}">
-                  {movement.kind === 'income' ? '+' : ''}{formatCurrency(displayAmount(movement))}
-                </span>
-                <span class="tx-hybrid-chevron">›</span>
-              </button>
-            {/each}
-          </div>
-        {/if}
-      {/each}
-    </div>
   </div>
 {:else}
   <div bind:this={listEl} class="relative" style="height: {$virtualizer.getTotalSize()}px;">
@@ -270,88 +219,131 @@ function groupKey(index: number): string | number {
         <div
           data-index={virtualRow.index}
           {@attach measureRow}
-          class="absolute top-0 left-0 w-full tx-feed-group"
+          class="absolute top-0 left-0 w-full pb-3"
           style="transform: translateY({virtualRow.start - scrollMargin}px);"
         >
-          <div class="tx-date-header">
-            <span>{formatMovementDate(group.date)}</span>
+          <div class="flex items-center justify-between px-3 py-1.5 text-xs text-muted-foreground">
+            <span class="font-medium text-foreground">{formatMovementDate(group.date)}</span>
             {#if group.total !== 0}
-              <span class="tx-date-total {totalClass(group.total)}">
+              <span class="font-mono font-semibold {totalClass(group.total)}">
                 {sign(group.total)}{formatCurrency(Math.abs(group.total))}
               </span>
             {/if}
           </div>
 
-          <div class="panel divide-y divide-border overflow-hidden">
+          <div class="panel overflow-hidden">
             {#each group.items as movement (movement.id)}
               {@const category = categoryOf(movement)}
               {@const installment = installmentsById.get(movement.id)}
               {@const debtRows = debtRowsById.get(movement.id) ?? []}
               {@const reimbursement = reimbursementsById.get(movement.id)}
               {@const detail = debtSummaryOf(movement, debtRows) || detailOf(movement, debtRows)}
-              {@const Icon = iconFor(category)}
+              {@const IconSvg = iconFor(category)}
               {@const iconColor = colorFor(category)}
               {@const payVar = paymentColorForMovement(movement)}
-              <button
-                type="button"
+              {@const selected = selectedIds.has(movement.id)}
+              {@const selectionMode = selectedIds.size > 0}
+              <div
                 class={cn(
-                  'tx-feed-row',
-                  isFuture(movement) && 'opacity-50',
-                  selectedId === movement.id && 'is-selected',
+                  'flex items-center gap-1 pr-3 transition-colors last:border-b-0 [&:not(:last-child)]:border-b [&:not(:last-child)]:border-border',
+                  selected ? 'bg-secondary-container/60' : 'hover:bg-primary/8',
+                  isFuture(movement) && 'opacity-60',
+                  selectedId === movement.id && !selectionMode && 'bg-secondary-container/40',
                 )}
-                aria-pressed={selectedId === movement.id}
-                onclick={() => onSelect(movement)}
               >
-                <span
-                  class="tx-feed-icon category-icon"
-                  style={iconColor ? `--category-color: ${iconColor}` : undefined}
-                  >{#key Icon}
-                    <HugeiconsIcon icon={Icon} size={16} class="size-4" />
-                  {/key}</span
+                <button
+                  type="button"
+                  class="flex size-12 shrink-0 items-center justify-center rounded-full"
+                  aria-label={selected
+                    ? `Deselect ${movement.description}`
+                    : `Select ${movement.description}`}
+                  aria-pressed={selected}
+                  title={selectionMode ? 'Toggle selection' : 'Select'}
+                  onclick={(event) => {
+                    event.stopPropagation()
+                    onToggleSelect(movement)
+                  }}
                 >
-                <span class="min-w-0 flex-1 text-left">
-                  <span class="flex min-w-0 items-center gap-1.5">
-                    <span class="truncate text-sm font-semibold">{movement.description}</span>
-                    {#if kindLabelOf(movement)}
-                      <Badge variant="outline" class="shrink-0 text-[10px]">
-                        {kindLabelOf(movement)}
-                      </Badge>
-                    {/if}
-                  </span>
-                  <span
-                    class="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground"
-                  >
-                    {#if category}
-                      <span
-                        class="category-label"
-                        style={iconColor ? `--category-color: ${iconColor}` : undefined}
-                        >{category}</span
-                      >
-                      <span>·</span>
-                    {/if}
-                    <span style={payVar ? `color: ${payVar}` : undefined}
-                      >{paymentLabelOf(movement)}</span
+                  {#if selectionMode}
+                    <span
+                      class={cn(
+                        'flex size-5 items-center justify-center rounded-full border-2 transition-colors',
+                        selected
+                          ? 'border-primary bg-primary text-primary-foreground'
+                          : 'border-outline text-transparent',
+                      )}
                     >
-                    {#if installment}
-                      <span>·</span>
-                      <span>{installment.index + 1}/{installment.total}</span>
-                    {/if}
-                  </span>
-                  {#if detail || reimbursement}
-                    <span class="mt-0.5 block truncate text-[11px] text-muted-foreground">
-                      {detail}
-                      <DebtStatusBadge rows={debtRows} />
-                      <ReimbursementStatusBadge summary={reimbursement} />
+                      <Icon icon={iconCheck} size={14} />
+                    </span>
+                  {:else}
+                    <span
+                      class="category-icon flex size-10 items-center justify-center rounded-full"
+                      style={iconColor ? `--category-color: ${iconColor}` : undefined}
+                    >
+                      {#key IconSvg}
+                        <HugeiconsIcon icon={IconSvg} size={18} class="size-[18px]" />
+                      {/key}
                     </span>
                   {/if}
-                </span>
-                <span class="flex shrink-0 items-center gap-1.5">
-                  <span class="font-mono text-sm font-semibold {amountClass(movement)}">
+                </button>
+
+                <button
+                  type="button"
+                  class="flex min-w-0 flex-1 items-center gap-3 rounded-xl py-2.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  onclick={() => openMovement(movement)}
+                  onpointerdown={(event) => startLongPress(event, movement)}
+                  onpointermove={moveLongPress}
+                  onpointerup={clearLongPress}
+                  onpointercancel={clearLongPress}
+                  onpointerleave={clearLongPress}
+                >
+                  <span class="min-w-0 flex-1">
+                    <span class="flex min-w-0 items-center gap-1.5">
+                      <span class="truncate text-sm font-medium text-foreground">
+                        {movement.description}
+                      </span>
+                      {#if kindLabelOf(movement)}
+                        <Badge variant="outline" class="shrink-0 text-[10px]">
+                          {kindLabelOf(movement)}
+                        </Badge>
+                      {/if}
+                    </span>
+                    <span
+                      class="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground"
+                    >
+                      {#if category}
+                        <span
+                          class="category-label"
+                          style={iconColor ? `--category-color: ${iconColor}` : undefined}
+                          >{category}</span
+                        >
+                        <span>·</span>
+                      {/if}
+                      <span style={payVar ? `color: ${payVar}` : undefined}>
+                        {paymentLabelOf(movement)}
+                      </span>
+                      {#if installment}
+                        <span>·</span>
+                        <span>{installment.index + 1}/{installment.total}</span>
+                      {/if}
+                    </span>
+                    {#if detail || reimbursement}
+                      <span
+                        class="mt-1 flex min-w-0 flex-wrap items-center gap-1 text-[11px] text-muted-foreground"
+                      >
+                        {#if detail}
+                          <span class="min-w-0 truncate">{detail}</span>
+                        {/if}
+                        <DebtStatusBadge rows={debtRows} />
+                        <ReimbursementStatusBadge summary={reimbursement} />
+                      </span>
+                    {/if}
+                  </span>
+                  <span class="shrink-0 font-mono text-sm font-semibold {amountClass(movement)}">
                     {movement.kind === 'income' ? '+' : ''}{formatCurrency(displayAmount(movement))}
                   </span>
-                  <span class="text-[13px] text-muted-foreground" aria-hidden="true">›</span>
-                </span>
-              </button>
+                </button>
+              </div>
             {/each}
           </div>
         </div>

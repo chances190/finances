@@ -1,12 +1,15 @@
 <script lang="ts">
+import iconHistory from '@ktibow/iconset-material-symbols/history'
+import iconSettings from '@ktibow/iconset-material-symbols/settings'
+import { Icon } from 'm3-svelte'
 import { onMount } from 'svelte'
 import BudgetPage from '@/components/budgets/BudgetPage.svelte'
 import AuditLogPanel from '@/components/common/AuditLogPanel.svelte'
 import DashboardPage from '@/components/dashboard/DashboardPage.svelte'
 import DebtPage from '@/components/debts/DebtPage.svelte'
 import SettingsPage from '@/components/settings/SettingsPage.svelte'
+import BottomNav from '@/components/shell/BottomNav.svelte'
 import BrandMark from '@/components/shell/BrandMark.svelte'
-import MobileNav from '@/components/shell/MobileNav.svelte'
 import NavIcon from '@/components/shell/NavIcon.svelte'
 import { navItems } from '@/components/shell/nav'
 import SyncControl from '@/components/shell/SyncControl.svelte'
@@ -132,9 +135,26 @@ onMount(() => {
         {/each}
       </nav>
 
-      <div class="flex items-center gap-1">
+      <div class="flex items-center gap-0.5">
         <SyncControl />
-        <MobileNav items={navItems} active={activePath} onChange={navigate} />
+        <button
+          type="button"
+          aria-label="History"
+          title="History"
+          class="inline-flex size-10 items-center justify-center rounded-full text-on-surface-variant transition-colors hover:bg-primary/8 hover:text-foreground lg:hidden"
+          onclick={() => navigate('/history')}
+        >
+          <Icon icon={iconHistory} size={22} />
+        </button>
+        <button
+          type="button"
+          aria-label="Settings"
+          title="Settings"
+          class="inline-flex size-10 items-center justify-center rounded-full text-on-surface-variant transition-colors hover:bg-primary/8 hover:text-foreground lg:hidden"
+          onclick={() => navigate('/settings')}
+        >
+          <Icon icon={iconSettings} size={22} />
+        </button>
       </div>
     </div>
   </header>
@@ -143,7 +163,7 @@ onMount(() => {
     id="main-content"
     tabindex="-1"
     aria-label={activeItem.label}
-    class="mx-auto max-w-7xl px-4 py-4 outline-none max-lg:px-3 max-lg:py-3"
+    class="mx-auto max-w-7xl px-4 py-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] outline-none max-lg:px-3 max-lg:py-3 lg:pb-6"
   >
     <svelte:boundary onerror={(error) => console.error(error)}>
       {#if router.path === '/budgets'}
@@ -175,5 +195,6 @@ onMount(() => {
     </svelte:boundary>
   </main>
 
+  <BottomNav active={activePath} onChange={navigate} />
   <Toasts />
 </div>

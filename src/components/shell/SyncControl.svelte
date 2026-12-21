@@ -1,13 +1,11 @@
 <script lang="ts">
-import {
-  Alert02Icon,
-  CloudCheckIcon,
-  CloudOffIcon,
-  CloudUploadIcon,
-  RefreshIcon,
-} from '@hugeicons/core-free-icons'
+import iconCloudCheck from '@ktibow/iconset-material-symbols/cloud-done'
+import iconCloudOff from '@ktibow/iconset-material-symbols/cloud-off'
+import iconCloudUpload from '@ktibow/iconset-material-symbols/cloud-upload'
+import iconAlert from '@ktibow/iconset-material-symbols/error'
+import iconSync from '@ktibow/iconset-material-symbols/sync'
+import { Icon } from 'm3-svelte'
 import { onMount } from 'svelte'
-import HugeiconsIcon from '@/components/common/Icon.svelte'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -46,13 +44,13 @@ function formatLastSynced(timestamp: number | null): string {
 
 {#snippet statusIcon(value: string)}
   {#if value === 'syncing'}
-    <HugeiconsIcon icon={RefreshIcon} size={16} class="size-4 animate-spin" />
+    <span class="animate-spin"><Icon icon={iconSync} size={22} /></span>
   {:else if value === 'idle'}
-    <HugeiconsIcon icon={CloudCheckIcon} size={16} class="size-4" />
+    <Icon icon={iconCloudCheck} size={22} />
   {:else if value === 'error' || value === 'conflict'}
-    <HugeiconsIcon icon={Alert02Icon} size={16} class="size-4" />
+    <Icon icon={iconAlert} size={22} />
   {:else}
-    <HugeiconsIcon icon={CloudOffIcon} size={16} class="size-4" />
+    <Icon icon={iconCloudOff} size={22} />
   {/if}
 {/snippet}
 
@@ -110,7 +108,7 @@ function formatLastSynced(timestamp: number | null): string {
         </Button>
       {:else}
         <Button onclick={() => void sync.connect()} disabled={busy || !sync.configured}>
-          <HugeiconsIcon icon={CloudUploadIcon} size={16} data-icon="inline-start" />
+          <Icon icon={iconCloudUpload} size={18} />
           {busy ? 'Connecting…' : 'Connect Google Drive'}
         </Button>
       {/if}

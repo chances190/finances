@@ -45,7 +45,7 @@ function handleKeydown(event: KeyboardEvent) {
   tabindex={-1}
   onkeydown={handleKeydown}
   class={cn(
-    'inline-flex items-center gap-1 rounded-lg border border-border/70 bg-muted p-1',
+    'inline-flex items-center rounded-full border border-outline bg-transparent p-0.5',
     className,
   )}
 >
@@ -58,10 +58,10 @@ function handleKeydown(event: KeyboardEvent) {
       tabindex={index === Math.max(selectedIndex, 0) ? 0 : -1}
       onclick={() => onValueChange(option.value)}
       class={cn(
-        'flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-1 text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-8 sm:text-xs',
+        'flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-9 sm:px-3 sm:text-xs',
         selected
-          ? 'bg-brand/20 text-foreground ring-1 ring-brand/30'
-          : 'text-muted-foreground hover:text-foreground',
+          ? 'bg-secondary text-secondary-foreground font-semibold'
+          : 'text-muted-foreground hover:bg-primary/8 hover:text-foreground',
       )}
     >
       {@render option.icon?.()}

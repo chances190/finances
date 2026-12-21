@@ -14,6 +14,7 @@
     "typecheck": "svelte-check --tsconfig ./tsconfig.json"
   },
   "dependencies": {
+    "@fontsource-variable/google-sans-flex": "^5.3.5",
     "@fontsource-variable/jetbrains-mono": "^5.2.8",
     "@fontsource-variable/manrope": "^5.3.0",
     "@hugeicons/core-free-icons": "^4.4.0",
@@ -24,6 +25,7 @@
     "chartjs-plugin-annotation": "^3.1.0",
     "clsx": "^2.1.1",
     "currency.js": "^2.0.4",
+    "m3-svelte": "^7.3.0",
     "ofx-js": "^1.1.2",
     "papaparse": "^5.7.0",
     "svelte": "^5.59.1",
@@ -33,6 +35,7 @@
   "devDependencies": {
     "@biomejs/biome": "^2.6.9",
     "@internationalized/date": "^3.12.4",
+    "@ktibow/material-color-utilities-nightly": "^0.4.1772748028000",
     "@sveltejs/vite-plugin-svelte": "^7.3.2",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.1.0",
@@ -43,6 +46,7 @@
     "tailwindcss": "^4.3.5",
     "typescript": "~5.7.2",
     "vite": "^8.3.8",
+    "vite-plugin-functions-mixins": "^0.5.0",
     "vite-plugin-pwa": "^2.0.0"
   }
 }

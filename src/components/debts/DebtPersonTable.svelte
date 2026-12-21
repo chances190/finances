@@ -33,7 +33,7 @@ let { people, relation, onOpenPerson, onSettlePerson, onSettleCustomPerson }: Pr
       <HugeiconsIcon
         icon={PercentIcon}
         size={16}
-        class="size-3.5 text-amber-600 dark:text-amber-400"
+        class="size-3.5 text-tertiary"
         aria-label="Partially paid"
       />
     </span>

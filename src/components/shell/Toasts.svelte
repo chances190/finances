@@ -6,38 +6,38 @@ import { dismissToast, toastState } from '@/lib/stores/toast.svelte'
 
 <div
   aria-live="polite"
-  class="fixed right-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-50 flex flex-col gap-2"
+  class="fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-50 flex flex-col gap-2 lg:bottom-4"
 >
   {#each toastState.list as toast (toast.id)}
     <div
       role={toast.type === 'error' ? 'alert' : 'status'}
-      class="floating-surface flex items-center gap-1 py-1 pr-1 pl-2 text-xs text-foreground"
+      class="flex min-w-64 items-center gap-2 rounded-xl bg-inverse-surface py-1 pr-1 pl-4 text-sm text-inverse-on-surface shadow-3"
     >
       {#if toast.action}
         <button
           type="button"
-          class="flex min-h-10 min-w-0 flex-1 items-center gap-2 rounded-[3px] px-1 text-left hover:bg-muted/50"
+          class="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-full px-1 text-left transition-colors hover:bg-inverse-on-surface/10"
           aria-label={`${toast.action.label}: ${toast.message}`}
           onclick={() => {
             toast.action?.run()
             dismissToast(toast.id)
           }}
         >
-          <span class="min-w-0 flex-1">{toast.message}</span>
-          <span class="shrink-0 text-[10px] font-semibold tracking-wide text-brand uppercase">
+          <span class="min-w-0 flex-1 truncate">{toast.message}</span>
+          <span class="shrink-0 px-2 text-xs font-semibold text-inverse-primary">
             {toast.action.label}
           </span>
         </button>
       {:else}
-        <span class="min-w-0 flex-1 px-1">{toast.message}</span>
+        <span class="min-w-0 flex-1 truncate px-1">{toast.message}</span>
       {/if}
       <button
         type="button"
         onclick={() => dismissToast(toast.id)}
         aria-label="Dismiss notification"
-        class="flex size-10 shrink-0 items-center justify-center opacity-70 hover:opacity-100"
+        class="flex size-11 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-inverse-on-surface/10"
       >
-        <HugeiconsIcon icon={Cancel01Icon} size={12} class="size-3" />
+        <HugeiconsIcon icon={Cancel01Icon} size={16} class="size-4" />
       </button>
     </div>
   {/each}

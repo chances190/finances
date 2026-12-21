@@ -20,7 +20,7 @@ import { resolveCategoryHue } from '@/domain/category-colors'
 import { CHART_COLORS } from '@/domain/constants'
 import type { DisplayPaymentMethod } from '@/domain/ledger'
 import { formatAxisCurrency, formatCurrency } from '@/lib/currency'
-import { type Accent, appearance, type InkAccent } from '@/lib/stores/appearance.svelte'
+import { appearance } from '@/lib/stores/appearance.svelte'
 
 ChartJS.register(
   CategoryScale,
@@ -39,8 +39,6 @@ ChartJS.register(
 
 export interface ChartPalette {
   dark: boolean
-  accent: Accent
-  inkAccent: InkAccent
   border: string
   grid: string
   muted: string
@@ -88,6 +86,17 @@ function readVar(style: CSSStyleDeclaration, name: string, fallback: string): st
   return style.getPropertyValue(name).trim() || fallback
 }
 
+function readColor(name: string, fallback: string): string {
+  if (typeof document === 'undefined') return fallback
+  const probe = document.createElement('span')
+  probe.style.display = 'none'
+  probe.style.color = `var(${name})`
+  document.body.appendChild(probe)
+  const color = getComputedStyle(probe).color
+  probe.remove()
+  return color && color !== 'rgba(0, 0, 0, 0)' ? color : fallback
+}
+
 function withAlpha(color: string, alpha: number): string {
   const hex = color.trim().replace('#', '')
   if (!/^[0-9a-f]{3,8}$/i.test(hex)) return color
@@ -105,45 +114,41 @@ function withAlpha(color: string, alpha: number): string {
 }
 
 export function chartPalette(): ChartPalette {
-  const accent = appearance.accent
-  const inkAccent = appearance.inkAccent
   const dark = appearance.resolved === 'dark'
   const style = getComputedStyle(document.documentElement)
   const read = (name: string, fallback: string) => readVar(style, name, fallback)
-  const chart = (index: number, fallback: string) => read(`--chart-${index}`, fallback)
+  const color = (name: string, fallback: string) => readColor(name, fallback)
   const series = dark ? SERIES_DARK : CHART_COLORS
   const payment = {} as Record<DisplayPaymentMethod, string>
-  const paymentFallback = read('--muted-foreground', dark ? '#b8cbc4' : '#4c616b')
+  const paymentFallback = color('--muted-foreground', dark ? '#cac4d0' : '#49454f')
   for (const [method, variable] of Object.entries(PAYMENT_METHOD_VARS) as [
     DisplayPaymentMethod,
     string,
   ][]) {
-    payment[method] = read(variable, paymentFallback)
+    payment[method] = color(variable, paymentFallback)
   }
   return {
     dark,
-    accent,
-    inkAccent,
-    border: read('--border', dark ? 'rgba(255, 255, 255, 0.12)' : '#e5e7eb'),
-    grid: read('--chart-grid', dark ? 'rgba(255, 255, 255, 0.07)' : 'rgba(30, 60, 60, 0.08)'),
-    muted: read('--muted-foreground', dark ? '#b6c8c1' : '#5f6d68'),
-    foreground: read('--foreground', dark ? '#eceef2' : '#111827'),
-    popover: read('--popover', dark ? '#1c2724' : '#ffffff'),
-    surface: read('--card', dark ? '#1c2724' : '#ffffff'),
+    border: color('--m3c-outline-variant', dark ? '#49454f' : '#cac4d0'),
+    grid: color('--chart-grid', dark ? 'rgba(230, 225, 229, 0.08)' : 'rgba(29, 27, 32, 0.08)'),
+    muted: color('--m3c-on-surface-variant', dark ? '#cac4d0' : '#49454f'),
+    foreground: color('--m3c-on-surface', dark ? '#e6e1e5' : '#1d1b20'),
+    popover: color('--m3c-surface-container-high', dark ? '#2b2930' : '#ece6f0'),
+    surface: color('--m3c-surface-container-low', dark ? '#1d1b20' : '#f7f2fa'),
     categoryL: read('--category-l', dark ? '78%' : '55%'),
     categoryC: read('--category-c', dark ? '0.1' : '0.14'),
     series: {
-      income: read('--chart-income', series.income),
-      expense: read('--chart-expense', series.expense),
-      primary: chart(3, series.primary),
-      warning: chart(3, series.warning),
-      suggestion: chart(3, series.suggestion),
-      projection: chart(2, series.projection),
-      balance: chart(1, series.balance),
-      budgeted: read('--chart-budgeted', series.budgeted),
-      actual: chart(1, series.actual),
+      income: color('--chart-income', series.income),
+      expense: color('--chart-expense', series.expense),
+      primary: color('--chart-3', series.primary),
+      warning: color('--chart-3', series.warning),
+      suggestion: color('--chart-3', series.suggestion),
+      projection: color('--chart-2', series.projection),
+      balance: color('--chart-1', series.balance),
+      budgeted: color('--chart-budgeted', series.budgeted),
+      actual: color('--chart-1', series.actual),
     },
-    actualBar: chart(1, dark ? SERIES_DARK.actual : CHART_COLORS.actual),
+    actualBar: color('--chart-1', dark ? SERIES_DARK.actual : CHART_COLORS.actual),
     payment,
   }
 }

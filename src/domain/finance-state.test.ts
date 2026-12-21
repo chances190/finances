@@ -187,6 +187,31 @@ describe('category state transitions', () => {
     })
     expect(findCategory(merged.categories, 'Other')).toBeDefined()
   })
+
+  test('updating several movements is one undoable step', () => {
+    const first = purchase('p1', 'Food')
+    const second = purchase('p2', 'Food')
+    const initial = state({
+      movements: [first, second],
+      budgets: [],
+      categories: [{ name: 'Food', removed: false }],
+    })
+    const updated = reduceFinance(initial, {
+      type: 'UPDATE_MOVEMENTS',
+      payload: [
+        { ...first, description: 'Lunch' },
+        { ...second, description: 'Dinner' },
+      ],
+    })
+    expect(updated.movements.map((movement) => movement.description)).toEqual(['Lunch', 'Dinner'])
+    const undoId = updated.auditLog[0]?.id
+    if (!undoId) throw new Error('missing undo entry')
+    const undone = reduceFinance(updated, { type: 'UNDO', payload: undoId })
+    expect(undone.movements.map((movement) => movement.description)).toEqual([
+      'Purchase',
+      'Purchase',
+    ])
+  })
 })
 
 function categoryOf(movement: Movement): string | undefined {

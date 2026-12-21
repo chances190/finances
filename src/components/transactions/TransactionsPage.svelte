@@ -1,31 +1,53 @@
 <script lang="ts">
-import { FilterIcon, PlusSignIcon } from '@hugeicons/core-free-icons'
+import { FilterIcon } from '@hugeicons/core-free-icons'
+import iconAdd from '@ktibow/iconset-material-symbols/add'
+import iconCallSplit from '@ktibow/iconset-material-symbols/call-split'
+import iconCategory from '@ktibow/iconset-material-symbols/category'
+import iconCheckCircle from '@ktibow/iconset-material-symbols/check-circle'
+import iconClose from '@ktibow/iconset-material-symbols/close'
+import iconDelete from '@ktibow/iconset-material-symbols/delete'
+import iconMoreVert from '@ktibow/iconset-material-symbols/more-vert'
+import iconSelectAll from '@ktibow/iconset-material-symbols/select-all'
+import iconTerminal from '@ktibow/iconset-material-symbols/terminal'
+import { FAB, Icon } from 'm3-svelte'
 import { MediaQuery } from 'svelte/reactivity'
+import FieldError from '@/components/common/FieldError.svelte'
 import HugeiconsIcon from '@/components/common/Icon.svelte'
 import PageHeader from '@/components/common/PageHeader.svelte'
 import SearchInput from '@/components/common/SearchInput.svelte'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { currentYM } from '@/domain/calculations'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { MoneyInput } from '@/components/ui/money-input'
+import { SegmentedControl } from '@/components/ui/segmented-control'
+import { currentYM, splitEvenlyAcrossParticipants } from '@/domain/calculations'
 import { activeCategoryNames, visibleCategoryNames } from '@/domain/categories'
 import {
   accountForPaymentMethod,
   buildIncome,
   buildPurchase,
+  buildRefund,
   categoryOf,
+  fundingAccountOf,
+  grossPurchaseAmount,
   type IncomePaymentMethod,
   type InstallmentInfo,
   installmentInfo,
+  localYMD,
   type Movement,
   movementMonth,
   type OutstandingMovement,
   outstandingMovements,
   PAYMENT_METHODS,
   type PaymentMethod,
+  type PurchaseShare,
   type ReimbursementSummary,
+  refundableAmount,
   reimbursementSummary,
 } from '@/domain/ledger'
 import { DESKTOP_QUERY } from '@/lib/breakpoints'
+import { parseCurrency } from '@/lib/currency'
 import { navigate, replaceQuery, router, setQueryParam } from '@/lib/router.svelte'
 import { finance } from '@/lib/stores/finance.svelte'
 import { toast } from '@/lib/stores/toast.svelte'
@@ -37,6 +59,7 @@ import MovementLedger from './MovementLedger.svelte'
 import { paymentLabelOf } from './movement-display'
 import RefundDialog from './RefundDialog.svelte'
 import SmartTransactionInput from './SmartTransactionInput.svelte'
+import type { SplitMode } from './split-types'
 import TransactionFilters from './TransactionFilters.svelte'
 import TransactionForm from './TransactionForm.svelte'
 import TransactionsRail from './TransactionsRail.svelte'
@@ -52,8 +75,14 @@ let showFilters = $state(false)
 let selectedId = $state<string | null>(null)
 let detailOpen = $state(false)
 let deepLinked = $state(false)
-
-const sheetOverlay = 'sheet-overlay data-open:animate-none data-closed:animate-none'
+let selectedMovementIds = $state<Set<string>>(new Set())
+let quickAddOpen = $state(false)
+let bulkActionsOpen = $state(false)
+let bulkCategoryOpen = $state(false)
+let bulkSplitOpen = $state(false)
+let bulkSplitMode = $state<SplitMode>('none')
+let bulkSplitPeople = $state('')
+let bulkSplitCustom = $state('')
 
 const searchParams = $derived(new URLSearchParams(router.search))
 const filterSearch = $derived(searchParams.get('search') ?? '')
@@ -251,6 +280,13 @@ const hasFilters = $derived(activeFilterCount > 0 || filterSearch !== '')
 const selected = $derived(
   selectedId ? (filtered.find((movement) => movement.id === selectedId) ?? null) : null,
 )
+const selectedMovements = $derived(
+  financeState.movements.filter((movement) => selectedMovementIds.has(movement.id)),
+)
+const selectionCount = $derived(selectedMovementIds.size)
+const allVisibleSelected = $derived(
+  filtered.length > 0 && filtered.every((movement) => selectedMovementIds.has(movement.id)),
+)
 const railMonth = $derived(filterMonth === 'all' ? currentYM() : filterMonth)
 const emptyMessage = $derived(
   hasFilters
@@ -337,12 +373,30 @@ function handleSmartAdd(row: {
   toastUndo('Transaction added', auditId)
 }
 
-function handleDelete(id: string) {
-  const target = financeState.movements.find((movement) => movement.id === id)
-  if (!target) return
+function toggleSelection(movement: Movement) {
+  const next = new Set(selectedMovementIds)
+  if (next.has(movement.id)) next.delete(movement.id)
+  else next.add(movement.id)
+  selectedMovementIds = next
+}
 
-  const ids = new Set([target.id])
-  if (target.kind === 'purchase') {
+function clearSelection() {
+  selectedMovementIds = new Set()
+}
+
+function toggleSelectAll() {
+  if (allVisibleSelected) {
+    selectedMovementIds = new Set()
+    return
+  }
+  selectedMovementIds = new Set(filtered.map((movement) => movement.id))
+}
+
+function expandDeleteIds(seedIds: Iterable<string>): Set<string> {
+  const ids = new Set(seedIds)
+  for (const id of [...ids]) {
+    const target = financeState.movements.find((movement) => movement.id === id)
+    if (target?.kind !== 'purchase') continue
     const rootId =
       target.links?.find((linkedId) =>
         financeState.movements.some(
@@ -357,10 +411,188 @@ function handleDelete(id: string) {
         ids.add(movement.id)
       }
     }
-    for (const movement of financeState.movements) {
-      if (movement.links?.some((linkedId) => ids.has(linkedId))) ids.add(movement.id)
-    }
   }
+  for (const movement of financeState.movements) {
+    if (movement.links?.some((linkedId) => ids.has(linkedId))) ids.add(movement.id)
+  }
+  return ids
+}
+
+function withCategory(movement: Movement, category: string): Movement {
+  let changed = false
+  const postings = movement.postings.map((posting) => {
+    if (posting.account === 'expense' || posting.account === 'income') {
+      changed = true
+      return { ...posting, category }
+    }
+    if (posting.category) {
+      changed = true
+      return { ...posting, category }
+    }
+    return posting
+  })
+  return changed ? { ...movement, postings } : movement
+}
+
+function bulkUpdateCategory(category: string) {
+  const updates = selectedMovements
+    .map((movement) => withCategory(movement, category))
+    .filter((movement, index) => movement !== selectedMovements[index])
+  if (updates.length === 0) {
+    toast('No selected entries support a category', 'info')
+    bulkCategoryOpen = false
+    return
+  }
+  const auditId = finance.dispatchUndoable({ type: 'UPDATE_MOVEMENTS', payload: updates })
+  bulkCategoryOpen = false
+  bulkActionsOpen = false
+  clearSelection()
+  toastUndo(
+    `Updated category on ${updates.length} ${updates.length === 1 ? 'entry' : 'entries'}`,
+    auditId,
+  )
+}
+
+function splitForThem(total: number, count: number): number[] {
+  const cents = Math.round(total * 100)
+  const base = Math.floor(cents / count)
+  const remainder = cents % count
+  return Array.from({ length: count }, (_, index) => (base + (index < remainder ? 1 : 0)) / 100)
+}
+
+function bulkApplySplit() {
+  const people = bulkSplitPeople
+    .split(',')
+    .map((name) => name.trim())
+    .filter(Boolean)
+  if (bulkSplitMode !== 'none' && people.length === 0) {
+    toast('Enter at least one person', 'error')
+    return
+  }
+  const customShare = parseCurrency(bulkSplitCustom)
+  if (bulkSplitMode === 'custom' && customShare <= 0) {
+    toast('Enter a custom share', 'error')
+    return
+  }
+
+  const updates: Movement[] = []
+  for (const movement of selectedMovements) {
+    if (movement.kind !== 'purchase') continue
+    if (movement.postings.some((posting) => posting.account === 'payable')) continue
+    const account = fundingAccountOf(movement)
+    if (!account || account === 'payable') continue
+    const gross = grossPurchaseAmount(movement)
+    if (gross <= 0) continue
+
+    let shares: PurchaseShare[] = []
+    if (bulkSplitMode === 'even') {
+      const amounts = splitEvenlyAcrossParticipants(gross, people.length)
+      shares = people.map((counterparty, index) => ({ counterparty, amount: amounts[index] ?? 0 }))
+    } else if (bulkSplitMode === 'for-them') {
+      const amounts = splitForThem(gross, people.length)
+      shares = people.map((counterparty, index) => ({ counterparty, amount: amounts[index] ?? 0 }))
+    } else if (bulkSplitMode === 'custom') {
+      shares = people.map((counterparty) => ({ counterparty, amount: customShare }))
+    }
+    const shareTotal = shares.reduce((sum, share) => sum + Math.round(share.amount * 100), 0)
+    if (shareTotal > Math.round(gross * 100)) {
+      toast(`Shares exceed ${movement.description}`, 'error')
+      return
+    }
+
+    const result = buildPurchase({
+      id: movement.id,
+      date: movement.date,
+      description: movement.description,
+      amount: gross,
+      category: categoryOf(movement),
+      account,
+      shares,
+      installments: 1,
+      ...(movement.importId ? { importId: movement.importId } : {}),
+    })
+    if (!result.ok) {
+      toast(result.reason, 'error')
+      return
+    }
+    const built = result.value[0]
+    updates.push({
+      ...built,
+      ...(movement.links ? { links: movement.links } : {}),
+      ...(movement.importId ? { importId: movement.importId } : {}),
+    })
+  }
+
+  if (updates.length === 0) {
+    toast('No selected purchases can be split', 'info')
+    bulkSplitOpen = false
+    return
+  }
+  const auditId = finance.dispatchUndoable({ type: 'UPDATE_MOVEMENTS', payload: updates })
+  bulkSplitOpen = false
+  bulkActionsOpen = false
+  clearSelection()
+  toastUndo(
+    `Updated split on ${updates.length} ${updates.length === 1 ? 'entry' : 'entries'}`,
+    auditId,
+  )
+}
+
+function bulkReimburse() {
+  const existing = [...financeState.movements]
+  const refunds: Movement[] = []
+  for (const movement of selectedMovements) {
+    if (movement.kind !== 'purchase') continue
+    const available = refundableAmount(movement, existing)
+    if (available <= 0.004) continue
+    const result = buildRefund({
+      id: crypto.randomUUID(),
+      date: localYMD(),
+      description: movement.description,
+      amount: available,
+      account: fundingAccountOf(movement) ?? 'checking',
+      purchase: movement,
+      existing,
+      category: categoryOf(movement),
+    })
+    if (!result.ok) {
+      toast(result.reason, 'error')
+      return
+    }
+    refunds.push(result.value)
+    existing.push(result.value)
+  }
+  if (refunds.length === 0) {
+    toast('Nothing left to reimburse', 'info')
+    return
+  }
+  const auditId = finance.dispatchUndoable({ type: 'ADD_MOVEMENTS', payload: refunds })
+  bulkActionsOpen = false
+  clearSelection()
+  toastUndo(
+    `Reimbursed ${refunds.length} ${refunds.length === 1 ? 'purchase' : 'purchases'}`,
+    auditId,
+  )
+}
+
+function bulkDelete() {
+  const ids = expandDeleteIds(selectedMovementIds)
+  const auditId = finance.dispatchUndoable({ type: 'DELETE_MOVEMENTS', payload: [...ids] })
+  bulkActionsOpen = false
+  clearSelection()
+  detailOpen = false
+  toastUndo(
+    ids.size > 1 ? 'Selected entries and linked activity deleted' : 'Transaction deleted',
+    auditId,
+    'info',
+  )
+}
+
+function handleDelete(id: string) {
+  const target = financeState.movements.find((movement) => movement.id === id)
+  if (!target) return
+
+  const ids = expandDeleteIds([id])
   const auditId = finance.dispatchUndoable({ type: 'DELETE_MOVEMENTS', payload: [...ids] })
   toastUndo(
     ids.size > 1 ? 'Purchase and linked activity deleted' : 'Transaction deleted',
@@ -375,27 +607,62 @@ function handleDelete(id: string) {
   <PageHeader title="Transactions">
     {#snippet actions()}
       <Button
-        size="sm"
-        class="h-10 text-xs sm:h-7"
+        class="hidden lg:inline-flex"
+        variant="secondary"
         onclick={() => {
           showAddForm = true
         }}
       >
-        <HugeiconsIcon icon={PlusSignIcon} size={16} /> Add Transaction
+        <Icon icon={iconAdd} size={18} /> Add transaction
       </Button>
     {/snippet}
   </PageHeader>
 
+  {#if selectionCount > 0}
+    <div
+      class="sticky top-14 z-30 -mx-3 flex items-center gap-1 rounded-2xl bg-secondary-container px-2 py-1.5 text-on-secondary-container shadow-2 lg:-mx-4"
+    >
+      <button
+        type="button"
+        aria-label="Clear selection"
+        title="Clear selection"
+        class="inline-flex size-10 items-center justify-center rounded-full transition-colors hover:bg-on-secondary-container/10"
+        onclick={clearSelection}
+      >
+        <Icon icon={iconClose} size={22} />
+      </button>
+      <span class="min-w-0 flex-1 truncate px-1 text-sm font-semibold">
+        {selectionCount} selected
+      </span>
+      <button
+        type="button"
+        aria-label={allVisibleSelected ? 'Deselect all' : 'Select all'}
+        title={allVisibleSelected ? 'Deselect all' : 'Select all'}
+        class="inline-flex size-10 items-center justify-center rounded-full transition-colors hover:bg-on-secondary-container/10"
+        onclick={toggleSelectAll}
+      >
+        <Icon icon={iconSelectAll} size={22} />
+      </button>
+      <button
+        type="button"
+        aria-label="Bulk actions"
+        title="Bulk actions"
+        class="inline-flex size-10 items-center justify-center rounded-full transition-colors hover:bg-on-secondary-container/10"
+        onclick={() => {
+          bulkActionsOpen = true
+        }}
+      >
+        <Icon icon={iconMoreVert} size={22} />
+      </button>
+    </div>
+  {/if}
+
   <div class="tx-workspace">
     <div class="tx-workspace-main space-y-4">
-      <div class="panel tx-quick-add p-3">
-        <SmartTransactionInput onAdd={handleSmartAdd} categories={quickAddCategories} />
-      </div>
-
       <div class="space-y-1">
         <div class="tx-filter-bar">
           <SearchInput
-            class="min-w-0 flex-1"
+            class="min-w-48 flex-1"
             placeholder="Search description..."
             value={localSearch}
             oninput={(event) => {
@@ -430,7 +697,7 @@ function handleDelete(id: string) {
           {:else}
             <Button
               variant="outline"
-              class="h-10 shrink-0 rounded-[calc(var(--radius)*0.8)] text-xs font-semibold sm:h-8"
+              class="h-10 shrink-0 sm:h-9"
               onclick={() => {
                 showFilters = true
               }}
@@ -454,9 +721,10 @@ function handleDelete(id: string) {
         {reimbursementsById}
         {installmentsById}
         selectedId={selected?.id ?? null}
-        hybrid={desktop.current}
+        selectedIds={selectedMovementIds}
         {emptyMessage}
         onSelect={selectMovement}
+        onToggleSelect={toggleSelection}
       />
     </div>
 
@@ -474,25 +742,41 @@ function handleDelete(id: string) {
       onOpenDebt={openDebt}
     />
   </div>
+
+  {#if selectionCount === 0}
+    <div
+      class="fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 flex flex-col items-center gap-3 lg:bottom-6"
+    >
+      <button
+        type="button"
+        aria-label="Quick add"
+        title="Quick add"
+        class="flex size-12 items-center justify-center rounded-2xl bg-surface-container-high text-on-surface shadow-2 transition-transform active:scale-95"
+        onclick={() => {
+          quickAddOpen = true
+        }}
+      >
+        <Icon icon={iconTerminal} size={24} />
+      </button>
+      <FAB
+        icon={iconAdd}
+        size="normal"
+        color="primary-container"
+        elevation="normal"
+        aria-label="Add transaction"
+        onclick={() => {
+          showAddForm = true
+        }}
+      />
+    </div>
+  {/if}
 </div>
 
 {#if selected && detailOpen}
   <Dialog bind:open={detailOpen}>
-    <DialogContent variant="sheet" overlayClass={sheetOverlay} showCloseButton={false}>
-      <DialogHeader
-        class="flex flex-row items-center justify-between gap-0 border-b border-border px-1 pt-0.5 pb-2"
-      >
-        <DialogTitle class="text-xs font-semibold">Entry details</DialogTitle>
-        <button
-          type="button"
-          aria-label="Close entry details"
-          class="text-lg leading-none text-muted-foreground"
-          onclick={() => {
-            detailOpen = false
-          }}
-        >
-          ×
-        </button>
+    <DialogContent variant="sheet" class="overflow-visible">
+      <DialogHeader>
+        <DialogTitle>Entry details</DialogTitle>
       </DialogHeader>
       <MovementDetail
         movement={selected}
@@ -510,21 +794,9 @@ function handleDelete(id: string) {
 
 {#if showFilters}
   <Dialog bind:open={showFilters}>
-    <DialogContent variant="sheet" overlayClass={sheetOverlay} showCloseButton={false}>
-      <DialogHeader
-        class="flex flex-row items-center justify-between gap-0 border-b border-border px-1 pt-0.5 pb-2"
-      >
-        <DialogTitle class="text-xs font-semibold">Filters</DialogTitle>
-        <button
-          type="button"
-          aria-label="Close filters"
-          class="text-lg leading-none text-muted-foreground"
-          onclick={() => {
-            showFilters = false
-          }}
-        >
-          ×
-        </button>
+    <DialogContent variant="sheet">
+      <DialogHeader>
+        <DialogTitle>Filters</DialogTitle>
       </DialogHeader>
       <div class="tx-filter-sheet">
         <TransactionFilters
@@ -546,11 +818,7 @@ function handleDelete(id: string) {
           wide
         />
       </div>
-      <Button
-        variant="outline"
-        class="mt-3 w-full rounded-[calc(var(--radius)*0.8)] py-2 text-xs"
-        onclick={clearFilters}
-      >
+      <Button variant="outline" class="mt-3 w-full" onclick={clearFilters}>
         Clear all filters
       </Button>
     </DialogContent>
@@ -576,6 +844,156 @@ function handleDelete(id: string) {
       showAddForm = open
     }}
   />
+{/if}
+
+{#if quickAddOpen}
+  <Dialog bind:open={quickAddOpen}>
+    <DialogContent variant="sheet">
+      <DialogHeader>
+        <DialogTitle>Quick add</DialogTitle>
+      </DialogHeader>
+      <SmartTransactionInput
+        onAdd={(row) => {
+          handleSmartAdd(row)
+          quickAddOpen = false
+        }}
+        categories={quickAddCategories}
+      />
+    </DialogContent>
+  </Dialog>
+{/if}
+
+{#if bulkActionsOpen}
+  <Dialog bind:open={bulkActionsOpen}>
+    <DialogContent variant="sheet">
+      <DialogHeader>
+        <DialogTitle>{selectionCount} selected</DialogTitle>
+      </DialogHeader>
+      <div class="-mx-4 flex flex-col">
+        <button
+          type="button"
+          class="flex h-14 items-center gap-4 px-4 text-left text-sm font-medium transition-colors hover:bg-primary/8"
+          onclick={() => {
+            bulkActionsOpen = false
+            bulkCategoryOpen = true
+          }}
+        >
+          <Icon icon={iconCategory} size={22} class="text-muted-foreground" />
+          <span>Edit category</span>
+        </button>
+        <button
+          type="button"
+          class="flex h-14 items-center gap-4 px-4 text-left text-sm font-medium transition-colors hover:bg-primary/8"
+          onclick={() => {
+            bulkActionsOpen = false
+            bulkSplitOpen = true
+          }}
+        >
+          <Icon icon={iconCallSplit} size={22} class="text-muted-foreground" />
+          <span>Edit split / debt</span>
+        </button>
+        <button
+          type="button"
+          class="flex h-14 items-center gap-4 px-4 text-left text-sm font-medium transition-colors hover:bg-primary/8"
+          onclick={bulkReimburse}
+        >
+          <Icon icon={iconCheckCircle} size={22} class="text-muted-foreground" />
+          <span>Reimburse purchases</span>
+        </button>
+        <button
+          type="button"
+          class="flex h-14 items-center gap-4 px-4 text-left text-sm font-medium text-destructive transition-colors hover:bg-destructive/10"
+          onclick={bulkDelete}
+        >
+          <Icon icon={iconDelete} size={22} />
+          <span>Delete selected</span>
+        </button>
+      </div>
+    </DialogContent>
+  </Dialog>
+{/if}
+
+{#if bulkCategoryOpen}
+  <Dialog bind:open={bulkCategoryOpen}>
+    <DialogContent variant="sheet">
+      <DialogHeader>
+        <DialogTitle>Edit category</DialogTitle>
+      </DialogHeader>
+      <div class="-mx-4 flex max-h-[55dvh] flex-col overflow-y-auto">
+        {#each quickAddCategories as category (category)}
+          <button
+            type="button"
+            class="flex h-14 shrink-0 items-center gap-4 px-4 text-left text-sm font-medium transition-colors hover:bg-primary/8"
+            onclick={() => bulkUpdateCategory(category)}
+          >
+            <Icon icon={iconCategory} size={22} class="text-muted-foreground" />
+            <span>{category}</span>
+          </button>
+        {/each}
+      </div>
+    </DialogContent>
+  </Dialog>
+{/if}
+
+{#if bulkSplitOpen}
+  <Dialog bind:open={bulkSplitOpen}>
+    <DialogContent variant="sheet">
+      <DialogHeader>
+        <DialogTitle>Edit split / debt</DialogTitle>
+      </DialogHeader>
+      <form
+        class="space-y-4"
+        onsubmit={(event) => {
+          event.preventDefault()
+          bulkApplySplit()
+        }}
+      >
+        <SegmentedControl
+          aria-label="Bulk split mode"
+          class="w-full"
+          value={bulkSplitMode}
+          onValueChange={(value) => {
+            bulkSplitMode = value as SplitMode
+          }}
+          options={[
+            { value: 'none', label: 'Only me' },
+            { value: 'even', label: 'Evenly' },
+            { value: 'for-them', label: 'For them' },
+            { value: 'custom', label: 'Custom' },
+          ]}
+        />
+        {#if bulkSplitMode !== 'none'}
+          <div class="space-y-1">
+            <Label for="bulk-split-people">Person name(s)</Label>
+            <Input
+              id="bulk-split-people"
+              placeholder="Pai, Carol, Marcos"
+              value={bulkSplitPeople}
+              oninput={(event) => {
+                bulkSplitPeople = event.currentTarget.value
+              }}
+            />
+          </div>
+          {#if bulkSplitMode === 'custom'}
+            <div class="space-y-1">
+              <Label for="bulk-split-custom">Custom share per person (R$)</Label>
+              <MoneyInput
+                id="bulk-split-custom"
+                value={bulkSplitCustom}
+                onValueChange={(value) => {
+                  bulkSplitCustom = value
+                }}
+              />
+            </div>
+          {/if}
+          {#if bulkSplitPeople.trim() === ''}
+            <FieldError message="Enter at least one person" />
+          {/if}
+        {/if}
+        <Button type="submit" class="w-full">Apply split</Button>
+      </form>
+    </DialogContent>
+  </Dialog>
 {/if}
 
 {#if refundPurchase}

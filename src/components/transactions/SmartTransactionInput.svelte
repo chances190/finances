@@ -44,7 +44,7 @@ function attemptSubmit() {
 
 <div>
   <form
-    class="flex min-w-0 items-center gap-2"
+    class="flex min-w-0 items-center gap-2 rounded-full bg-surface-container-high py-1 pr-1 pl-4"
     onsubmit={(event) => {
       event.preventDefault()
       attemptSubmit()

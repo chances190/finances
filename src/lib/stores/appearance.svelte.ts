@@ -2,44 +2,39 @@ import { MediaQuery } from 'svelte/reactivity'
 
 export type ThemePreference = 'system' | 'light' | 'dark'
 export type ResolvedTheme = 'light' | 'dark'
-export type Accent = 'ink' | 'sage' | 'steel' | 'plum'
-export type InkAccent =
-  | 'mono'
-  | 'system'
-  | 'yellow'
-  | 'green'
-  | 'red'
-  | 'pink'
-  | 'blue'
-  | 'purple'
-  | 'orange'
+export type Seed = 'purple' | 'blue' | 'teal' | 'green' | 'yellow' | 'orange' | 'red' | 'pink'
+
+export interface SeedOption {
+  value: Seed
+  label: string
+  hex: string
+}
+
+export const SEEDS: SeedOption[] = [
+  { value: 'purple', label: 'Purple', hex: '#6750a4' },
+  { value: 'blue', label: 'Blue', hex: '#1a73e8' },
+  { value: 'teal', label: 'Teal', hex: '#006a6a' },
+  { value: 'green', label: 'Green', hex: '#2e6c2e' },
+  { value: 'yellow', label: 'Yellow', hex: '#8b6c00' },
+  { value: 'orange', label: 'Orange', hex: '#8f4c00' },
+  { value: 'red', label: 'Red', hex: '#b3261e' },
+  { value: 'pink', label: 'Pink', hex: '#984061' },
+]
 
 interface AppearanceState {
   theme: ThemePreference
-  accent: Accent
-  inkAccent: InkAccent
+  seed: Seed
 }
 
 const STORAGE_KEY = 'finances-theme'
 
 const themes: ThemePreference[] = ['system', 'light', 'dark']
-const accentOptions: Accent[] = ['ink', 'sage', 'steel', 'plum']
-const inkAccentOptions: InkAccent[] = [
-  'mono',
-  'system',
-  'yellow',
-  'green',
-  'red',
-  'pink',
-  'blue',
-  'purple',
-  'orange',
-]
+const seedOptions = SEEDS.map((option) => option.value)
+const seedHex = new Map(SEEDS.map((option) => [option.value, option.hex]))
 
 const defaults: AppearanceState = {
   theme: 'system',
-  accent: 'ink',
-  inkAccent: 'mono',
+  seed: 'purple',
 }
 
 function read(): AppearanceState {
@@ -48,8 +43,7 @@ function read(): AppearanceState {
     if (!raw || typeof raw !== 'object') return { ...defaults }
     return {
       theme: themes.includes(raw.theme) ? raw.theme : defaults.theme,
-      accent: accentOptions.includes(raw.accent) ? raw.accent : defaults.accent,
-      inkAccent: inkAccentOptions.includes(raw.inkAccent) ? raw.inkAccent : defaults.inkAccent,
+      seed: seedOptions.includes(raw.seed) ? raw.seed : defaults.seed,
     }
   } catch {
     return { ...defaults }
@@ -71,14 +65,13 @@ function write() {
 function apply() {
   const root = document.documentElement
   root.classList.toggle('dark', resolved === 'dark')
-  root.dataset.accent = saved.accent
-  root.dataset.inkAccent = saved.inkAccent
   root.style.colorScheme = resolved
+  root.style.setProperty('--m3v-source', seedHex.get(saved.seed) ?? '#6750a4')
+  root.dataset.seed = saved.seed
 
-  const background = getComputedStyle(root).getPropertyValue('--background').trim()
-  document
-    .querySelector('meta[name="theme-color"]')
-    ?.setAttribute('content', background || (resolved === 'dark' ? '#1e2427' : '#f0f2f3'))
+  const background =
+    getComputedStyle(document.body).backgroundColor || (resolved === 'dark' ? '#1c1b1f' : '#fef7ff')
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', background)
   document
     .querySelector<HTMLLinkElement>('link[rel="icon"]')
     ?.setAttribute('href', resolved === 'dark' ? '/icon-dark.svg' : '/icon.svg')
@@ -105,13 +98,8 @@ function setTheme(theme: ThemePreference) {
   write()
 }
 
-function setAccent(accent: Accent) {
-  saved.accent = accent
-  write()
-}
-
-function setInkAccent(inkAccent: InkAccent) {
-  saved.inkAccent = inkAccent
+function setSeed(seed: Seed) {
+  saved.seed = seed
   write()
 }
 
@@ -119,16 +107,12 @@ export const appearance = {
   get theme() {
     return saved.theme
   },
-  get accent() {
-    return saved.accent
-  },
-  get inkAccent() {
-    return saved.inkAccent
+  get seed() {
+    return saved.seed
   },
   get resolved() {
     return resolved
   },
   setTheme,
-  setAccent,
-  setInkAccent,
+  setSeed,
 }

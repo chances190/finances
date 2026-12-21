@@ -39,7 +39,7 @@ let {
       <Button variant="outline" onclick={() => onOpenChange(false)}>Cancel</Button>
       <Button
         variant={destructive ? 'destructive' : 'default'}
-        class={destructive ? 'bg-destructive text-white hover:bg-destructive/90' : undefined}
+        class={destructive ? 'bg-destructive text-on-error hover:bg-destructive/90' : undefined}
         onclick={() => {
           onConfirm()
           onOpenChange(false)

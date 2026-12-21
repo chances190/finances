@@ -45,8 +45,8 @@ import TrendsPage from './TrendsPage.svelte'
 
 const PACE_STATUS: Record<PaceStatus, { label: string; color: string }> = {
   'on-track': { label: 'On track', color: 'text-positive' },
-  caution: { label: 'Caution', color: 'text-amber-600 dark:text-amber-400' },
-  ahead: { label: 'Ahead of pace', color: 'text-amber-600 dark:text-amber-400' },
+  caution: { label: 'Caution', color: 'text-tertiary' },
+  ahead: { label: 'Ahead of pace', color: 'text-tertiary' },
   over: { label: 'Over budget', color: 'text-negative' },
 }
 

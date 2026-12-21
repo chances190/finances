@@ -170,37 +170,21 @@ function formatDate(date: string): string {
 
   <div class="mt-3 grid grid-cols-2 gap-2">
     {#if canEdit}
-      <Button
-        variant="outline"
-        class="rounded-[calc(var(--radius)*0.8)] py-2 text-xs font-semibold"
-        onclick={() => onEdit(movement)}
-      >
+      <Button variant="outline" class="w-full" onclick={() => onEdit(movement)}>
         Edit entry
       </Button>
     {/if}
     {#if refundable > 0.004}
-      <Button
-        variant="outline"
-        class="rounded-[calc(var(--radius)*0.8)] py-2 text-xs font-semibold"
-        onclick={() => onRefund(movement)}
-      >
-        Reimbursed
+      <Button variant="outline" class="w-full" onclick={() => onRefund(movement)}>
+        Reimburse
       </Button>
     {/if}
     {#if hasDebt}
-      <Button
-        variant="outline"
-        class="rounded-[calc(var(--radius)*0.8)] py-2 text-xs font-semibold"
-        onclick={() => onGoToDebt(movement)}
-      >
+      <Button variant="outline" class="w-full" onclick={() => onGoToDebt(movement)}>
         Go to debt
       </Button>
     {/if}
-    <Button
-      variant="outline"
-      class="rounded-[calc(var(--radius)*0.8)] py-2 text-xs font-semibold text-destructive"
-      onclick={() => onDelete(movement.id)}
-    >
+    <Button variant="destructive" class="w-full" onclick={() => onDelete(movement.id)}>
       Delete
     </Button>
   </div>

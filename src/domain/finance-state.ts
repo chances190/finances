@@ -24,6 +24,7 @@ export type FinanceAction =
   | { type: 'LOAD'; payload: FinanceData }
   | { type: 'ADD_MOVEMENTS'; payload: Movement[] }
   | { type: 'UPDATE_MOVEMENT'; payload: Movement }
+  | { type: 'UPDATE_MOVEMENTS'; payload: Movement[] }
   | { type: 'DELETE_MOVEMENT'; payload: string }
   | { type: 'DELETE_MOVEMENTS'; payload: string[] }
   | { type: 'UPSERT_BUDGET'; payload: Budget }
@@ -55,6 +56,8 @@ function describeAction(action: FinanceAction): string {
       return `Added ${action.payload.length} transaction${action.payload.length !== 1 ? 's' : ''}`
     case 'UPDATE_MOVEMENT':
       return `Updated transaction "${action.payload.description}"`
+    case 'UPDATE_MOVEMENTS':
+      return `Updated ${action.payload.length} transaction${action.payload.length !== 1 ? 's' : ''}`
     case 'DELETE_MOVEMENT':
       return 'Deleted transaction'
     case 'DELETE_MOVEMENTS':
@@ -110,6 +113,14 @@ function mutate(state: FinanceState, action: FinanceAction): FinanceState {
           movement.id === action.payload.id ? action.payload : movement,
         ),
       }
+
+    case 'UPDATE_MOVEMENTS': {
+      const updates = new Map(action.payload.map((movement) => [movement.id, movement]))
+      return {
+        ...state,
+        movements: state.movements.map((movement) => updates.get(movement.id) ?? movement),
+      }
+    }
 
     case 'DELETE_MOVEMENT':
       return {
@@ -190,6 +201,7 @@ function mutate(state: FinanceState, action: FinanceAction): FinanceState {
 const MUTATION_TYPES = new Set<FinanceAction['type']>([
   'ADD_MOVEMENTS',
   'UPDATE_MOVEMENT',
+  'UPDATE_MOVEMENTS',
   'DELETE_MOVEMENT',
   'DELETE_MOVEMENTS',
   'UPSERT_BUDGET',

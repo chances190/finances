@@ -1,5 +1,6 @@
 <script lang="ts">
-import { PlusSignIcon } from '@hugeicons/core-free-icons'
+import iconAdd from '@ktibow/iconset-material-symbols/add'
+import { FAB } from 'm3-svelte'
 import { MediaQuery } from 'svelte/reactivity'
 import ConfirmDialog from '@/components/common/ConfirmDialog.svelte'
 import EmptyState from '@/components/common/EmptyState.svelte'
@@ -83,6 +84,12 @@ function closeForm() {
   showForm = false
   editingMonth = null
   editingRange = null
+}
+
+function openNewBudget() {
+  editingMonth = null
+  editingRange = null
+  showForm = true
 }
 </script>
 
@@ -170,16 +177,7 @@ function closeForm() {
         Planned income, meal voucher, and monthly category limits.
       </p>
     </div>
-    <Button
-      class="shrink-0"
-      onclick={() => {
-        editingMonth = null
-        editingRange = null
-        showForm = true
-      }}
-    >
-      <HugeiconsIcon icon={PlusSignIcon} size={16} /> New Budget
-    </Button>
+    <Button class="hidden shrink-0 sm:inline-flex" onclick={openNewBudget}> New Budget </Button>
   </div>
 
   {#if isDesktop.current}
@@ -287,6 +285,17 @@ function closeForm() {
   {/if}
 
   <CategoriesSettings />
+
+  <div class="fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 lg:bottom-6">
+    <FAB
+      icon={iconAdd}
+      size="normal"
+      color="primary-container"
+      elevation="normal"
+      aria-label="New budget"
+      onclick={openNewBudget}
+    />
+  </div>
 </div>
 
 {#if showForm}
