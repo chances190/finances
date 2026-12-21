@@ -136,10 +136,7 @@ export function chartPalette(): ChartPalette {
   }
   return {
     dark,
-    border: color(
-      '--m3c-outline-variant',
-      dark ? 'rgba(255,255,255,0.075)' : 'rgba(24,33,31,0.075)',
-    ),
+    border: color('--hairline', dark ? 'rgba(255,255,255,0.075)' : 'rgba(24,33,31,0.075)'),
     grid: color('--chart-grid', dark ? 'rgba(233,239,236,0.10)' : 'rgba(24,33,31,0.10)'),
     muted: color('--m3c-on-surface-variant', dark ? '#a7b4af' : '#5d6a66'),
     foreground: color('--m3c-on-surface', dark ? '#e9efec' : '#18211f'),

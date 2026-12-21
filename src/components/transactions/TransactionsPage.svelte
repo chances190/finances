@@ -778,7 +778,7 @@ function handleDelete(id: string) {
         type="button"
         aria-label="Quick add"
         title="Quick add"
-        class="flex size-14 items-center justify-center rounded-[16px] bg-primary-container text-on-primary-container shadow-[0_4px_10px_rgba(16,30,26,0.09)] transition-[transform,background-color] hover:bg-primary-container/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-95"
+        class="flex size-14 items-center justify-center rounded-[16px] bg-primary-container text-on-primary-container shadow-[var(--m3-elevation-2)] transition-[transform,background-color] hover:bg-primary-container/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-95"
         onclick={() => {
           quickAddOpen = true
         }}

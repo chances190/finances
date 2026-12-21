@@ -65,10 +65,9 @@ function apply() {
   root.classList.toggle('dark', resolved === 'dark')
   root.style.colorScheme = resolved
   root.style.setProperty('--m3v-source', seedHex.get(saved.seed) ?? '#3f6c68')
-  root.dataset.seed = saved.seed
 
   const background =
-    getComputedStyle(document.body).backgroundColor || (resolved === 'dark' ? '#0f1311' : '#f7f8f6')
+    getComputedStyle(document.body).backgroundColor || (resolved === 'dark' ? '#0a0f0f' : '#f6faf9')
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', background)
   document
     .querySelector<HTMLLinkElement>('link[rel="icon"]')
