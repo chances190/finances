@@ -186,10 +186,10 @@ function deleteEditedCategory() {
       type="button"
       aria-label="New category"
       title="New category"
-      class="fab-accent flex size-14 items-center justify-center rounded-[16px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-95"
+      class="fab-accent flex size-[68px] items-center justify-center rounded-[20px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-95"
       onclick={openCreate}
     >
-      <HugeiconsIcon icon={PlusSignIcon} size={24} class="size-6" />
+      <HugeiconsIcon icon={PlusSignIcon} size={30} class="size-[30px]" />
     </button>
   </div>
 </section>

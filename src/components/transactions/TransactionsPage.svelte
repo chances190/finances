@@ -1,5 +1,6 @@
 <script lang="ts">
 import iconAdd from '@ktibow/iconset-material-symbols/add'
+import iconAddNotes from '@ktibow/iconset-material-symbols/add-notes-rounded'
 import iconCallSplit from '@ktibow/iconset-material-symbols/call-split'
 import iconCategory from '@ktibow/iconset-material-symbols/category'
 import iconCheckCircle from '@ktibow/iconset-material-symbols/check-circle'
@@ -8,7 +9,6 @@ import iconDelete from '@ktibow/iconset-material-symbols/delete'
 import iconFilter from '@ktibow/iconset-material-symbols/filter-list'
 import iconMoreVert from '@ktibow/iconset-material-symbols/more-vert'
 import iconSelectAll from '@ktibow/iconset-material-symbols/select-all'
-import iconTerminal from '@ktibow/iconset-material-symbols/terminal'
 import { Icon } from 'm3-svelte'
 import { MediaQuery } from 'svelte/reactivity'
 import FieldError from '@/components/common/FieldError.svelte'
@@ -778,23 +778,23 @@ function handleDelete(id: string) {
         type="button"
         aria-label="Quick add"
         title="Quick add"
-        class="flex size-10 items-center justify-center rounded-[12px] bg-primary-container text-on-primary-container shadow-[0_4px_10px_rgba(16,30,26,0.09)] transition-[transform,background-color] hover:bg-primary-container/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-95"
+        class="flex size-14 items-center justify-center rounded-[16px] bg-primary-container text-on-primary-container shadow-[0_4px_10px_rgba(16,30,26,0.09)] transition-[transform,background-color] hover:bg-primary-container/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-95"
         onclick={() => {
           quickAddOpen = true
         }}
       >
-        <Icon icon={iconTerminal} size={20} />
+        <Icon icon={iconAddNotes} size={24} />
       </button>
       <button
         type="button"
         aria-label="Add transaction"
         title="Add transaction"
-        class="fab-accent flex size-14 items-center justify-center rounded-[16px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-95"
+        class="fab-accent flex size-[68px] items-center justify-center rounded-[20px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-95"
         onclick={() => {
           showAddForm = true
         }}
       >
-        <Icon icon={iconAdd} size={24} />
+        <Icon icon={iconAdd} size={30} />
       </button>
     </div>
   {/if}

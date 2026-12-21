@@ -322,10 +322,10 @@ function openNewBudget() {
         type="button"
         aria-label="New budget"
         title="New budget"
-        class="fab-accent flex size-14 items-center justify-center rounded-[16px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-95"
+        class="fab-accent flex size-[68px] items-center justify-center rounded-[20px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-95"
         onclick={openNewBudget}
       >
-        <Icon icon={iconAdd} size={24} />
+        <Icon icon={iconAdd} size={30} />
       </button>
     </div>
   {:else}
