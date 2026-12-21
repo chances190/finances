@@ -37,6 +37,9 @@ import {
   WashingMachineIcon,
 } from '@hugeicons/core-free-icons'
 import type { IconSvgElement } from '@hugeicons/svelte'
+import { findCategory } from '@/domain/categories'
+import { resolveCategoryColor } from '@/domain/category-colors'
+import type { Category } from '@/domain/entities'
 
 export {
   CATEGORY_HUE_LABELS,
@@ -126,4 +129,12 @@ export function resolveCategoryIconName(category: string, stored?: string): Cate
 
 export function resolveCategoryIcon(category: string, stored?: string): IconSvgElement {
   return CATEGORY_ICONS[resolveCategoryIconName(category, stored)]
+}
+
+export function categoryIconOf(categories: readonly Category[], name: string): IconSvgElement {
+  return resolveCategoryIcon(name, findCategory(categories, name)?.icon)
+}
+
+export function categoryColorOf(categories: readonly Category[], name: string): string {
+  return resolveCategoryColor(name, findCategory(categories, name)?.color)
 }

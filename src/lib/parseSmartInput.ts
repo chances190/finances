@@ -1,6 +1,6 @@
 import type { PaymentMethod } from '@/domain/ledger'
 import { parseCurrency } from './currency'
-import { dateCompletions, matchDateAt, parsePortugueseDate } from './dates'
+import { matchDateAt, parsePortugueseDate } from './dates'
 
 export interface SmartParseResult {
   amount: number | null
@@ -22,7 +22,6 @@ interface Span {
   raw: string
 }
 
-const SUGGESTION_LIMIT = 10
 const AMOUNT_RE = /(?:R\$\s?)?\d+(?:\.\d{3})*,\d{2}/iy
 const WHITESPACE_RE = /\s/
 const MAX_REGISTRY_WORDS = 3
@@ -31,39 +30,25 @@ interface PaymentAlias {
   label: string
   method: PaymentMethod
   kind: 'income' | 'expense'
-  suggest?: boolean
 }
 
 const PAYMENT_ALIASES: PaymentAlias[] = [
   { label: 'Debit/PIX', method: 'Debit/PIX', kind: 'expense' },
-  { label: 'Debit', method: 'Debit/PIX', kind: 'expense', suggest: false },
+  { label: 'Debit', method: 'Debit/PIX', kind: 'expense' },
   { label: 'Credit', method: 'Credit', kind: 'expense' },
   { label: 'Voucher Debit', method: 'Voucher Debit', kind: 'expense' },
   { label: 'Cash', method: 'Cash', kind: 'expense' },
   { label: 'Salary', method: 'Salary', kind: 'income' },
   { label: 'Transfer', method: 'Transfer', kind: 'income' },
   { label: 'Voucher Income', method: 'Voucher Income', kind: 'income' },
-  { label: 'Voucher', method: 'Voucher Income', kind: 'income', suggest: false },
-  { label: 'Checking', method: 'Debit/PIX', kind: 'expense', suggest: false },
-  { label: 'Bank account', method: 'Debit/PIX', kind: 'expense', suggest: false },
-  { label: 'Pix', method: 'Debit/PIX', kind: 'expense', suggest: false },
-  { label: 'Credit card', method: 'Credit', kind: 'expense', suggest: false },
-  { label: 'Card', method: 'Credit', kind: 'expense', suggest: false },
+  { label: 'Voucher', method: 'Voucher Income', kind: 'income' },
+  { label: 'Checking', method: 'Debit/PIX', kind: 'expense' },
+  { label: 'Bank account', method: 'Debit/PIX', kind: 'expense' },
+  { label: 'Pix', method: 'Debit/PIX', kind: 'expense' },
+  { label: 'Credit card', method: 'Credit', kind: 'expense' },
+  { label: 'Card', method: 'Credit', kind: 'expense' },
 ]
-const PAYMENT_VALUES = PAYMENT_ALIASES.filter((alias) => alias.suggest !== false).map(
-  (alias) => alias.label,
-)
 const PAYMENT_LOOKUP = new Map(PAYMENT_ALIASES.map((alias) => [alias.label.toLowerCase(), alias]))
-
-export function detectDateMonth(text: string): string | null {
-  for (let index = 0; index < text.length; index++) {
-    const match = matchDateAt(text, index)
-    if (!match) continue
-    const iso = parsePortugueseDate(text.slice(index, match.end))
-    if (iso) return iso.slice(0, 7)
-  }
-  return null
-}
 
 function wordEnd(text: string, from: number): number {
   let index = from
@@ -135,12 +120,7 @@ function lex(text: string, categories: readonly string[]): Span[] {
   return spans
 }
 
-interface Analysis extends SmartParseResult {
-  lastSlotEnd: number
-  lastFreeEnd: number
-}
-
-function analyze(text: string, categories: readonly string[]): Analysis {
+export function parseSmartInput(text: string, categories: readonly string[]): SmartParseResult {
   const spans = lex(text, categories)
   const committed = spans.map((span) => span.slot !== null)
 
@@ -213,12 +193,6 @@ function analyze(text: string, categories: readonly string[]): Analysis {
     else if (dateSpans.length > 1) error = 'Multiple dates'
   }
 
-  const lastSlot = lastIndexOf(spans, committed)
-  const freeFlags = spans.map((_, i) => !committed[i])
-  const lastFree = lastIndexOf(spans, freeFlags)
-  const slotSpan = lastSlot >= 0 ? spans[lastSlot] : null
-  const stillTyping = slotSpan?.slot === 'date' && extendsDateForm(slotSpan.raw)
-
   return {
     amount,
     description: description.runs === 1 ? description.text : '',
@@ -227,100 +201,9 @@ function analyze(text: string, categories: readonly string[]): Analysis {
     kind,
     date,
     error,
-    lastSlotEnd: stillTyping ? (slotSpan?.start ?? 0) : (slotSpan?.end ?? 0),
-    lastFreeEnd: spans[lastFree]?.end ?? 0,
   }
-}
-
-function extendsDateForm(raw: string): boolean {
-  const form = raw.trim().toLowerCase().replace(/\s+/g, ' ')
-  return dateCompletions(form).some((completion) => completion.length > form.length)
 }
 
 function isSingleRun(description: { runs: number; text: string }): boolean {
   return description.runs <= 1 && description.text !== ''
-}
-
-function lastIndexOf(spans: Span[], keep: boolean[]): number {
-  for (let i = spans.length - 1; i >= 0; i--) {
-    if (keep[i]) return i
-  }
-  return -1
-}
-
-export function parseSmartInput(text: string, categories: readonly string[]): SmartParseResult {
-  const { amount, description, category, paymentMethod, kind, date, error } = analyze(
-    text,
-    categories,
-  )
-  return { amount, description, category, paymentMethod, kind, date, error }
-}
-
-function prefixFilter(items: readonly string[], prefix: string): string[] {
-  const needle = prefix.toLowerCase()
-  return items.filter((item) => item.toLowerCase().startsWith(needle)).slice(0, SUGGESTION_LIMIT)
-}
-
-function trailingToken(segment: string): string {
-  const trimmed = segment.trimEnd()
-  const sigil = Math.max(trimmed.lastIndexOf('#'), trimmed.lastIndexOf('@'))
-  if (sigil >= 0) return trimmed.slice(sigil)
-  return trimmed.match(/\S+$/)?.[0] ?? ''
-}
-
-function trailingDateForm(segment: string): string | null {
-  const words = segment.trim().split(/\s+/).filter(Boolean)
-  for (let start = 0; start < words.length; start++) {
-    const candidate = words.slice(start).join(' ')
-    if (dateCompletions(candidate).length > 0) return candidate
-  }
-  return null
-}
-
-export function getSuggestions(
-  text: string,
-  knownDescriptions: readonly string[],
-  categories: readonly string[],
-): string[] {
-  const state = analyze(text, categories)
-  const segment = text.slice(state.lastSlotEnd)
-  const token = trailingToken(segment)
-
-  if (token.startsWith('#')) {
-    return state.category
-      ? []
-      : prefixFilter(categories, token.slice(1)).map((value) => `#${value}`)
-  }
-  if (token.startsWith('@')) {
-    return state.paymentMethod
-      ? []
-      : prefixFilter(PAYMENT_VALUES, token.slice(1)).map((value) => `@${value}`)
-  }
-  if (token.toLowerCase().startsWith('r$')) return []
-
-  const form = trailingDateForm(segment)
-  if (form !== null) return dateCompletions(form)
-
-  if (token === '') {
-    const descriptionClosed = state.lastSlotEnd > state.lastFreeEnd
-    return descriptionClosed && !state.date ? dateCompletions('') : []
-  }
-
-  return prefixFilter(knownDescriptions, token)
-}
-
-export function acceptSuggestion(text: string, suggestion: string): string {
-  const needle = suggestion.toLowerCase()
-  let cut = text.length
-
-  for (let i = 0; i <= text.length; i++) {
-    if (i > 0 && !WHITESPACE_RE.test(text[i - 1])) continue
-    if (needle.startsWith(text.slice(i).trim().toLowerCase())) {
-      cut = i
-      break
-    }
-  }
-
-  const head = text.slice(0, cut).trimEnd()
-  return head === '' ? `${suggestion} ` : `${head} ${suggestion} `
 }

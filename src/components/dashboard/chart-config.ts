@@ -20,6 +20,7 @@ import { resolveCategoryHue } from '@/domain/category-colors'
 import { CHART_COLORS } from '@/domain/constants'
 import type { DisplayPaymentMethod } from '@/domain/ledger'
 import { formatAxisCurrency, formatCurrency } from '@/lib/currency'
+import { formatMonthShort } from '@/lib/dates'
 import { appearance } from '@/lib/stores/appearance.svelte'
 
 ChartJS.register(
@@ -37,6 +38,12 @@ ChartJS.register(
   annotationPlugin,
 )
 
+const CHART_SANS = "'Roboto', system-ui, sans-serif"
+const CHART_MONO = "'Roboto Mono', ui-monospace, monospace"
+
+ChartJS.defaults.font.family = CHART_SANS
+ChartJS.defaults.font.size = 11
+
 export interface ChartPalette {
   dark: boolean
   border: string
@@ -53,15 +60,15 @@ export interface ChartPalette {
 }
 
 const SERIES_DARK: typeof CHART_COLORS = {
-  income: '#4ade80',
-  expense: '#f87171',
-  primary: '#95d6c7',
-  warning: '#f3c777',
-  suggestion: '#a9c4b4',
-  projection: '#7fa9bb',
-  balance: '#95d6c7',
-  budgeted: '#5c6b73',
-  actual: '#95d6c7',
+  income: '#86cfa3',
+  expense: '#f0a49c',
+  primary: '#8bc9c0',
+  warning: '#e3b294',
+  suggestion: '#a7b4af',
+  projection: '#a3c4ec',
+  balance: '#8bc9c0',
+  budgeted: '#77847f',
+  actual: '#8bc9c0',
 }
 
 const PAYMENT_METHOD_VARS: Record<DisplayPaymentMethod, string> = {
@@ -120,7 +127,7 @@ export function chartPalette(): ChartPalette {
   const color = (name: string, fallback: string) => readColor(name, fallback)
   const series = dark ? SERIES_DARK : CHART_COLORS
   const payment = {} as Record<DisplayPaymentMethod, string>
-  const paymentFallback = color('--muted-foreground', dark ? '#cac4d0' : '#49454f')
+  const paymentFallback = color('--muted-foreground', dark ? '#a7b4af' : '#5d6a66')
   for (const [method, variable] of Object.entries(PAYMENT_METHOD_VARS) as [
     DisplayPaymentMethod,
     string,
@@ -129,12 +136,15 @@ export function chartPalette(): ChartPalette {
   }
   return {
     dark,
-    border: color('--m3c-outline-variant', dark ? '#49454f' : '#cac4d0'),
-    grid: color('--chart-grid', dark ? 'rgba(230, 225, 229, 0.08)' : 'rgba(29, 27, 32, 0.08)'),
-    muted: color('--m3c-on-surface-variant', dark ? '#cac4d0' : '#49454f'),
-    foreground: color('--m3c-on-surface', dark ? '#e6e1e5' : '#1d1b20'),
-    popover: color('--m3c-surface-container-high', dark ? '#2b2930' : '#ece6f0'),
-    surface: color('--m3c-surface-container-low', dark ? '#1d1b20' : '#f7f2fa'),
+    border: color(
+      '--m3c-outline-variant',
+      dark ? 'rgba(255,255,255,0.075)' : 'rgba(24,33,31,0.075)',
+    ),
+    grid: color('--chart-grid', dark ? 'rgba(233,239,236,0.10)' : 'rgba(24,33,31,0.10)'),
+    muted: color('--m3c-on-surface-variant', dark ? '#a7b4af' : '#5d6a66'),
+    foreground: color('--m3c-on-surface', dark ? '#e9efec' : '#18211f'),
+    popover: color('--m3c-surface-container-lowest', dark ? '#191f1d' : '#ffffff'),
+    surface: color('--m3c-surface-container-lowest', dark ? '#191f1d' : '#ffffff'),
     categoryL: read('--category-l', dark ? '78%' : '55%'),
     categoryC: read('--category-c', dark ? '0.1' : '0.14'),
     series: {
@@ -169,11 +179,11 @@ function baseOptions(palette: ChartPalette): ChartOptions {
         titleColor: palette.foreground,
         bodyColor: palette.foreground,
         padding: 10,
-        cornerRadius: 8,
+        cornerRadius: 10,
         boxPadding: 4,
         usePointStyle: true,
-        titleFont: { size: 11, weight: 600 },
-        bodyFont: { size: 11 },
+        titleFont: { family: CHART_SANS, size: 11, weight: 600 },
+        bodyFont: { family: CHART_MONO, size: 11, weight: 500 },
         callbacks: {
           label: (context) => {
             const parsed = context.parsed as number | { y?: number; x?: number }
@@ -195,7 +205,7 @@ function baseOptions(palette: ChartPalette): ChartOptions {
         border: { display: false },
         ticks: {
           color: palette.muted,
-          font: { size: 11, weight: 500 },
+          font: { family: CHART_MONO, size: 10.5, weight: 500 },
           maxRotation: 0,
           autoSkip: true,
           maxTicksLimit: 12,
@@ -208,7 +218,7 @@ function baseOptions(palette: ChartPalette): ChartOptions {
         border: { display: false },
         ticks: {
           color: palette.muted,
-          font: { size: 11, weight: 500 },
+          font: { family: CHART_MONO, size: 10.5, weight: 500 },
           maxTicksLimit: 5,
           callback: (value) => formatAxisCurrency(Number(value)),
         },
@@ -239,7 +249,7 @@ function withAnnotation(
               content: 'Today',
               position: 'end',
               yAdjust: 4,
-              font: { size: 9, weight: 600 },
+              font: { family: CHART_MONO, size: 9, weight: 500 },
               color: palette.muted,
             },
           },
@@ -249,12 +259,6 @@ function withAnnotation(
   }
 }
 
-function monthLabel(value: string): string {
-  return new Date(`${value.slice(0, 7)}-01T00:00:00`).toLocaleDateString('en-GB', {
-    month: 'short',
-  })
-}
-
 function barDataset(label: string, data: number[], color: string) {
   return {
     type: 'bar' as const,
@@ -262,7 +266,7 @@ function barDataset(label: string, data: number[], color: string) {
     data,
     backgroundColor: color,
     borderWidth: 0,
-    borderRadius: 3,
+    borderRadius: 4,
     borderSkipped: false,
     maxBarThickness: 28,
     categoryPercentage: 0.72,
@@ -337,19 +341,26 @@ export function buildPaceChart(
             ),
             fill: true,
             backgroundColor: withAlpha(palette.series.actual, palette.dark ? 0.12 : 0.1),
+            order: 2,
           },
-          lineDataset(
-            'Daily quota',
-            data.map((entry) => entry.reference),
-            palette.series.primary,
-            true,
-          ),
-          lineDataset(
-            'Projection',
-            data.map((entry) => entry.trend),
-            palette.series.projection,
-            [1, 3],
-          ),
+          {
+            ...lineDataset(
+              'Projection',
+              data.map((entry) => entry.trend),
+              palette.series.projection,
+              [1, 3],
+            ),
+            order: 1,
+          },
+          {
+            ...lineDataset(
+              'Daily quota',
+              data.map((entry) => entry.reference),
+              palette.series.primary,
+              true,
+            ),
+            order: 0,
+          },
         ]
 
   const options = withAnnotation(baseOptions(palette), currentDay, palette)
@@ -413,7 +424,7 @@ export function buildMonthlyChart(
 ): { data: ChartData; options: ChartOptions } {
   return {
     data: {
-      labels: data.map((entry) => monthLabel(entry.referenceMonth)),
+      labels: data.map((entry) => formatMonthShort(entry.referenceMonth)),
       datasets: [
         barDataset(
           'Income',
@@ -446,7 +457,7 @@ export function buildCategoryTrends(
 ): { data: ChartData; options: ChartOptions } {
   return {
     data: {
-      labels: data.map((entry) => monthLabel(entry.month)),
+      labels: data.map((entry) => formatMonthShort(entry.month)),
       datasets: series.map(({ name, color }) => ({
         ...lineDataset(
           name,
@@ -470,7 +481,7 @@ export function buildCommitmentsChart(
   const options = baseOptions(palette)
   return {
     data: {
-      labels: data.map((entry) => monthLabel(entry.referenceMonth)),
+      labels: data.map((entry) => formatMonthShort(entry.referenceMonth)),
       datasets: [
         barDataset(
           'Total',

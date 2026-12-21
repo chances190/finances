@@ -11,7 +11,7 @@ import { dismissToast, toastState } from '@/lib/stores/toast.svelte'
   {#each toastState.list as toast (toast.id)}
     <div
       role={toast.type === 'error' ? 'alert' : 'status'}
-      class="flex min-w-64 items-center gap-2 rounded-xl bg-inverse-surface py-1 pr-1 pl-4 text-sm text-inverse-on-surface shadow-3"
+      class="flex min-w-64 items-center gap-2 rounded-[14px] bg-inverse-surface py-1 pr-1 pl-4 text-sm text-inverse-on-surface shadow-[0_10px_28px_rgba(8,18,14,0.18)]"
     >
       {#if toast.action}
         <button

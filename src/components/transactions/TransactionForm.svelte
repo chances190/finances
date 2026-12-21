@@ -40,6 +40,7 @@ import {
 import { addCurrency, formatCurrency, formatPlainCurrency, parseCurrency } from '@/lib/currency'
 import { type FinanceAction, finance } from '@/lib/stores/finance.svelte'
 import { toastUndo } from '@/lib/undo-toast'
+import { createUnsavedGuard } from '@/lib/unsaved-changes.svelte'
 
 interface FormState {
   type: 'Expense' | 'Income'
@@ -173,7 +174,6 @@ let splitMode = $state<SplitMode>(
 )
 let showCsvImport = $state(false)
 let error = $state<string | null>(null)
-let confirmDiscard = $state(false)
 
 const draftSignature = (): string =>
   JSON.stringify({
@@ -181,16 +181,7 @@ const draftSignature = (): string =>
     splitMode,
     people: splitMode === 'none' ? [] : splitPeople.map((person) => [person.name, person.amount]),
   })
-const baseline = untrack(draftSignature)
-const dirty = $derived(draftSignature() !== baseline)
-
-function requestOpenChange(next: boolean) {
-  if (next || !dirty) {
-    onOpenChange(next)
-    return
-  }
-  confirmDiscard = true
-}
+const guard = createUnsavedGuard((open) => onOpenChange(open), draftSignature)
 
 const isGroupedInstallment = $derived(editGroup.length > 1)
 
@@ -421,7 +412,7 @@ function commit(movements: Movement[]) {
 }
 </script>
 
-<Dialog {open} onOpenChange={requestOpenChange}>
+<Dialog {open} onOpenChange={guard.requestOpenChange}>
   <DialogContent class="form-surface sm:max-h-[calc(100dvh-2rem)] sm:overflow-y-auto lg:max-w-md">
     <DialogHeader>
       <DialogTitle>
@@ -678,7 +669,7 @@ function commit(movements: Movement[]) {
           <HugeiconsIcon icon={Delete02Icon} size={16} /> Delete
         </Button>
       {/if}
-      <Button variant="outline" onclick={() => requestOpenChange(false)}>Cancel</Button>
+      <Button variant="outline" onclick={() => guard.requestOpenChange(false)}>Cancel</Button>
       <Button onclick={handleSave} disabled={!canSubmit}>
         {editMovement ? 'Update' : 'Add'}
       </Button>
@@ -687,9 +678,9 @@ function commit(movements: Movement[]) {
 </Dialog>
 
 <ConfirmDialog
-  open={confirmDiscard}
+  open={guard.confirmOpen}
   onOpenChange={(value) => {
-    confirmDiscard = value
+    guard.confirmOpen = value
   }}
   title="Discard changes?"
   message="This transaction has unsaved edits. Closing now loses them."

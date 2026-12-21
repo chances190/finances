@@ -1,5 +1,3 @@
-const SUGGESTION_LIMIT = 10
-
 const WEEKDAY_FULL = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado']
 const WEEKDAY_FEIRA = [
   'segunda-feira',
@@ -54,7 +52,6 @@ const MONTH_ABBR = [
 const MONTHS_WITH_ABBR = [...MONTH_FULL, 'marco', ...MONTH_ABBR]
 
 const STANDALONE_KEYWORDS = ['hoje', 'ontem', 'anteontem', 'amanhã', 'amanha']
-const MULTIWORD_KEYWORDS = ['depois de amanhã', 'depois de amanha']
 
 const WEEKDAY_INDEX: Record<string, number> = {}
 WEEKDAY_FULL.forEach((name, index) => {
@@ -245,149 +242,32 @@ export function parsePortugueseDate(text: string): string | null {
   return null
 }
 
-function namedForms(): string[] {
-  const forms: string[] = [
-    ...WEEKDAY_FULL,
-    ...WEEKDAY_FEIRA,
-    ...WEEKDAY_ABBR,
-    ...MULTIWORD_KEYWORDS,
-  ]
-  for (const day of [...WEEKDAY_FULL, ...WEEKDAY_ABBR]) {
-    forms.push(
-      `${day} passada`,
-      `${day} atrasada`,
-      `${day} retrasada`,
-      `${day} que vem`,
-      `próxima ${day}`,
-      `última ${day}`,
-      `esta ${day}`,
-    )
-  }
-  return forms
-}
-
-const NAMED_FORMS = namedForms()
-const ALL_FORMS = [...STANDALONE_KEYWORDS, 'depois de amanhã', ...NAMED_FORMS]
-
-function isStandaloneKeywordPrefix(form: string): boolean {
-  const needle = normalize(form)
-  return needle !== '' && STANDALONE_KEYWORDS.some((keyword) => keyword.startsWith(needle))
-}
-
-function isCompleteMonth(value: string): boolean {
-  return MONTHS_WITH_ABBR.includes(value)
-}
-
-function orderMonths(partial: string): string[] {
-  const offset = new Date().getMonth()
-  const out: string[] = []
-  for (let step = 0; step < 12; step++) {
-    const index = (offset + step) % 12
-    const full = MONTH_FULL[index]
-    const abbr = MONTH_ABBR[index]
-    if (full.startsWith(partial) && full.length > partial.length) out.push(full)
-    if (partial !== '' && abbr.startsWith(partial) && abbr.length > partial.length) out.push(abbr)
-  }
-  return out
-}
-
-function orderMonthNumbers(partial: string): string[] {
-  const offset = new Date().getMonth()
-  const out: string[] = []
-  for (let step = 0; step < 12; step++) {
-    const month = ((offset + step) % 12) + 1
-    const padded = String(month).padStart(2, '0')
-    if (padded.startsWith(partial)) out.push(padded)
-  }
-  return out
-}
-
-function orderDays(partial: string): string[] {
-  const start = new Date().getDate()
-  const out: string[] = []
-  for (let step = 0; step < 31; step++) {
-    const day = String(((start - 1 + step) % 31) + 1).padStart(2, '0')
-    if (day.startsWith(partial)) out.push(day)
-  }
-  return out
-}
-
-function yearForms(prefix: string, partial: string, separator = ' de '): string[] {
-  const current = new Date().getFullYear()
-  const out: string[] = []
-  for (let year = current; year <= current + 5 && out.length < SUGGESTION_LIMIT; year++) {
-    if (String(year).startsWith(partial)) out.push(`${prefix}${separator}${year}`)
-  }
-  return out
-}
-
-function numericCompletions(form: string): string[] {
-  const iso = form.match(/^(\d{4})-(\d{1,2})-(\d*)$/)
-  if (iso) {
-    const [, year, month, tail] = iso
-    return orderDays(tail).map((day) => `${year}-${month}-${day}`)
-  }
-
-  const isoMonth = form.match(/^(\d{4})-(\d*)$/)
-  if (isoMonth) {
-    const [, year, tail] = isoMonth
-    return orderMonthNumbers(tail).map((month) => `${year}-${month}`)
-  }
-
-  const slashYear = form.match(/^(\d{1,2})\/(\d{1,2})\/(\d*)$/)
-  if (slashYear) {
-    const [, day, month, year] = slashYear
-    return yearForms(`${day}/${month}`, year, '/')
-  }
-
-  const slashMonth = form.match(/^(\d{1,2})\/(\d*)$/)
-  if (slashMonth) {
-    const [, day, month] = slashMonth
-    return orderMonthNumbers(month).map((value) => `${day}/${value}`)
-  }
-
-  if (/^\d{1,2} de$/.test(form)) {
-    const [day] = form.split(' ')
-    return orderMonths('').map((month) => `${day} de ${month}`)
-  }
-
-  const withYearParticle = form.match(/^(\d{1,2}) (de )?(\p{L}+) de\s*(\d*)$/u)
-  if (withYearParticle) {
-    const [, day, separator, month, year] = withYearParticle
-    if (!isCompleteMonth(month) && orderMonths(month).length === 0) return []
-    return yearForms(`${day} ${separator ?? ''}${month}`, year, ' de ')
-  }
-
-  const bareYear = form.match(/^(\d{1,2}) (de )?(\p{L}+) (\d+)$/u)
-  if (bareYear) {
-    const [, day, separator, month, year] = bareYear
-    if (!isCompleteMonth(month) && orderMonths(month).length === 0) return []
-    return yearForms(`${day} ${separator ?? ''}${month}`, year, ' ')
-  }
-
-  const withMonth = form.match(/^(\d{1,2}) (de )?(\p{L}+)$/u)
-  if (withMonth) {
-    const [, day, separator, month] = withMonth
-    const prefix = `${day} ${separator ?? ''}`
-    if (isCompleteMonth(month)) {
-      return yearForms(`${prefix}${month}`, '', separator ? ' de ' : ' ')
-    }
-    return orderMonths(month).map((name) => `${prefix}${name}`)
-  }
-
-  return []
-}
-
-export function dateCompletions(form: string): string[] {
-  const needle = normalize(form)
-  if (needle === '') return ALL_FORMS.slice(0, SUGGESTION_LIMIT)
-  if (isStandaloneKeywordPrefix(needle)) return []
-  return [
-    ...numericCompletions(needle),
-    ...NAMED_FORMS.filter((name) => name.startsWith(needle)),
-  ].slice(0, SUGGESTION_LIMIT)
-}
-
 function normalize(form: string): string {
   return form.trim().toLowerCase().replace(/\s+/g, ' ')
+}
+
+export function formatMonthLabel(referenceMonth?: string): string {
+  const date = referenceMonth ? new Date(`${referenceMonth}-01T00:00:00`) : new Date()
+  return date.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })
+}
+
+export function formatMonthName(referenceMonth: string): string {
+  return new Date(`${referenceMonth}-01T00:00:00`).toLocaleDateString('en-GB', {
+    month: 'long',
+  })
+}
+
+export function formatMonthShort(referenceMonth: string): string {
+  return new Date(`${referenceMonth.slice(0, 7)}-01T00:00:00`).toLocaleDateString('en-GB', {
+    month: 'short',
+  })
+}
+
+export function formatFullDate(date: string): string {
+  return new Date(`${date}T00:00:00`).toLocaleDateString('en-GB', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  })
 }

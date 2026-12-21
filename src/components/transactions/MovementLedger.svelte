@@ -137,7 +137,7 @@ $effect(() => {
       estimateSize: (index) => {
         const group = list[index]
         const rows = group?.items.length ?? 1
-        return 34 + rows * 68
+        return 38 + rows * 64
       },
       overscan: 8,
       getItemKey: (index) => list[index]?.date ?? index,
@@ -171,23 +171,27 @@ let longPressStart: { x: number; y: number } | null = null
 let suppressClick = false
 
 function startLongPress(event: PointerEvent, movement: Movement) {
-  if (event.pointerType === 'mouse') return
+  if (event.pointerType === 'mouse' && event.button !== 0) return
+  clearLongPress()
+  suppressClick = false
   longPressStart = { x: event.clientX, y: event.clientY }
+  if (event.pointerType === 'mouse') {
+    ;(event.currentTarget as HTMLButtonElement).setPointerCapture?.(event.pointerId)
+  }
   longPressTimer = setTimeout(() => {
     longPressTimer = null
     suppressClick = true
     onToggleSelect(movement)
-    setTimeout(() => {
+    window.setTimeout(() => {
       suppressClick = false
-    }, 100)
+    }, 350)
   }, 450)
 }
 
 function moveLongPress(event: PointerEvent) {
   if (!longPressTimer || !longPressStart) return
   if (Math.hypot(event.clientX - longPressStart.x, event.clientY - longPressStart.y) > 10) {
-    clearTimeout(longPressTimer)
-    longPressTimer = null
+    clearLongPress()
   }
 }
 
@@ -196,6 +200,10 @@ function clearLongPress() {
     clearTimeout(longPressTimer)
     longPressTimer = null
   }
+}
+
+function handleLongPressMenu(event: MouseEvent) {
+  if (suppressClick || longPressTimer) event.preventDefault()
 }
 
 function openMovement(movement: Movement) {
@@ -219,13 +227,15 @@ function openMovement(movement: Movement) {
         <div
           data-index={virtualRow.index}
           {@attach measureRow}
-          class="absolute top-0 left-0 w-full pb-3"
+          class="absolute top-0 left-0 w-full pb-[18px]"
           style="transform: translateY({virtualRow.start - scrollMargin}px);"
         >
-          <div class="flex items-center justify-between px-3 py-1.5 text-xs text-muted-foreground">
-            <span class="font-medium text-foreground">{formatMovementDate(group.date)}</span>
+          <div
+            class="flex items-center justify-between px-1 pb-1.5 text-[10.5px] font-medium uppercase tracking-[0.045em] text-muted-foreground"
+          >
+            <span>{formatMovementDate(group.date)}</span>
             {#if group.total !== 0}
-              <span class="font-mono font-semibold {totalClass(group.total)}">
+              <span class="tabular-nums {totalClass(group.total)}">
                 {sign(group.total)}{formatCurrency(Math.abs(group.total))}
               </span>
             {/if}
@@ -245,15 +255,15 @@ function openMovement(movement: Movement) {
               {@const selectionMode = selectedIds.size > 0}
               <div
                 class={cn(
-                  'flex items-center gap-1 pr-3 transition-colors last:border-b-0 [&:not(:last-child)]:border-b [&:not(:last-child)]:border-border',
-                  selected ? 'bg-secondary-container/60' : 'hover:bg-primary/8',
-                  isFuture(movement) && 'opacity-60',
+                  'ledger-entry relative flex items-center transition-colors',
+                  selected ? 'bg-secondary-container/60' : 'hover:bg-primary/5',
+                  isFuture(movement) && 'opacity-50',
                   selectedId === movement.id && !selectionMode && 'bg-secondary-container/40',
                 )}
               >
                 <button
                   type="button"
-                  class="flex size-12 shrink-0 items-center justify-center rounded-full"
+                  class="ml-3.5 flex size-10 shrink-0 items-center justify-center rounded-full"
                   aria-label={selected
                     ? `Deselect ${movement.description}`
                     : `Select ${movement.description}`}
@@ -267,7 +277,7 @@ function openMovement(movement: Movement) {
                   {#if selectionMode}
                     <span
                       class={cn(
-                        'flex size-5 items-center justify-center rounded-full border-2 transition-colors',
+                        'flex size-[22px] items-center justify-center rounded-full border-[1.5px] transition-colors',
                         selected
                           ? 'border-primary bg-primary text-primary-foreground'
                           : 'border-outline text-transparent',
@@ -277,11 +287,11 @@ function openMovement(movement: Movement) {
                     </span>
                   {:else}
                     <span
-                      class="category-icon flex size-10 items-center justify-center rounded-full"
+                      class="category-icon flex size-10 items-center justify-center rounded-[9px]"
                       style={iconColor ? `--category-color: ${iconColor}` : undefined}
                     >
                       {#key IconSvg}
-                        <HugeiconsIcon icon={IconSvg} size={18} class="size-[18px]" />
+                        <HugeiconsIcon icon={IconSvg} size={20} class="size-5" />
                       {/key}
                     </span>
                   {/if}
@@ -289,13 +299,13 @@ function openMovement(movement: Movement) {
 
                 <button
                   type="button"
-                  class="flex min-w-0 flex-1 items-center gap-3 rounded-xl py-2.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  class="flex min-w-0 flex-1 touch-pan-y items-center gap-2.5 py-3 pr-3.5 pl-2.5 text-left outline-none select-none focus-visible:ring-2 focus-visible:ring-ring [-webkit-touch-callout:none]"
                   onclick={() => openMovement(movement)}
                   onpointerdown={(event) => startLongPress(event, movement)}
                   onpointermove={moveLongPress}
                   onpointerup={clearLongPress}
                   onpointercancel={clearLongPress}
-                  onpointerleave={clearLongPress}
+                  oncontextmenu={handleLongPressMenu}
                 >
                   <span class="min-w-0 flex-1">
                     <span class="flex min-w-0 items-center gap-1.5">
@@ -303,13 +313,13 @@ function openMovement(movement: Movement) {
                         {movement.description}
                       </span>
                       {#if kindLabelOf(movement)}
-                        <Badge variant="outline" class="shrink-0 text-[10px]">
+                        <Badge variant="outline" class="shrink-0 text-[9.5px]">
                           {kindLabelOf(movement)}
                         </Badge>
                       {/if}
                     </span>
                     <span
-                      class="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 text-[12.5px] text-muted-foreground"
+                      class="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 text-[12px] text-muted-foreground"
                     >
                       {#if category}
                         <span
@@ -329,7 +339,7 @@ function openMovement(movement: Movement) {
                     </span>
                     {#if detail || reimbursement}
                       <span
-                        class="mt-1 flex min-w-0 flex-wrap items-center gap-1.5 text-xs text-muted-foreground"
+                        class="mt-1 flex min-w-0 flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground"
                       >
                         {#if detail}
                           <span class="min-w-0 truncate">{detail}</span>
@@ -339,7 +349,11 @@ function openMovement(movement: Movement) {
                       </span>
                     {/if}
                   </span>
-                  <span class="shrink-0 font-mono text-[15px] font-medium {amountClass(movement)}">
+                  <span
+                    class="shrink-0 font-mono text-[14.5px] font-medium tracking-[-0.01em] tabular-nums {amountClass(
+                      movement,
+                    )}"
+                  >
                     {movement.kind === 'income' ? '+' : ''}{formatCurrency(displayAmount(movement))}
                   </span>
                 </button>

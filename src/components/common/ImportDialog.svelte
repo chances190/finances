@@ -25,6 +25,7 @@ import { importCSV } from '@/data/exchange/csv'
 import { importOFX } from '@/data/exchange/ofx'
 import {
   buildImportCommit,
+  type ImportCommit,
   type ImportPlan,
   isBlocked,
   planImport,
@@ -204,20 +205,14 @@ async function handleFiles(files: File[]) {
   }
 }
 
-function handleImport() {
-  if (!preview) return
-  const commit = preview.fullBackup
-    ? null
-    : buildImportCommit(preview.plans, financeState.movements)
-  if (commit && commit.unresolved > 0) return
-
+function applyImport(current: PreviewData, commit: ImportCommit | null) {
   if (!commit) {
     finance.dispatch({
       type: 'IMPORT',
       payload: {
-        movements: preview.movements,
-        budgets: preview.budgets,
-        categories: preview.categories,
+        movements: current.movements,
+        budgets: current.budgets,
+        categories: current.categories,
       },
     })
   } else {
@@ -227,7 +222,7 @@ function handleImport() {
     for (const movement of commit.updates) {
       finance.dispatch({ type: 'UPDATE_MOVEMENT', payload: movement })
     }
-    for (const budget of preview.budgets) {
+    for (const budget of current.budgets) {
       finance.dispatch({ type: 'UPSERT_BUDGET', payload: budget })
     }
   }
@@ -243,8 +238,11 @@ function requestImport() {
     return
   }
   const commit = buildImportCommit(preview.plans, financeState.movements)
-  if (commit.unresolved > 0) return
-  handleImport()
+  if (commit.unresolved === 0) applyImport(preview, commit)
+}
+
+function confirmBackupImport() {
+  if (preview?.fullBackup) applyImport(preview, null)
 }
 
 function updatePlan(movementId: string, patch: Partial<ImportPlan>) {
@@ -271,6 +269,45 @@ const matched = $derived(
   {/if}
 {/snippet}
 
+{#snippet previewCard(movement: Movement, plan?: ImportPlan)}
+  <div
+    class={plan
+      ? `space-y-2 rounded-[10px] border p-2 ${
+          isBlocked(plan) ? 'border-destructive/50 bg-destructive/5' : 'border-border'
+        }`
+      : 'panel-inset p-2'}
+  >
+    <div class="flex justify-between gap-2">
+      <span class="min-w-0 {plan ? 'break-words' : 'truncate'} text-sm font-medium">
+        {movement.description}
+      </span>
+      <span class="shrink-0 font-mono text-sm">{formatCurrency(movementTotal(movement))}</span>
+    </div>
+    <p class="text-xs text-muted-foreground {plan ? '' : 'mt-1'}">
+      {movement.date} · {previewKind(movement)} ·
+      {previewPayment(movement)}{categoryOf(movement) ? ` · ${categoryOf(movement)}` : ''}
+    </p>
+    {#if plan}
+      {@render planAction(plan)}
+    {/if}
+  </div>
+{/snippet}
+
+{#snippet previewRow(movement: Movement, plan?: ImportPlan)}
+  <TableRow class={plan && isBlocked(plan) ? 'bg-destructive/5' : undefined}>
+    <TableCell class="text-muted-foreground">{movement.date}</TableCell>
+    <TableCell class="max-w-40 truncate">{movement.description}</TableCell>
+    <TableCell>{previewKind(movement)}</TableCell>
+    <TableCell>{previewPayment(movement)}</TableCell>
+    <TableCell class="text-right font-mono">
+      {formatCurrency(movementTotal(movement))}
+    </TableCell>
+    {#if plan}
+      <TableCell>{@render planAction(plan)}</TableCell>
+    {/if}
+  </TableRow>
+{/snippet}
+
 <Dialog {open} {onOpenChange}>
   <DialogContent
     class="form-surface grid grid-rows-[auto_minmax(0,1fr)] sm:max-h-[calc(100svh-2rem)] sm:overflow-hidden lg:max-w-2xl"
@@ -293,7 +330,7 @@ const matched = $derived(
             event.preventDefault()
             handleFiles(Array.from(event.dataTransfer?.files ?? []))
           }}
-          class="w-full cursor-pointer space-y-3 rounded-xl border-2 border-dashed border-border p-6 text-center transition-colors hover:bg-muted/50 sm:p-8"
+          class="w-full cursor-pointer space-y-3 rounded-[14px] border-2 border-dashed border-border p-6 text-center transition-colors hover:bg-primary/5 sm:p-8"
           onclick={() => fileInput?.click()}
         >
           <div class="flex justify-center gap-2 text-muted-foreground">
@@ -358,7 +395,9 @@ const matched = $derived(
               : ''}
           </p>
           {#if preview.skipped.entries.length > 0}
-            <div class="max-h-24 space-y-0.5 overflow-y-auto bg-muted/50 p-2 text-xs">
+            <div
+              class="max-h-24 space-y-0.5 overflow-y-auto rounded-[10px] bg-surface-container-high p-2.5 text-xs"
+            >
               {#each preview.skipped.entries as entry, index (index)}
                 <div class="text-muted-foreground">
                   <span class="font-medium">{entry.label}:</span> {entry.reason}
@@ -369,45 +408,11 @@ const matched = $derived(
           <div class="max-h-[60svh] space-y-2 overflow-y-auto sm:hidden">
             {#if preview.fullBackup}
               {#each preview.movements.slice(0, 50) as movement (movement.id)}
-                <div class="panel-inset p-2">
-                  <div class="flex justify-between gap-2">
-                    <span class="min-w-0 truncate text-sm font-medium">{movement.description}</span>
-                    <span class="shrink-0 font-mono text-sm">
-                      {formatCurrency(movementTotal(movement))}
-                    </span>
-                  </div>
-                  <p class="mt-1 text-xs text-muted-foreground">
-                    {movement.date} · {previewKind(movement)} ·
-                    {previewPayment(movement)}{categoryOf(movement)
-                      ? ` · ${categoryOf(movement)}`
-                      : ''}
-                  </p>
-                </div>
+                {@render previewCard(movement)}
               {/each}
             {:else}
               {#each preview.plans as plan (plan.movement.id)}
-                {@const movement = plan.movement}
-                <div
-                  class="space-y-2 rounded-lg border p-2 {isBlocked(plan)
-                    ? 'border-destructive/50 bg-destructive/5'
-                    : 'border-border'}"
-                >
-                  <div class="flex justify-between gap-2">
-                    <span class="min-w-0 break-words text-sm font-medium">
-                      {movement.description}
-                    </span>
-                    <span class="shrink-0 font-mono text-sm">
-                      {formatCurrency(movementTotal(movement))}
-                    </span>
-                  </div>
-                  <p class="text-xs text-muted-foreground">
-                    {movement.date} · {MOVEMENT_KIND_LABELS[movement.kind]} ·
-                    {previewPayment(movement)}{categoryOf(movement)
-                      ? ` · ${categoryOf(movement)}`
-                      : ''}
-                  </p>
-                  {@render planAction(plan)}
-                </div>
+                {@render previewCard(plan.movement, plan)}
               {/each}
             {/if}
             {#if preview.fullBackup && preview.movements.length > 50}
@@ -416,7 +421,7 @@ const matched = $derived(
               </p>
             {/if}
           </div>
-          <div class="hidden max-h-64 overflow-y-auto rounded-2xl bg-card sm:block">
+          <div class="hidden max-h-64 overflow-y-auto rounded-[14px] bg-card sm:block">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -433,29 +438,11 @@ const matched = $derived(
               <TableBody>
                 {#if preview.fullBackup}
                   {#each preview.movements.slice(0, 50) as movement (movement.id)}
-                    <TableRow>
-                      <TableCell class="text-muted-foreground">{movement.date}</TableCell>
-                      <TableCell class="max-w-40 truncate">{movement.description}</TableCell>
-                      <TableCell>{previewKind(movement)}</TableCell>
-                      <TableCell>{previewPayment(movement)}</TableCell>
-                      <TableCell class="text-right font-mono">
-                        {formatCurrency(movementTotal(movement))}
-                      </TableCell>
-                    </TableRow>
+                    {@render previewRow(movement)}
                   {/each}
                 {:else}
                   {#each preview.plans as plan (plan.movement.id)}
-                    {@const movement = plan.movement}
-                    <TableRow class={isBlocked(plan) ? 'bg-destructive/5' : undefined}>
-                      <TableCell class="text-muted-foreground">{movement.date}</TableCell>
-                      <TableCell class="max-w-40 truncate">{movement.description}</TableCell>
-                      <TableCell>{previewKind(movement)}</TableCell>
-                      <TableCell>{previewPayment(movement)}</TableCell>
-                      <TableCell class="text-right font-mono">
-                        {formatCurrency(movementTotal(movement))}
-                      </TableCell>
-                      <TableCell>{@render planAction(plan)}</TableCell>
-                    </TableRow>
+                    {@render previewRow(plan.movement, plan)}
                   {/each}
                 {/if}
                 {#if preview.fullBackup && preview.movements.length > 50}
@@ -504,5 +491,5 @@ const matched = $derived(
   message="Importing a backup replaces every current movement and budget. This cannot be undone with Ctrl+Z."
   confirmLabel="Replace data"
   destructive
-  onConfirm={handleImport}
+  onConfirm={confirmBackupImport}
 />

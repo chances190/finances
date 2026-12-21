@@ -45,7 +45,7 @@ let {
 
 <Select type="single" value={filterType} onValueChange={(value) => updateParam('type', value)}>
   <SelectTrigger
-    class={wide ? 'h-10 w-full text-sm sm:h-8 sm:text-xs' : 'h-8 w-24 text-xs'}
+    class={wide ? 'h-10 w-full text-[13px] sm:h-9' : 'h-9 w-24 text-xs'}
     aria-label="Filter by type"
   >
     {filterType === 'all' ? 'All types' : filterType}
@@ -62,7 +62,7 @@ let {
 
 <Select type="single" value={filterMonth} onValueChange={(value) => updateParam('month', value)}>
   <SelectTrigger
-    class={wide ? 'h-10 w-full text-sm sm:h-8 sm:text-xs' : 'h-8 w-28 text-xs'}
+    class={wide ? 'h-10 w-full text-[13px] sm:h-9' : 'h-9 w-28 text-xs'}
     aria-label="Filter by month"
   >
     {filterMonth === 'all' ? 'All months' : filterMonth}
@@ -133,15 +133,17 @@ let {
 
 {#if wide}
   <div class="w-full space-y-1.5">
-    <p class="text-xs text-muted-foreground">Activity</p>
+    <p class="text-[10.5px] font-medium tracking-[0.045em] text-muted-foreground uppercase">
+      Activity
+    </p>
     <div class="flex flex-wrap gap-1.5">
       <button
         type="button"
         aria-pressed={showReimbursements}
         onclick={onToggleReimbursements}
         class={showReimbursements
-          ? 'rounded-full border-0 bg-secondary-container px-3 py-1.5 text-xs font-semibold text-on-secondary-container'
-          : 'rounded-full border-0 bg-surface-container-high px-3 py-1.5 text-xs font-medium text-muted-foreground hover:bg-primary/8 hover:text-foreground'}
+          ? 'inline-flex h-[34px] items-center rounded-[8px] border-0 bg-secondary-container px-3 text-[12px] font-medium text-on-secondary-container'
+          : 'inline-flex h-[34px] items-center rounded-[8px] border-0 bg-surface-container-high px-3 text-[12px] font-medium text-muted-foreground hover:bg-primary/8 hover:text-foreground'}
       >
         Show reimbursements
       </button>
@@ -150,8 +152,8 @@ let {
         aria-pressed={showSettlements}
         onclick={onToggleSettlements}
         class={showSettlements
-          ? 'rounded-full border-0 bg-secondary-container px-3 py-1.5 text-xs font-semibold text-on-secondary-container'
-          : 'rounded-full border-0 bg-surface-container-high px-3 py-1.5 text-xs font-medium text-muted-foreground hover:bg-primary/8 hover:text-foreground'}
+          ? 'inline-flex h-[34px] items-center rounded-[8px] border-0 bg-secondary-container px-3 text-[12px] font-medium text-on-secondary-container'
+          : 'inline-flex h-[34px] items-center rounded-[8px] border-0 bg-surface-container-high px-3 text-[12px] font-medium text-muted-foreground hover:bg-primary/8 hover:text-foreground'}
       >
         Show settlements
       </button>
@@ -160,7 +162,7 @@ let {
 {:else}
   <label
     for="show-reimbursements"
-    class="flex h-8 shrink-0 cursor-pointer items-center gap-2 text-xs text-muted-foreground"
+    class="flex h-9 shrink-0 cursor-pointer items-center gap-2 text-xs text-muted-foreground"
   >
     <Checkbox
       id="show-reimbursements"
@@ -171,7 +173,7 @@ let {
   </label>
   <label
     for="show-settlements"
-    class="flex h-8 shrink-0 cursor-pointer items-center gap-2 text-xs text-muted-foreground"
+    class="flex h-9 shrink-0 cursor-pointer items-center gap-2 text-xs text-muted-foreground"
   >
     <Checkbox
       id="show-settlements"

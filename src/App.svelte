@@ -1,8 +1,6 @@
 <script lang="ts">
-import iconHistory from '@ktibow/iconset-material-symbols/history'
-import iconSettings from '@ktibow/iconset-material-symbols/settings'
-import { Icon } from 'm3-svelte'
 import { onMount } from 'svelte'
+import { MediaQuery } from 'svelte/reactivity'
 import BudgetPage from '@/components/budgets/BudgetPage.svelte'
 import AuditLogPanel from '@/components/common/AuditLogPanel.svelte'
 import DashboardPage from '@/components/dashboard/DashboardPage.svelte'
@@ -15,16 +13,19 @@ import { navItems } from '@/components/shell/nav'
 import SyncControl from '@/components/shell/SyncControl.svelte'
 import Toasts from '@/components/shell/Toasts.svelte'
 import TransactionsPage from '@/components/transactions/TransactionsPage.svelte'
+import { preloadGoogleIdentity } from '@/data/sync/googleIdentity'
+import { DESKTOP_QUERY } from '@/lib/breakpoints'
+import { formatMonthLabel } from '@/lib/dates'
 import { initRouter, navigate, router } from '@/lib/router.svelte'
 import { initAppearance } from '@/lib/stores/appearance.svelte'
 import { finance, flushFinance, loadFinance } from '@/lib/stores/finance.svelte'
+import { startSync } from '@/lib/stores/sync.svelte'
 import { toast } from '@/lib/stores/toast.svelte'
 import { initViewport } from '@/lib/viewport'
 
-const monthLabel = new Date().toLocaleDateString('en-GB', {
-  month: 'long',
-  year: 'numeric',
-})
+const desktop = new MediaQuery(DESKTOP_QUERY)
+
+const monthLabel = formatMonthLabel()
 
 const activeItem = $derived(navItems.find((item) => item.path === router.path) ?? navItems[0])
 const activePath = $derived(activeItem.path)
@@ -79,12 +80,15 @@ function handleKeydown(event: KeyboardEvent) {
 
 onMount(() => {
   loadFinance()
+  preloadGoogleIdentity()
+  const stopSync = startSync()
   const disposeRouter = initRouter()
   const stopViewport = initViewport()
   window.addEventListener('pagehide', flushFinance)
   return () => {
     disposeRouter()
     stopViewport()
+    stopSync()
     stopAppearance()
     window.removeEventListener('pagehide', flushFinance)
   }
@@ -95,75 +99,59 @@ onMount(() => {
 
 <a
   href="#main-content"
-  class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-card focus:px-3 focus:py-2 focus:text-sm focus:shadow"
+  class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-[8px] focus:bg-card focus:px-3 focus:py-2 focus:text-sm focus:shadow"
 >
   Skip to content
 </a>
 
 <div class="min-h-dvh">
-  <header class="app-header sticky top-0 z-40 border-b border-border pt-[env(safe-area-inset-top)]">
-    <div
-      class="mx-auto flex max-w-7xl items-center justify-between gap-3.5 px-4 py-3 max-lg:gap-3 max-lg:px-3 max-lg:py-2.5"
+  {#if desktop.current}
+    <header
+      class="app-header sticky top-0 z-40 border-b border-border pt-[env(safe-area-inset-top)]"
     >
-      <a
-        href="/"
-        class="flex min-w-0 items-center gap-2.5"
-        onclick={(event) => {
-          event.preventDefault()
-          navigate('/')
-        }}
-      >
-        <BrandMark class="size-7 shrink-0" />
-        <span class="min-w-0">
-          <span class="brand-name">Finances</span>
-          <span class="brand-sub hidden md:block">{monthLabel} · personal ledger</span>
-        </span>
-      </a>
-
-      <nav class="hidden items-center gap-0.5 lg:flex" aria-label="Main">
-        {#each navItems as item (item.path)}
-          <button
-            type="button"
-            aria-current={activePath === item.path ? 'page' : undefined}
-            class="nav-item"
-            class:is-active={activePath === item.path}
-            onclick={() => navigate(item.path)}
-          >
-            <NavIcon name={item.icon} />
-            {item.label}
-          </button>
-        {/each}
-      </nav>
-
-      <div class="flex items-center gap-0.5">
-        <SyncControl />
-        <button
-          type="button"
-          aria-label="History"
-          title="History"
-          class="inline-flex size-10 items-center justify-center rounded-full text-on-surface-variant transition-colors hover:bg-primary/8 hover:text-foreground lg:hidden"
-          onclick={() => navigate('/history')}
+      <div class="mx-auto flex max-w-7xl items-center justify-between gap-3.5 px-4 py-3">
+        <a
+          href="/"
+          class="flex min-w-0 items-center gap-2.5"
+          onclick={(event) => {
+            event.preventDefault()
+            navigate('/')
+          }}
         >
-          <Icon icon={iconHistory} size={22} />
-        </button>
-        <button
-          type="button"
-          aria-label="Settings"
-          title="Settings"
-          class="inline-flex size-10 items-center justify-center rounded-full text-on-surface-variant transition-colors hover:bg-primary/8 hover:text-foreground lg:hidden"
-          onclick={() => navigate('/settings')}
-        >
-          <Icon icon={iconSettings} size={22} />
-        </button>
+          <BrandMark class="size-7 shrink-0" />
+          <span class="min-w-0">
+            <span class="brand-name">Finances</span>
+            <span class="brand-sub block">{monthLabel} · personal ledger</span>
+          </span>
+        </a>
+
+        <nav class="flex items-center gap-0.5" aria-label="Main">
+          {#each navItems as item (item.path)}
+            <button
+              type="button"
+              aria-current={activePath === item.path ? 'page' : undefined}
+              class="nav-item"
+              class:is-active={activePath === item.path}
+              onclick={() => navigate(item.path)}
+            >
+              <NavIcon name={item.icon} active={activePath === item.path} />
+              {item.label}
+            </button>
+          {/each}
+        </nav>
+
+        <div class="flex items-center gap-0.5">
+          <SyncControl />
+        </div>
       </div>
-    </div>
-  </header>
+    </header>
+  {/if}
 
   <main
     id="main-content"
     tabindex="-1"
     aria-label={activeItem.label}
-    class="mx-auto max-w-7xl px-4 py-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] outline-none max-lg:px-3 max-lg:py-3 lg:pb-6"
+    class="mx-auto max-w-7xl px-4 py-4 pb-[calc(5.75rem+env(safe-area-inset-bottom))] outline-none max-lg:px-3 max-lg:pt-[calc(0.75rem+env(safe-area-inset-top))] lg:pb-6"
   >
     <svelte:boundary onerror={(error) => console.error(error)}>
       {#if router.path === '/budgets'}

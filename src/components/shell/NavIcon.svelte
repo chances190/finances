@@ -1,31 +1,37 @@
 <script lang="ts">
-import iconPlanning from '@ktibow/iconset-material-symbols/account-balance-wallet'
-import iconDashboard from '@ktibow/iconset-material-symbols/dashboard'
-import iconDebts from '@ktibow/iconset-material-symbols/group'
-import iconHistory from '@ktibow/iconset-material-symbols/history'
-import iconTransactions from '@ktibow/iconset-material-symbols/receipt-long'
-import iconSettings from '@ktibow/iconset-material-symbols/settings'
+import iconDashboard from '@ktibow/iconset-material-symbols/dashboard-outline-rounded'
+import iconDashboardActive from '@ktibow/iconset-material-symbols/dashboard-rounded'
+import iconDebts from '@ktibow/iconset-material-symbols/group-outline-rounded'
+import iconDebtsActive from '@ktibow/iconset-material-symbols/group-rounded'
+import iconHistory from '@ktibow/iconset-material-symbols/history-rounded'
+import iconTransactions from '@ktibow/iconset-material-symbols/receipt-long-outline-rounded'
+import iconTransactionsActive from '@ktibow/iconset-material-symbols/receipt-long-rounded'
+import iconPlanning from '@ktibow/iconset-material-symbols/savings-outline-rounded'
+import iconPlanningActive from '@ktibow/iconset-material-symbols/savings-rounded'
+import iconSettings from '@ktibow/iconset-material-symbols/settings-outline-rounded'
+import iconSettingsActive from '@ktibow/iconset-material-symbols/settings-rounded'
 import { Icon } from 'm3-svelte'
 import type { NavIconName } from './nav'
 
 interface Props {
   name: NavIconName
+  active?: boolean
   class?: string
 }
 
-let { name, class: className }: Props = $props()
+let { name, active = false, class: className }: Props = $props()
 
 const icons = {
-  transactions: iconTransactions,
-  budgets: iconPlanning,
-  debts: iconDebts,
-  dashboard: iconDashboard,
-  trends: iconDashboard,
-  history: iconHistory,
-  settings: iconSettings,
+  transactions: { default: iconTransactions, active: iconTransactionsActive },
+  budgets: { default: iconPlanning, active: iconPlanningActive },
+  debts: { default: iconDebts, active: iconDebtsActive },
+  dashboard: { default: iconDashboard, active: iconDashboardActive },
+  trends: { default: iconDashboard, active: iconDashboardActive },
+  history: { default: iconHistory, active: iconHistory },
+  settings: { default: iconSettings, active: iconSettingsActive },
 }
 </script>
 
 <span class={className}>
-  <Icon icon={icons[name]} size={20} />
+  <Icon icon={active ? icons[name].active : icons[name].default} size={20} />
 </span>

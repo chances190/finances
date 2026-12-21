@@ -1,17 +1,22 @@
 <script lang="ts">
-import { Delete02Icon, PlusSignIcon } from '@hugeicons/core-free-icons'
-import CategoryIconPicker from '@/components/budgets/CategoryIconPicker.svelte'
+import { PlusSignIcon } from '@hugeicons/core-free-icons'
 import ConfirmDialog from '@/components/common/ConfirmDialog.svelte'
 import EmptyState from '@/components/common/EmptyState.svelte'
 import HugeiconsIcon from '@/components/common/Icon.svelte'
 import RemovedCategories from '@/components/settings/RemovedCategories.svelte'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { categoryUsage, findCategory, isReservedCategory } from '@/domain/categories'
 import type { Category } from '@/domain/entities'
-import { CATEGORY_HUES } from '@/lib/category-icons'
+import {
+  CATEGORY_HUES,
+  type CategoryIconName,
+  resolveCategoryColor,
+  resolveCategoryIcon,
+  resolveCategoryIconName,
+} from '@/lib/category-icons'
+import { createScrollVisibility } from '@/lib/scroll.svelte'
 import { finance } from '@/lib/stores/finance.svelte'
 import { toastUndo } from '@/lib/undo-toast'
+import CategoryFormDialog from './CategoryFormDialog.svelte'
 
 interface PendingRename {
   from: string
@@ -20,7 +25,15 @@ interface PendingRename {
   budgets: number
 }
 
+interface EditorState {
+  category: Category | null
+  name: string
+  icon: CategoryIconName
+  color: string | undefined
+}
+
 const financeState = $derived(finance.state)
+const scrollVisibility = createScrollVisibility()
 const active = $derived(
   financeState.categories
     .filter((category) => !category.removed && !isReservedCategory(category.name))
@@ -32,88 +45,11 @@ const removed = $derived(
     .sort((a, b) => a.name.localeCompare(b.name)),
 )
 
-let newName = $state('')
-let newIcon = $state('tag')
-let newColor = $state<string>(String(CATEGORY_HUES[0]))
-let renameDrafts = $state<Record<string, string>>({})
+let editor = $state<EditorState | null>(null)
 let pendingRename = $state<PendingRename | null>(null)
-
-const newNameError = $derived.by(() => {
-  const name = newName.trim()
-  if (!name) return 'Name is required'
-  const existing = findCategory(financeState.categories, name)
-  return existing && !existing.removed ? 'Category already exists' : null
-})
 
 function usageOf(name: string) {
   return categoryUsage(financeState, name)
-}
-
-function draftOf(name: string): string {
-  return renameDrafts[name] ?? name
-}
-
-function clearDraft(name: string) {
-  const drafts = { ...renameDrafts }
-  delete drafts[name]
-  renameDrafts = drafts
-}
-
-function create() {
-  const name = newName.trim()
-  if (!name || newNameError) return
-  finance.dispatch({
-    type: 'CREATE_CATEGORY',
-    payload: { name, icon: newIcon, color: newColor },
-  })
-  newName = ''
-  newIcon = 'tag'
-  newColor = String(CATEGORY_HUES[0])
-}
-
-function commitRename(category: Category) {
-  const name = draftOf(category.name).trim()
-  if (!name || name === category.name) {
-    clearDraft(category.name)
-    return
-  }
-  const target = findCategory(financeState.categories, name)
-  if (target && target.name !== category.name) {
-    if (isReservedCategory(target.name)) {
-      clearDraft(category.name)
-      return
-    }
-    const usage = usageOf(category.name)
-    pendingRename = {
-      from: category.name,
-      target: target.name,
-      entries: usage.entries,
-      budgets: usage.budgets,
-    }
-    return
-  }
-  finance.dispatch({
-    type: 'RENAME_CATEGORY',
-    payload: { from: category.name, to: name },
-  })
-  clearDraft(category.name)
-}
-
-function setIcon(name: string, icon: string) {
-  finance.dispatch({ type: 'SET_CATEGORY_ICON', payload: { name, icon } })
-}
-
-function setColor(name: string, color: string) {
-  finance.dispatch({ type: 'SET_CATEGORY_COLOR', payload: { name, color } })
-}
-
-function remove(category: Category) {
-  const auditId = finance.dispatchUndoable({
-    type: 'REMOVE_CATEGORY',
-    payload: category.name,
-  })
-  toastUndo(`Removed ${category.name}`, auditId, 'info')
-  clearDraft(category.name)
 }
 
 function usageLabel(name: string): string {
@@ -122,123 +58,158 @@ function usageLabel(name: string): string {
   const budgetLabel = `${budgets} ${budgets === 1 ? 'budget' : 'budgets'}`
   return `${entryLabel} · ${budgetLabel}`
 }
+
+function openCreate() {
+  editor = {
+    category: null,
+    name: '',
+    icon: 'tag',
+    color: String(CATEGORY_HUES[0]),
+  }
+}
+
+function openEdit(category: Category) {
+  editor = {
+    category,
+    name: category.name,
+    icon: resolveCategoryIconName(category.name, category.icon),
+    color: category.color,
+  }
+}
+
+function saveCategory(value: { name: string; icon: CategoryIconName; color: string | undefined }) {
+  const current = editor
+  if (!current) return
+  editor = null
+  const name = value.name.trim()
+
+  if (!current.category) {
+    finance.dispatch({
+      type: 'CREATE_CATEGORY',
+      payload: { name, icon: value.icon, color: value.color ?? String(CATEGORY_HUES[0]) },
+    })
+    return
+  }
+
+  const original = current.category
+  let finalName = original.name
+  if (name !== original.name) {
+    const target = findCategory(financeState.categories, name)
+    if (target && target.name !== original.name) {
+      if (isReservedCategory(target.name)) return
+      const usage = usageOf(original.name)
+      pendingRename = {
+        from: original.name,
+        target: target.name,
+        entries: usage.entries,
+        budgets: usage.budgets,
+      }
+      return
+    }
+    finance.dispatch({ type: 'RENAME_CATEGORY', payload: { from: original.name, to: name } })
+    finalName = name
+  }
+
+  if (value.icon !== resolveCategoryIconName(original.name, original.icon)) {
+    finance.dispatch({ type: 'SET_CATEGORY_ICON', payload: { name: finalName, icon: value.icon } })
+  }
+  if (value.color !== undefined && value.color !== original.color) {
+    finance.dispatch({
+      type: 'SET_CATEGORY_COLOR',
+      payload: { name: finalName, color: value.color },
+    })
+  }
+}
+
+function remove(category: Category) {
+  const auditId = finance.dispatchUndoable({
+    type: 'REMOVE_CATEGORY',
+    payload: category.name,
+  })
+  toastUndo(`Removed ${category.name}`, auditId, 'info')
+}
+
+function deleteEditedCategory() {
+  const category = editor?.category
+  if (!category) return
+  remove(category)
+  editor = null
+}
 </script>
 
-<section id="planning-categories" class="space-y-2">
-  <div>
-    <h2 class="text-base font-semibold text-foreground">Categories</h2>
-  </div>
-
+<section id="planning-categories" class="space-y-3">
   <div class="panel overflow-hidden">
     {#if active.length === 0}
-      <EmptyState variant="cell" message="No categories yet. Add one below." />
+      <EmptyState variant="cell" message="No categories yet. Add one with +." />
     {:else}
-      <div class="divide-y divide-border/60">
+      <div class="divide-y divide-border">
         {#each active as category (category.name)}
-          <div class="flex items-center gap-2 px-3 py-2">
-            <CategoryIconPicker
-              category={category.name}
-              value={category.icon}
-              color={category.color}
-              onSelect={(name) => setIcon(category.name, name)}
-              onColorSelect={(color) => setColor(category.name, color)}
-            />
-            <div class="min-w-0 flex-1">
-              <Input
-                value={draftOf(category.name)}
-                aria-label={`Rename ${category.name}`}
-                class="max-w-md"
-                oninput={(event) => {
-                  renameDrafts = {
-                    ...renameDrafts,
-                    [category.name]: event.currentTarget.value,
-                  }
-                }}
-                onblur={() => commitRename(category)}
-                onkeydown={(event) => {
-                  if (event.key === 'Escape') {
-                    event.preventDefault()
-                    clearDraft(category.name)
-                    event.currentTarget.blur()
-                    return
-                  }
-                  if (event.key !== 'Enter') return
-                  event.preventDefault()
-                  event.currentTarget.blur()
-                }}
-              />
-              <p class="text-[11px] text-muted-foreground sm:hidden">{usageLabel(category.name)}</p>
-            </div>
-            <span class="hidden w-56 shrink-0 text-right text-xs text-muted-foreground sm:block">
-              {usageLabel(category.name)}
-            </span>
-            <Button
-              variant="ghost"
-              size="icon"
-              class="size-10 shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive sm:size-8"
-              onclick={() => remove(category)}
-              aria-label={`Remove ${category.name}`}
+          <button
+            type="button"
+            class="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left transition-colors hover:bg-primary/5"
+            onclick={() => openEdit(category)}
+          >
+            <span
+              class="category-icon grid size-9 shrink-0 place-items-center rounded-[9px]"
+              style="--category-color: {resolveCategoryColor(category.name, category.color)}"
             >
-              <HugeiconsIcon icon={Delete02Icon} size={16} />
-            </Button>
-          </div>
+              <HugeiconsIcon
+                icon={resolveCategoryIcon(category.name, category.icon)}
+                size={18}
+                class="size-[18px]"
+              />
+            </span>
+            <span class="min-w-0 flex-1">
+              <span class="block truncate text-[14px] font-medium">{category.name}</span>
+              <span class="mt-0.5 block text-[11px] text-muted-foreground">
+                {usageLabel(category.name)}
+              </span>
+            </span>
+          </button>
         {/each}
       </div>
     {/if}
+  </div>
 
-    <div class="space-y-1 border-t border-border p-3">
-      <div class="flex items-center gap-2">
-        <CategoryIconPicker
-          category={newName || 'New category'}
-          value={newIcon}
-          color={newColor}
-          onSelect={(name) => {
-            newIcon = name
-          }}
-          onColorSelect={(color) => {
-            newColor = color
-          }}
-        />
-        <Input
-          value={newName}
-          placeholder="New category"
-          aria-label="New category"
-          oninput={(event) => {
-            newName = event.currentTarget.value
-          }}
-          onkeydown={(event) => {
-            if (event.key !== 'Enter') return
-            event.preventDefault()
-            create()
-          }}
-          class="min-w-0 flex-1"
-        />
-        <Button
-          class="shrink-0"
-          disabled={!newName.trim() || Boolean(newNameError)}
-          aria-describedby={newNameError ? 'new-category-hint' : undefined}
-          onclick={create}
-        >
-          <HugeiconsIcon icon={PlusSignIcon} size={14} class="size-3.5" /> Add
-        </Button>
-      </div>
-      <p id="new-category-hint" class="text-xs text-muted-foreground" aria-live="polite">
-        {#if newName.trim() && newNameError}
-          {newNameError} — rename it or use the existing one above.
-        {:else}
-          Type a name to add it. Categories are global, so transactions keep theirs without a
-          budget.
-        {/if}
-      </p>
-    </div>
+  <RemovedCategories
+    categories={removed}
+    {usageLabel}
+    onUseAgain={(name) => finance.dispatch({ type: 'USE_CATEGORY_AGAIN', payload: name })}
+  />
 
-    <RemovedCategories
-      categories={removed}
-      {usageLabel}
-      onUseAgain={(name) => finance.dispatch({ type: 'USE_CATEGORY_AGAIN', payload: name })}
-    />
+  <div
+    class="fixed right-4 bottom-[calc(5.625rem+env(safe-area-inset-bottom))] z-30 origin-bottom-right transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none lg:bottom-6 {scrollVisibility.hidden
+      ? 'translate-y-4 scale-90 pointer-events-none opacity-0'
+      : ''}"
+  >
+    <button
+      type="button"
+      aria-label="New category"
+      title="New category"
+      class="fab-accent flex size-14 items-center justify-center rounded-[16px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-95"
+      onclick={openCreate}
+    >
+      <HugeiconsIcon icon={PlusSignIcon} size={24} class="size-6" />
+    </button>
   </div>
 </section>
+
+{#if editor}
+  <CategoryFormDialog
+    open
+    title={editor.category ? 'Edit category' : 'New category'}
+    originalName={editor.category?.name ?? null}
+    initialName={editor.name}
+    initialIcon={editor.icon}
+    initialColor={editor.color}
+    categories={financeState.categories}
+    onOpenChange={(open) => {
+      if (!open) editor = null
+    }}
+    onSave={saveCategory}
+    onDelete={editor.category ? deleteEditedCategory : undefined}
+  />
+{/if}
 
 {#if pendingRename}
   <ConfirmDialog
@@ -252,7 +223,6 @@ function usageLabel(name: string): string {
           type: 'MERGE_CATEGORY',
           payload: { from: pendingRename.from, to: pendingRename.target },
         })
-        clearDraft(pendingRename.from)
         pendingRename = null
       }
     }}

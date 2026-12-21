@@ -12,7 +12,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { formatCurrency } from '@/lib/currency'
-import { BADGE_GREEN, type PersonData } from './debt-helpers'
+import { BADGE_GREEN, initialsOf, type PersonData } from './debt-helpers'
 
 interface Props {
   people: PersonData[]
@@ -56,7 +56,15 @@ let { people, relation, onOpenPerson, onSettlePerson, onSettleCustomPerson }: Pr
       {#each people as person (person.counterparty)}
         <TableRow>
           <TableCell class="font-medium">
-            <span class="inline-flex items-center gap-1">
+            <span class="inline-flex items-center gap-2">
+              <span
+                class="grid size-7 shrink-0 place-items-center rounded-[8px] text-[11px] font-semibold {person.allSettled
+                  ? 'bg-surface-container-high text-muted-foreground'
+                  : 'bg-secondary-container text-primary'}"
+                aria-hidden="true"
+              >
+                {initialsOf(person.counterparty)}
+              </span>
               <button
                 type="button"
                 class="text-left hover:underline"

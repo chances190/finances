@@ -35,12 +35,31 @@ function hueFromHex(hex: string): number {
   return (((hue * 60) % 360) + 360) % 360
 }
 
+const DEFAULT_HUES: Record<string, number> = {
+  food: 50,
+  restaurant: 50,
+  dining: 50,
+  coffee: 50,
+  salary: 140,
+  income: 140,
+  transport: 230,
+  transit: 230,
+  fuel: 230,
+  travel: 230,
+  home: 290,
+  rent: 290,
+  health: 20,
+  fitness: 20,
+}
+
 export function resolveCategoryHue(category: string, stored?: string): number {
   if (stored) {
     if (/^\d+(\.\d+)?$/.test(stored)) return Number(stored) % 360
     if (/^#[0-9a-f]{6}$/i.test(stored)) return hueFromHex(stored)
   }
   const key = category.trim().toLowerCase()
+  const named = DEFAULT_HUES[key]
+  if (named !== undefined) return named
   let hash = 0
   for (let index = 0; index < key.length; index++) {
     hash = (hash * 31 + key.charCodeAt(index)) | 0

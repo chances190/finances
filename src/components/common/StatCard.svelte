@@ -13,12 +13,17 @@ interface Props {
 let { label, value, icon, valueClass, class: className }: Props = $props()
 </script>
 
-<div class={cn('panel space-y-1 p-3 sm:p-4', className)}>
-  <div class="flex items-center gap-1.5 text-xs text-muted-foreground">
+<div class={cn('panel space-y-1.5 p-3.5 sm:p-4', className)}>
+  <div class="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
     {@render icon?.()}
     {label}
   </div>
-  <div class={cn('text-lg font-bold whitespace-nowrap text-foreground sm:text-xl', valueClass)}>
+  <div
+    class={cn(
+      'font-mono text-[20px] font-medium tracking-[-0.02em] whitespace-nowrap text-foreground tabular-nums sm:text-[22px]',
+      valueClass,
+    )}
+  >
     {value}
   </div>
 </div>

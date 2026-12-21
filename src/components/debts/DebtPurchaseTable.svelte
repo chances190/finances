@@ -1,5 +1,5 @@
 <script lang="ts">
-import { CheckmarkCircle02Icon, PercentIcon } from '@hugeicons/core-free-icons'
+import { CheckmarkCircle02Icon, PercentIcon, Undo02Icon } from '@hugeicons/core-free-icons'
 import HugeiconsIcon from '@/components/common/Icon.svelte'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -13,7 +13,7 @@ import {
 } from '@/components/ui/table'
 import type { OutstandingMovement } from '@/domain/ledger'
 import { formatCurrency } from '@/lib/currency'
-import { groupStatus, type PurchaseGroup, settlementHistory } from './debt-helpers'
+import { groupStatus, initialsOf, type PurchaseGroup, settlementHistory } from './debt-helpers'
 
 interface Props {
   groups: PurchaseGroup[]
@@ -27,13 +27,25 @@ let { groups, onOpenPurchase, onSettleRows, onSettleCustom, onUndoSettlement }: 
 </script>
 
 {#snippet info(row: OutstandingMovement, open: boolean)}
-  <p class="text-sm leading-normal text-muted-foreground {open ? '' : 'line-through'}">
-    <span class="font-medium text-foreground">{row.counterparty}</span>:
-    <span class="font-mono">{formatCurrency(open ? row.outstanding : row.total)}</span>
-  </p>
-  {#if settlementHistory(row)}
-    <p class="text-xs leading-normal text-muted-foreground">{settlementHistory(row)}</p>
-  {/if}
+  <div class="flex items-center gap-2">
+    <span
+      class="grid size-7 shrink-0 place-items-center rounded-[8px] text-[11px] font-semibold {open
+        ? 'bg-secondary-container text-primary'
+        : 'bg-surface-container-high text-muted-foreground'}"
+      aria-hidden="true"
+    >
+      {initialsOf(row.counterparty)}
+    </span>
+    <div class="min-w-0">
+      <p class="text-sm leading-normal text-muted-foreground {open ? '' : 'line-through'}">
+        <span class="font-medium text-foreground">{row.counterparty}</span>:
+        <span class="font-mono">{formatCurrency(open ? row.outstanding : row.total)}</span>
+      </p>
+      {#if settlementHistory(row)}
+        <p class="text-xs leading-normal text-muted-foreground">{settlementHistory(row)}</p>
+      {/if}
+    </div>
+  </div>
 {/snippet}
 
 {#snippet controls(row: OutstandingMovement)}
@@ -46,7 +58,7 @@ let { groups, onOpenPurchase, onSettleRows, onSettleCustom, onUndoSettlement }: 
       aria-label={`Undo settlement for ${row.counterparty}`}
       onclick={() => onUndoSettlement(row)}
     >
-      <HugeiconsIcon icon={CheckmarkCircle02Icon} size={16} class="size-4 text-positive" />
+      <HugeiconsIcon icon={Undo02Icon} size={16} class="size-4" />
     </Button>
   {:else}
     <Button

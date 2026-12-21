@@ -44,7 +44,7 @@ function handleKeydown(event: KeyboardEvent) {
   aria-label={ariaLabel}
   tabindex={-1}
   onkeydown={handleKeydown}
-  class={cn('inline-flex items-center rounded-full bg-surface-container-high p-0.5', className)}
+  class={cn('inline-flex items-center rounded-[10px] bg-surface-container-high p-[3px]', className)}
 >
   {#each options as option, index (option.value)}
     {@const selected = option.value === value}
@@ -55,9 +55,9 @@ function handleKeydown(event: KeyboardEvent) {
       tabindex={index === Math.max(selectedIndex, 0) ? 0 : -1}
       onclick={() => onValueChange(option.value)}
       class={cn(
-        'flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-9 sm:px-3 sm:text-[13px]',
+        'flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-[7px] px-4 py-1.5 text-[12.5px] font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-8 sm:px-3 sm:text-xs',
         selected
-          ? 'bg-surface-container-lowest text-foreground font-semibold shadow-1'
+          ? 'bg-surface-container-lowest font-semibold text-foreground shadow-[0_1px_3px_rgba(20,35,30,0.09)]'
           : 'text-muted-foreground hover:bg-primary/8 hover:text-foreground',
       )}
     >

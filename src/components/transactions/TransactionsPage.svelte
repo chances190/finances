@@ -5,11 +5,11 @@ import iconCategory from '@ktibow/iconset-material-symbols/category'
 import iconCheckCircle from '@ktibow/iconset-material-symbols/check-circle'
 import iconClose from '@ktibow/iconset-material-symbols/close'
 import iconDelete from '@ktibow/iconset-material-symbols/delete'
+import iconFilter from '@ktibow/iconset-material-symbols/filter-list'
 import iconMoreVert from '@ktibow/iconset-material-symbols/more-vert'
 import iconSelectAll from '@ktibow/iconset-material-symbols/select-all'
 import iconTerminal from '@ktibow/iconset-material-symbols/terminal'
-import iconTune from '@ktibow/iconset-material-symbols/tune'
-import { FAB, Icon } from 'm3-svelte'
+import { Icon } from 'm3-svelte'
 import { MediaQuery } from 'svelte/reactivity'
 import FieldError from '@/components/common/FieldError.svelte'
 import PageHeader from '@/components/common/PageHeader.svelte'
@@ -47,7 +47,9 @@ import {
 } from '@/domain/ledger'
 import { DESKTOP_QUERY } from '@/lib/breakpoints'
 import { parseCurrency } from '@/lib/currency'
+import { formatMonthLabel } from '@/lib/dates'
 import { navigate, replaceQuery, router, setQueryParam } from '@/lib/router.svelte'
+import { createScrollVisibility } from '@/lib/scroll.svelte'
 import { finance } from '@/lib/stores/finance.svelte'
 import { toast } from '@/lib/stores/toast.svelte'
 import { toastUndo } from '@/lib/undo-toast'
@@ -65,6 +67,8 @@ import TransactionsRail from './TransactionsRail.svelte'
 
 const financeState = $derived(finance.state)
 const desktop = new MediaQuery(DESKTOP_QUERY)
+const scrollVisibility = createScrollVisibility()
+const monthLabel = formatMonthLabel()
 
 let editingMovement = $state<Movement | null>(null)
 let showEditForm = $state(false)
@@ -602,63 +606,91 @@ function handleDelete(id: string) {
 }
 </script>
 
-<div class="space-y-4">
-  <PageHeader title="Transactions">
-    {#snippet actions()}
-      <Button
-        class="hidden lg:inline-flex"
-        variant="secondary"
-        onclick={() => {
-          showAddForm = true
-        }}
-      >
-        <Icon icon={iconAdd} size={18} /> Add transaction
-      </Button>
-    {/snippet}
-  </PageHeader>
+{#snippet transactionFilters(wide: boolean)}
+  <TransactionFilters
+    {filterType}
+    {filterMonth}
+    {filterCategories}
+    {filterPayments}
+    {filterCounterparties}
+    {months}
+    {allCategories}
+    {allPaymentMethods}
+    {allCounterparties}
+    showOtherType={showReimbursements || showSettlements}
+    {showReimbursements}
+    {showSettlements}
+    onToggleReimbursements={() => toggleShow('reimbursements')}
+    onToggleSettlements={() => toggleShow('settlements')}
+    {updateParam}
+    {wide}
+  />
+{/snippet}
 
-  {#if selectionCount > 0}
+<div class="space-y-4">
+  {#if selectionCount === 0}
+    <PageHeader title="Transactions" description={monthLabel}>
+      {#snippet actions()}
+        <Button
+          class="hidden lg:inline-flex"
+          variant="secondary"
+          onclick={() => {
+            showAddForm = true
+          }}
+        >
+          <Icon icon={iconAdd} size={18} /> Add transaction
+        </Button>
+      {/snippet}
+    </PageHeader>
+  {:else}
     <div
-      class="sticky top-14 z-30 -mx-3 flex items-center gap-1 rounded-2xl bg-secondary-container px-2 py-1.5 text-on-secondary-container shadow-2 lg:-mx-4"
+      class="sticky top-[env(safe-area-inset-top)] z-30 -mx-3 flex h-10 items-center gap-1 rounded-[14px] bg-secondary-container px-1.5 text-on-secondary-container lg:top-[calc(65px+env(safe-area-inset-top))] lg:-mx-4"
     >
       <button
         type="button"
         aria-label="Clear selection"
         title="Clear selection"
-        class="inline-flex size-10 items-center justify-center rounded-full transition-colors hover:bg-on-secondary-container/10"
+        class="inline-flex size-9 items-center justify-center rounded-full transition-colors hover:bg-on-secondary-container/10"
         onclick={clearSelection}
       >
-        <Icon icon={iconClose} size={22} />
+        <Icon icon={iconClose} size={20} />
       </button>
-      <span class="min-w-0 flex-1 truncate px-1 text-sm font-semibold">
+      <span class="min-w-0 flex-1 truncate px-1 text-[15px] font-medium">
         {selectionCount} selected
       </span>
       <button
         type="button"
         aria-label={allVisibleSelected ? 'Deselect all' : 'Select all'}
         title={allVisibleSelected ? 'Deselect all' : 'Select all'}
-        class="inline-flex size-10 items-center justify-center rounded-full transition-colors hover:bg-on-secondary-container/10"
+        class="inline-flex size-9 items-center justify-center rounded-full transition-colors hover:bg-on-secondary-container/10"
         onclick={toggleSelectAll}
       >
-        <Icon icon={iconSelectAll} size={22} />
+        <Icon icon={iconSelectAll} size={20} />
       </button>
       <button
         type="button"
         aria-label="Bulk actions"
         title="Bulk actions"
-        class="inline-flex size-10 items-center justify-center rounded-full transition-colors hover:bg-on-secondary-container/10"
+        class="inline-flex size-9 items-center justify-center rounded-full transition-colors hover:bg-on-secondary-container/10"
         onclick={() => {
           bulkActionsOpen = true
         }}
       >
-        <Icon icon={iconMoreVert} size={22} />
+        <Icon icon={iconMoreVert} size={20} />
       </button>
     </div>
   {/if}
 
   <div class="tx-workspace">
     <div class="tx-workspace-main space-y-4">
-      <div class="space-y-1">
+      <div
+        class="space-y-1 bg-background pt-1 pb-1.5 transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none {selectionCount ===
+        0
+          ? 'sticky top-[env(safe-area-inset-top)] z-20 -mx-3 px-3 lg:top-[calc(65px+env(safe-area-inset-top))] lg:-mx-0 lg:px-0'
+          : ''} {selectionCount === 0 && scrollVisibility.hidden
+          ? '-translate-y-[calc(100%+0.25rem)] pointer-events-none opacity-0'
+          : ''}"
+      >
         <div class="tx-filter-bar">
           <SearchInput
             class="min-w-48 flex-1"
@@ -672,23 +704,7 @@ function handleDelete(id: string) {
 
           {#if desktop.current}
             <div class="tx-filter-inline">
-              <TransactionFilters
-                {filterType}
-                {filterMonth}
-                {filterCategories}
-                {filterPayments}
-                {filterCounterparties}
-                {months}
-                {allCategories}
-                {allPaymentMethods}
-                {allCounterparties}
-                showOtherType={showReimbursements || showSettlements}
-                {showReimbursements}
-                {showSettlements}
-                onToggleReimbursements={() => toggleShow('reimbursements')}
-                onToggleSettlements={() => toggleShow('settlements')}
-                {updateParam}
-              />
+              {@render transactionFilters(false)}
             </div>
             {#if hasFilters}
               <button type="button" class="tx-filter-clear" onclick={clearFilters}>Clear</button>
@@ -698,12 +714,12 @@ function handleDelete(id: string) {
               type="button"
               aria-label="Filters"
               title="Filters"
-              class="relative flex size-11 shrink-0 items-center justify-center rounded-full bg-surface-container-high text-muted-foreground transition-colors hover:bg-primary/8 hover:text-foreground"
+              class="relative flex size-11 shrink-0 items-center justify-center rounded-full bg-surface-container-high text-muted-foreground transition-colors hover:bg-primary-container hover:text-on-primary-container"
               onclick={() => {
                 showFilters = true
               }}
             >
-              <Icon icon={iconTune} size={22} />
+              <Icon icon={iconFilter} size={20} />
               {#if activeFilterCount > 0}
                 <span
                   aria-hidden="true"
@@ -714,7 +730,10 @@ function handleDelete(id: string) {
           {/if}
         </div>
         {#if hasFilters}
-          <p class="px-0.5 text-[11px] font-semibold text-muted-foreground" aria-live="polite">
+          <p
+            class="px-1 text-[10.5px] font-medium tracking-[0.045em] text-muted-foreground uppercase"
+            aria-live="polite"
+          >
             {resultLabel}
           </p>
         {/if}
@@ -751,29 +770,32 @@ function handleDelete(id: string) {
 
   {#if selectionCount === 0}
     <div
-      class="fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 flex flex-col items-center gap-3 lg:bottom-6"
+      class="fixed right-4 bottom-[calc(5.625rem+env(safe-area-inset-bottom))] z-30 flex origin-bottom-right flex-col items-center gap-2.5 transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none lg:bottom-6 {scrollVisibility.hidden
+        ? 'translate-y-4 scale-90 pointer-events-none opacity-0'
+        : ''}"
     >
       <button
         type="button"
         aria-label="Quick add"
         title="Quick add"
-        class="flex size-12 items-center justify-center rounded-2xl bg-secondary-container text-on-secondary-container shadow-2 transition-transform active:scale-95"
+        class="flex size-10 items-center justify-center rounded-[12px] bg-primary-container text-on-primary-container shadow-[0_4px_10px_rgba(16,30,26,0.09)] transition-[transform,background-color] hover:bg-primary-container/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-95"
         onclick={() => {
           quickAddOpen = true
         }}
       >
-        <Icon icon={iconTerminal} size={24} />
+        <Icon icon={iconTerminal} size={20} />
       </button>
-      <FAB
-        icon={iconAdd}
-        size="normal"
-        color="primary-container"
-        elevation="normal"
+      <button
+        type="button"
         aria-label="Add transaction"
+        title="Add transaction"
+        class="fab-accent flex size-14 items-center justify-center rounded-[16px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-95"
         onclick={() => {
           showAddForm = true
         }}
-      />
+      >
+        <Icon icon={iconAdd} size={24} />
+      </button>
     </div>
   {/if}
 </div>
@@ -805,24 +827,7 @@ function handleDelete(id: string) {
         <DialogTitle>Filters</DialogTitle>
       </DialogHeader>
       <div class="tx-filter-sheet">
-        <TransactionFilters
-          {filterType}
-          {filterMonth}
-          {filterCategories}
-          {filterPayments}
-          {filterCounterparties}
-          {months}
-          {allCategories}
-          {allPaymentMethods}
-          {allCounterparties}
-          showOtherType={showReimbursements || showSettlements}
-          {showReimbursements}
-          {showSettlements}
-          onToggleReimbursements={() => toggleShow('reimbursements')}
-          onToggleSettlements={() => toggleShow('settlements')}
-          {updateParam}
-          wide
-        />
+        {@render transactionFilters(true)}
       </div>
       <Button variant="outline" class="mt-3 w-full" onclick={clearFilters}>
         Clear all filters
@@ -875,43 +880,43 @@ function handleDelete(id: string) {
       <DialogHeader>
         <DialogTitle>{selectionCount} selected</DialogTitle>
       </DialogHeader>
-      <div class="panel mt-1 flex flex-col overflow-hidden">
+      <div class="panel mt-1 flex flex-col divide-y divide-border overflow-hidden">
         <button
           type="button"
-          class="flex min-h-[52px] items-center gap-3.5 px-4 text-left text-[15px] font-medium transition-colors hover:bg-primary/8"
+          class="flex min-h-[52px] items-center gap-2.5 px-3.5 text-left text-[14px] font-medium transition-colors hover:bg-primary/8"
           onclick={() => {
             bulkActionsOpen = false
             bulkCategoryOpen = true
           }}
         >
-          <Icon icon={iconCategory} size={22} class="text-muted-foreground" />
+          <Icon icon={iconCategory} size={20} class="text-muted-foreground" />
           <span>Edit category</span>
         </button>
         <button
           type="button"
-          class="flex min-h-[52px] items-center gap-3.5 border-t border-border px-4 text-left text-[15px] font-medium transition-colors hover:bg-primary/8"
+          class="flex min-h-[52px] items-center gap-2.5 px-3.5 text-left text-[14px] font-medium transition-colors hover:bg-primary/8"
           onclick={() => {
             bulkActionsOpen = false
             bulkSplitOpen = true
           }}
         >
-          <Icon icon={iconCallSplit} size={22} class="text-muted-foreground" />
+          <Icon icon={iconCallSplit} size={20} class="text-muted-foreground" />
           <span>Edit split / debt</span>
         </button>
         <button
           type="button"
-          class="flex min-h-[52px] items-center gap-3.5 border-t border-border px-4 text-left text-[15px] font-medium transition-colors hover:bg-primary/8"
+          class="flex min-h-[52px] items-center gap-2.5 px-3.5 text-left text-[14px] font-medium transition-colors hover:bg-primary/8"
           onclick={bulkReimburse}
         >
-          <Icon icon={iconCheckCircle} size={22} class="text-muted-foreground" />
+          <Icon icon={iconCheckCircle} size={20} class="text-muted-foreground" />
           <span>Reimburse purchases</span>
         </button>
         <button
           type="button"
-          class="flex min-h-[52px] items-center gap-3.5 border-t border-border px-4 text-left text-[15px] font-medium text-destructive transition-colors hover:bg-destructive/10"
+          class="flex min-h-[52px] items-center gap-2.5 px-3.5 text-left text-[14px] font-medium text-destructive transition-colors hover:bg-destructive/10"
           onclick={bulkDelete}
         >
-          <Icon icon={iconDelete} size={22} />
+          <Icon icon={iconDelete} size={20} />
           <span>Delete selected</span>
         </button>
       </div>
@@ -925,14 +930,14 @@ function handleDelete(id: string) {
       <DialogHeader>
         <DialogTitle>Edit category</DialogTitle>
       </DialogHeader>
-      <div class="panel flex max-h-[55dvh] flex-col overflow-y-auto">
+      <div class="panel flex max-h-[55dvh] flex-col divide-y divide-border overflow-y-auto">
         {#each quickAddCategories as category (category)}
           <button
             type="button"
-            class="flex min-h-[52px] shrink-0 items-center gap-3.5 border-t border-border px-4 text-left text-[15px] font-medium first:border-t-0 hover:bg-primary/8"
+            class="flex min-h-[52px] shrink-0 items-center gap-2.5 px-3.5 text-left text-[14px] font-medium hover:bg-primary/8"
             onclick={() => bulkUpdateCategory(category)}
           >
-            <Icon icon={iconCategory} size={22} class="text-muted-foreground" />
+            <Icon icon={iconCategory} size={20} class="text-muted-foreground" />
             <span>{category}</span>
           </button>
         {/each}

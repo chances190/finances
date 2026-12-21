@@ -27,7 +27,7 @@ function differenceLabel(value: number): string {
 }
 </script>
 
-<ul class="divide-y divide-border/60">
+<ul class="divide-y divide-border">
   {#each rows as row (row.category)}
     {@const category = findCategory(categories, row.category)}
     {@const icon = resolveCategoryIcon(row.category, category?.icon)}
@@ -41,18 +41,18 @@ function differenceLabel(value: number): string {
 
     <li class="flex items-center gap-3 px-1 py-2.5">
       <span
-        class="category-icon grid size-11 shrink-0 place-items-center rounded-full"
+        class="category-icon grid size-10 shrink-0 place-items-center rounded-[9px]"
         style="--category-color: {color}"
       >
         {#key icon}
-          <HugeiconsIcon {icon} size={22} class="size-[22px]" />
+          <HugeiconsIcon {icon} size={20} class="size-5" />
         {/key}
       </span>
       <div class="min-w-0 flex-1">
         <div class="flex items-baseline justify-between gap-3">
           <span class="truncate text-sm font-medium">{row.category}</span>
           <span class="shrink-0 font-mono">
-            <span class="text-sm font-semibold {over ? 'text-negative' : 'text-foreground'}">
+            <span class="text-[13px] font-medium {over ? 'text-negative' : 'text-foreground'}">
               {formatCurrency(row.actual)}
             </span>
             <span class="ml-1 text-[11px] text-muted-foreground">

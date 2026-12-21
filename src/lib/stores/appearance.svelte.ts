@@ -2,7 +2,7 @@ import { MediaQuery } from 'svelte/reactivity'
 
 export type ThemePreference = 'system' | 'light' | 'dark'
 export type ResolvedTheme = 'light' | 'dark'
-export type Seed = 'purple' | 'blue' | 'teal' | 'green' | 'yellow' | 'orange' | 'red' | 'pink'
+export type Seed = 'teal' | 'blue' | 'moss' | 'clay' | 'plum' | 'graphite'
 
 export interface SeedOption {
   value: Seed
@@ -11,14 +11,12 @@ export interface SeedOption {
 }
 
 export const SEEDS: SeedOption[] = [
-  { value: 'purple', label: 'Purple', hex: '#6750a4' },
-  { value: 'blue', label: 'Blue', hex: '#1a73e8' },
-  { value: 'teal', label: 'Teal', hex: '#006a6a' },
-  { value: 'green', label: 'Green', hex: '#2e6c2e' },
-  { value: 'yellow', label: 'Yellow', hex: '#8b6c00' },
-  { value: 'orange', label: 'Orange', hex: '#8f4c00' },
-  { value: 'red', label: 'Red', hex: '#b3261e' },
-  { value: 'pink', label: 'Pink', hex: '#984061' },
+  { value: 'teal', label: 'Mineral Teal', hex: '#3f6c68' },
+  { value: 'blue', label: 'Ink Blue', hex: '#3e5f87' },
+  { value: 'moss', label: 'Moss', hex: '#4f6b45' },
+  { value: 'clay', label: 'Clay', hex: '#8a5a3c' },
+  { value: 'plum', label: 'Plum', hex: '#6b567f' },
+  { value: 'graphite', label: 'Graphite', hex: '#4c5b58' },
 ]
 
 interface AppearanceState {
@@ -34,7 +32,7 @@ const seedHex = new Map(SEEDS.map((option) => [option.value, option.hex]))
 
 const defaults: AppearanceState = {
   theme: 'system',
-  seed: 'purple',
+  seed: 'teal',
 }
 
 function read(): AppearanceState {
@@ -66,11 +64,11 @@ function apply() {
   const root = document.documentElement
   root.classList.toggle('dark', resolved === 'dark')
   root.style.colorScheme = resolved
-  root.style.setProperty('--m3v-source', seedHex.get(saved.seed) ?? '#6750a4')
+  root.style.setProperty('--m3v-source', seedHex.get(saved.seed) ?? '#3f6c68')
   root.dataset.seed = saved.seed
 
   const background =
-    getComputedStyle(document.body).backgroundColor || (resolved === 'dark' ? '#1c1b1f' : '#fef7ff')
+    getComputedStyle(document.body).backgroundColor || (resolved === 'dark' ? '#0f1311' : '#f7f8f6')
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', background)
   document
     .querySelector<HTMLLinkElement>('link[rel="icon"]')

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
-import { acceptSuggestion, getSuggestions, parseSmartInput } from './parseSmartInput'
+import { parseSmartInput } from './parseSmartInput'
 
 const ORIGINAL_DATE = Date
 
@@ -27,7 +27,6 @@ afterEach(() => {
 })
 
 const CATS = ['Food', 'Transport', 'Housing']
-const KNOWN = ['Almoço', 'Aluguel', 'Uber']
 
 const parse = (text: string) => parseSmartInput(text, CATS)
 
@@ -253,103 +252,5 @@ describe('§3 order independence', () => {
     const a = parse('23,50 Almoço #Food @Debit/PIX ontem')
     const b = parse('#Food @Debit/PIX ontem 23,50 Almoço')
     expect(b).toEqual(a)
-  })
-})
-
-describe('§4 autocomplete', () => {
-  const suggestions = (text: string) => getSuggestions(text, KNOWN, CATS)
-
-  test('day number followed by de is date-in-progress', () => {
-    expect(suggestions('12 de')).toContain('12 de setembro')
-  })
-
-  test('day number followed by a slash is date-in-progress', () => {
-    expect(suggestions('12/')).toContain('12/09')
-  })
-
-  test('year part is date-in-progress', () => {
-    expect(suggestions('12 de junho de')).toContain('12 de junho de 2026')
-  })
-
-  test('broken month returns to free-form', () => {
-    expect(suggestions('12 de xyz')).toEqual([])
-  })
-
-  test('letters after a slash return to free-form', () => {
-    expect(suggestions('12/ab')).toEqual([])
-  })
-
-  test('weekday prefixes are date-in-progress', () => {
-    expect(suggestions('seg')).toContain('segunda')
-    expect(suggestions('próxima')).toContain('próxima segunda')
-    expect(suggestions('próxima seg')).toContain('próxima segunda')
-  })
-
-  test('broken weekday returns to free-form', () => {
-    expect(suggestions('seg x')).toEqual([])
-  })
-
-  test('standalone keyword and its prefixes stay free-form', () => {
-    expect(suggestions('ho')).toEqual([])
-    expect(suggestions('hoje')).toEqual([])
-    expect(suggestions('ontem')).toEqual([])
-  })
-
-  test('closed description with no date suggests dates', () => {
-    expect(suggestions('Almoço 12,50 ')).toContain('hoje')
-  })
-
-  test('a committed date closes the date slot', () => {
-    expect(suggestions('Almoço 12,50 hoje ')).toEqual([])
-  })
-
-  test('category prefix', () => {
-    expect(suggestions('#Fo')).toEqual(['#Food'])
-  })
-
-  test('filled category slot yields nothing', () => {
-    expect(suggestions('#Food #Fo')).toEqual([])
-  })
-
-  test('payment prefix', () => {
-    expect(suggestions('Almoço @D')).toEqual(['@Debit/PIX'])
-  })
-
-  test('filled payment slot yields nothing', () => {
-    expect(suggestions('Almoço @Debit/PIX @d')).toEqual([])
-  })
-
-  test('ambiguous voucher offers both kinds', () => {
-    expect(suggestions('Almoço @Vou')).toEqual(['@Voucher Debit', '@Voucher Income'])
-  })
-
-  test('open description suggests historical descriptions', () => {
-    expect(suggestions('Al')).toEqual(['Almoço', 'Aluguel'])
-  })
-
-  test('amounts are never suggested as free text', () => {
-    expect(suggestions('Almoço R$ 23')).toEqual([])
-  })
-})
-
-describe('acceptSuggestion', () => {
-  test('replaces the trailing word', () => {
-    expect(acceptSuggestion('Almoço #Fo', '#Food')).toBe('Almoço #Food ')
-  })
-
-  test('appends after a trailing space', () => {
-    expect(acceptSuggestion('Almoço ', '@Debit/PIX')).toBe('Almoço @Debit/PIX ')
-  })
-
-  test('replaces the whole trailing token', () => {
-    expect(acceptSuggestion('Al', 'Almoço')).toBe('Almoço ')
-  })
-
-  test('replaces a multi-word date form', () => {
-    expect(acceptSuggestion('Almoço 12,50 12 de', '12 de junho')).toBe('Almoço 12,50 12 de junho ')
-  })
-
-  test('appends a date after a closed description', () => {
-    expect(acceptSuggestion('Almoço 12,50 ', 'hoje')).toBe('Almoço 12,50 hoje ')
   })
 })

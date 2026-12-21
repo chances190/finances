@@ -1276,31 +1276,6 @@ export function groupBudgetsByRange(budgets: Budget[]): BudgetRange[] {
   return ranges
 }
 
-export type MovementSortKey = 'date' | 'description' | 'amount' | 'category' | 'account'
-
-export function compareMovements(
-  a: Movement,
-  b: Movement,
-  key: MovementSortKey,
-  direction: 'asc' | 'desc',
-): number {
-  let comparison: number
-  switch (key) {
-    case 'amount':
-      comparison = movementTotal(a) - movementTotal(b)
-      break
-    case 'category':
-      comparison = (categoryOf(a) ?? '').localeCompare(categoryOf(b) ?? '')
-      break
-    case 'account':
-      comparison = (fundingAccountOf(a) ?? '').localeCompare(fundingAccountOf(b) ?? '')
-      break
-    default:
-      comparison = String(a[key] ?? '').localeCompare(String(b[key] ?? ''))
-  }
-  return direction === 'asc' ? comparison : -comparison
-}
-
 export function addMonths(referenceMonth: string, count: number): string {
   const [year, month] = referenceMonth.split('-').map(Number)
   const total = year * 12 + month - 1 + count

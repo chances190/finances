@@ -20,7 +20,7 @@ let {
   {label}
   data-slot="select-item"
   class={cn(
-    "focus:bg-secondary focus:text-secondary-foreground gap-2 rounded-lg py-2.5 pr-3 pl-3 min-h-11 text-sm data-highlighted:bg-secondary data-highlighted:text-secondary-foreground [&_svg:not([class*='size-'])]:size-4 *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2 relative flex w-full cursor-default items-center outline-hidden select-none data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+    "focus:bg-secondary focus:text-secondary-foreground gap-2 rounded-[8px] py-2.5 pr-3 pl-3 min-h-11 text-sm data-highlighted:bg-secondary data-highlighted:text-secondary-foreground [&_svg:not([class*='size-'])]:size-4 *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2 relative flex w-full cursor-default items-center outline-hidden select-none data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0",
     className,
   )}
   {...restProps}

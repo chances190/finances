@@ -38,7 +38,7 @@ let { idPrefix, label, options, selected, count, onToggle, wide }: Props = $prop
 
 {#if wide}
   <div class="w-full space-y-1.5">
-    <p class="text-xs text-muted-foreground">
+    <p class="text-[10.5px] font-medium tracking-[0.045em] text-muted-foreground uppercase">
       {label}{count > 0 ? ` (${count})` : ''}
     </p>
     <div class="flex flex-wrap gap-1.5">
@@ -49,8 +49,8 @@ let { idPrefix, label, options, selected, count, onToggle, wide }: Props = $prop
           aria-pressed={selectedOption}
           onclick={() => onToggle(option.value, !selectedOption)}
           class={selectedOption
-            ? 'rounded-full border-0 bg-secondary-container px-3 py-1.5 text-xs font-semibold text-on-secondary-container'
-            : 'rounded-full border-0 bg-surface-container-high px-3 py-1.5 text-xs font-medium text-muted-foreground hover:bg-primary/8 hover:text-foreground'}
+            ? 'inline-flex h-[34px] items-center rounded-[8px] border-0 bg-secondary-container px-3 text-[12px] font-medium text-on-secondary-container'
+            : 'inline-flex h-[34px] items-center rounded-[8px] border-0 bg-surface-container-high px-3 text-[12px] font-medium text-muted-foreground hover:bg-primary/8 hover:text-foreground'}
         >
           {option.label}
         </button>
@@ -61,7 +61,7 @@ let { idPrefix, label, options, selected, count, onToggle, wide }: Props = $prop
   <Popover>
     <PopoverTrigger>
       {#snippet child({ props })}
-        <Button variant="outline" {...props}>
+        <Button variant="outline" class="h-9 gap-1.5 px-3 text-xs" {...props}>
           <HugeiconsIcon icon={FilterIcon} size={12} class="size-3" />
           {label}{count > 0 ? ` (${count})` : ''}
         </Button>

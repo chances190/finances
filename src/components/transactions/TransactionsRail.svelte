@@ -10,6 +10,7 @@ import {
 import type { Budget } from '@/domain/entities'
 import { type Movement, outstandingMovements } from '@/domain/ledger'
 import { formatCurrency } from '@/lib/currency'
+import { formatMonthName } from '@/lib/dates'
 import MovementDetail from './MovementDetail.svelte'
 
 interface Props {
@@ -36,9 +37,7 @@ let {
   onOpenDebt,
 }: Props = $props()
 
-const monthName = $derived(
-  new Date(`${month}-01T00:00:00`).toLocaleDateString('en-GB', { month: 'long' }),
-)
+const monthName = $derived(formatMonthName(month))
 const budget = $derived(budgets.find((candidate) => candidate.referenceMonth === month))
 const income = $derived(incomeByMonth(movements, month))
 const spent = $derived(paceByMonth(movements, month))

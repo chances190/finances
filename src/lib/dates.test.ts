@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
-import { dateCompletions, parsePortugueseDate } from './dates'
+import { parsePortugueseDate } from './dates'
 
 const ORIGINAL_DATE = Date
 
@@ -91,29 +91,6 @@ describe('calendar dates', () => {
     expect(parsePortugueseDate('12/09')).toBe('2026-09-12')
     expect(parsePortugueseDate('12/09/25')).toBe('2025-09-12')
     expect(parsePortugueseDate('12/09/2025')).toBe('2025-09-12')
-  })
-})
-
-describe('completions', () => {
-  test('offers full month names without the "de" particle', () => {
-    expect(dateCompletions('12 ju')).toContain('12 junho')
-    expect(dateCompletions('12 ju')).toContain('12 julho')
-  })
-
-  test('offers full month names after "de"', () => {
-    expect(dateCompletions('12 de ju')).toContain('12 de junho')
-    expect(dateCompletions('12 de ju')).toContain('12 de julho')
-  })
-
-  test('a complete month name extends to years starting at the current year', () => {
-    expect(dateCompletions('12 junho')[0]).toBe('12 junho 2026')
-    expect(dateCompletions('12 de junho')[0]).toBe('12 de junho de 2026')
-  })
-
-  test('the "de" before the year is optional and preserved', () => {
-    expect(dateCompletions('12 junho 20')).toContain('12 junho 2026')
-    expect(dateCompletions('12 junho de 20')).toContain('12 junho de 2026')
-    expect(dateCompletions('12 de junho 20')).toContain('12 de junho 2026')
   })
 })
 

@@ -19,7 +19,7 @@ import { SegmentedControl } from '@/components/ui/segmented-control'
 import { findCategory } from '@/domain/categories'
 import type { Budget } from '@/domain/entities'
 import { addMonths } from '@/domain/ledger'
-import { resolveCategoryColor, resolveCategoryIcon } from '@/lib/category-icons'
+import { categoryColorOf, categoryIconOf } from '@/lib/category-icons'
 import {
   addCurrency,
   formatCurrency,
@@ -29,6 +29,7 @@ import {
   parseCurrencyStrict,
 } from '@/lib/currency'
 import { finance } from '@/lib/stores/finance.svelte'
+import { createUnsavedGuard } from '@/lib/unsaved-changes.svelte'
 import {
   type BudgetFormData,
   emptyBudget,
@@ -70,19 +71,9 @@ let rangeEnd = $state(initial.rangeEnd)
 let isRange = $state(initial.isRange)
 let pendingConflict = $state<PendingConflict | null>(null)
 let touched = $state({ month: false, rangeEnd: false, investmentRate: false })
-let confirmDiscard = $state(false)
 
 const draftSignature = (): string => JSON.stringify({ form, rangeEnd, isRange })
-const baseline = untrack(draftSignature)
-const dirty = $derived(draftSignature() !== baseline)
-
-function requestOpenChange(next: boolean) {
-  if (next || !dirty) {
-    onOpenChange(next)
-    return
-  }
-  confirmDiscard = true
-}
+const guard = createUnsavedGuard((open) => onOpenChange(open), draftSignature)
 
 const categoryRows = $derived(Object.keys(form.categoryLimits).sort((a, b) => a.localeCompare(b)))
 const draftBudget = $derived(toBudget(form))
@@ -126,11 +117,11 @@ const emptyError = $derived(
     : null,
 )
 function categoryIcon(name: string) {
-  return resolveCategoryIcon(name, findCategory(finance.state.categories, name)?.icon)
+  return categoryIconOf(finance.state.categories, name)
 }
 
 function categoryColor(name: string) {
-  return resolveCategoryColor(name, findCategory(finance.state.categories, name)?.color)
+  return categoryColorOf(finance.state.categories, name)
 }
 
 const canSubmit = $derived(!monthError && !rangeEndError && !investmentRateError && !emptyError)
@@ -195,7 +186,36 @@ function handleSave() {
 }
 </script>
 
-<Dialog open onOpenChange={requestOpenChange}>
+{#snippet monthField(props: {
+  id: string
+  label: string
+  value: string
+  min?: string
+  touched: boolean
+  error: string | null
+  errorId: string
+  onInput: (month: string) => void
+  onBlur: () => void
+})}
+  <div class="space-y-1">
+    <Label for={props.id} class="text-xs">{props.label}</Label>
+    <Input
+      id={props.id}
+      type="date"
+      value={props.value ? `${props.value}-01` : ''}
+      min={props.min ? `${props.min}-01` : undefined}
+      aria-invalid={props.touched && Boolean(props.error)}
+      aria-describedby={props.touched && props.error ? props.errorId : undefined}
+      oninput={(event) => props.onInput(event.currentTarget.value.slice(0, 7))}
+      onblur={props.onBlur}
+    />
+    {#if props.touched}
+      <FieldError id={props.errorId} message={props.error} />
+    {/if}
+  </div>
+{/snippet}
+
+<Dialog open onOpenChange={guard.requestOpenChange}>
   <DialogContent class="form-surface sm:max-h-[calc(100dvh-2rem)] sm:overflow-y-auto lg:max-w-lg">
     <DialogHeader>
       <DialogTitle>
@@ -229,68 +249,51 @@ function handleSave() {
           ]}
         />
         {#if !isRange}
-          <div class="space-y-1">
-            <Label for="budget-month-from" class="text-xs">Reference Month</Label>
-            <Input
-              id="budget-month-from"
-              type="date"
-              value={form.referenceMonth ? `${form.referenceMonth}-01` : ''}
-              aria-invalid={touched.month && Boolean(monthError)}
-              aria-describedby={touched.month && monthError ? 'budget-month-error' : undefined}
-              oninput={(event) => {
-                form = { ...form, referenceMonth: event.currentTarget.value.slice(0, 7) }
-              }}
-              onblur={() => {
-                touched.month = true
-              }}
-            />
-            {#if touched.month}
-              <FieldError id="budget-month-error" message={monthError} />
-            {/if}
-          </div>
+          {@render monthField({
+            id: 'budget-month-from',
+            label: 'Reference Month',
+            value: form.referenceMonth,
+            touched: touched.month,
+            error: monthError,
+            errorId: 'budget-month-error',
+            onInput: (month) => {
+              form = { ...form, referenceMonth: month }
+            },
+            onBlur: () => {
+              touched.month = true
+            },
+          })}
         {:else}
           <div class="grid grid-cols-2 gap-2">
-            <div class="space-y-1">
-              <Label for="budget-month-from" class="text-xs">From</Label>
-              <Input
-                id="budget-month-from"
-                type="date"
-                value={form.referenceMonth ? `${form.referenceMonth}-01` : ''}
-                aria-invalid={touched.month && Boolean(monthError)}
-                aria-describedby={touched.month && monthError ? 'budget-month-error' : undefined}
-                oninput={(event) => {
-                  form = { ...form, referenceMonth: event.currentTarget.value.slice(0, 7) }
-                }}
-                onblur={() => {
-                  touched.month = true
-                }}
-              />
-              {#if touched.month}
-                <FieldError id="budget-month-error" message={monthError} />
-              {/if}
-            </div>
-            <div class="space-y-1">
-              <Label for="budget-month-to" class="text-xs">To</Label>
-              <Input
-                id="budget-month-to"
-                type="date"
-                value={rangeEnd ? `${rangeEnd}-01` : ''}
-                min={form.referenceMonth ? `${form.referenceMonth}-01` : undefined}
-                aria-invalid={touched.rangeEnd && Boolean(rangeEndError)}
-                aria-describedby={touched.rangeEnd && rangeEndError
-                  ? 'budget-range-error'
-                  : undefined}
-                oninput={(event) => {
-                  rangeEnd = event.currentTarget.value.slice(0, 7)
-                }}
-                onblur={() => {
-                  touched.rangeEnd = true
-                }}
-              />
-              {#if touched.rangeEnd}
-                <FieldError id="budget-range-error" message={rangeEndError} />
-              {/if}
-            </div>
+            {@render monthField({
+              id: 'budget-month-from',
+              label: 'From',
+              value: form.referenceMonth,
+              touched: touched.month,
+              error: monthError,
+              errorId: 'budget-month-error',
+              onInput: (month) => {
+                form = { ...form, referenceMonth: month }
+              },
+              onBlur: () => {
+                touched.month = true
+              },
+            })}
+            {@render monthField({
+              id: 'budget-month-to',
+              label: 'To',
+              value: rangeEnd,
+              min: form.referenceMonth,
+              touched: touched.rangeEnd,
+              error: rangeEndError,
+              errorId: 'budget-range-error',
+              onInput: (month) => {
+                rangeEnd = month
+              },
+              onBlur: () => {
+                touched.rangeEnd = true
+              },
+            })}
           </div>
         {/if}
         {#if isRange}
@@ -379,7 +382,7 @@ function handleSave() {
             {@const category = findCategory(finance.state.categories, cat)}
             <div class="flex items-center gap-2">
               <span
-                class="category-icon grid size-8 shrink-0 place-items-center rounded-md sm:size-7"
+                class="category-icon grid size-8 shrink-0 place-items-center rounded-[8px] sm:size-7"
                 style="--category-color: {categoryColor(cat)}"
               >
                 <HugeiconsIcon icon={categoryIcon(cat)} size={16} class="size-4" />
@@ -408,7 +411,7 @@ function handleSave() {
 
         {#if budgetOverage > 0}
           <p
-            class="mt-2 rounded-xl bg-error-container p-3 text-xs text-on-error-container"
+            class="mt-2 rounded-[10px] bg-error-container p-3 text-xs text-on-error-container"
             role="alert"
           >
             Monthly category limits exceed the amount available to spend (planned income after
@@ -431,14 +434,14 @@ function handleSave() {
             <HugeiconsIcon icon={Delete02Icon} size={16} /> Delete
           </Button>
         {/if}
-        <Button variant="outline" onclick={() => requestOpenChange(false)}>Cancel</Button>
+        <Button variant="outline" onclick={() => guard.requestOpenChange(false)}>Cancel</Button>
         <Button onclick={handleSave} disabled={!canSubmit}>Save</Button>
       </DialogFooter>
     </div>
   </DialogContent>
 </Dialog>
 
-{#if confirmDiscard}
+{#if guard.confirmOpen}
   <ConfirmDialog
     open
     title="Discard changes?"
@@ -449,7 +452,7 @@ function handleSave() {
       onOpenChange(false)
     }}
     onOpenChange={(open) => {
-      if (!open) confirmDiscard = false
+      if (!open) guard.confirmOpen = false
     }}
   />
 {/if}

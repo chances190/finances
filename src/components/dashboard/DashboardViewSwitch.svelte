@@ -2,6 +2,12 @@
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { navigate, router } from '@/lib/router.svelte'
 
+interface Props {
+  class?: string
+}
+
+let { class: className }: Props = $props()
+
 const searchParams = $derived(new URLSearchParams(router.search))
 const view = $derived(searchParams.get('view') === 'yearly' ? 'yearly' : 'monthly')
 
@@ -17,6 +23,7 @@ function setView(value: string) {
 
 <SegmentedControl
   aria-label="Dashboard period"
+  class={className}
   value={view}
   options={[
     { value: 'monthly', label: 'Monthly' },

@@ -1,11 +1,10 @@
 <script lang="ts">
-import iconCloudCheck from '@ktibow/iconset-material-symbols/cloud-done'
-import iconCloudOff from '@ktibow/iconset-material-symbols/cloud-off'
+import iconCloudCheck from '@ktibow/iconset-material-symbols/cloud-done-outline-rounded'
+import iconCloudOff from '@ktibow/iconset-material-symbols/cloud-off-outline-rounded'
 import iconCloudUpload from '@ktibow/iconset-material-symbols/cloud-upload'
-import iconAlert from '@ktibow/iconset-material-symbols/error'
-import iconSync from '@ktibow/iconset-material-symbols/sync'
+import iconAlert from '@ktibow/iconset-material-symbols/error-outline-rounded'
+import iconSync from '@ktibow/iconset-material-symbols/sync-rounded'
 import { Icon } from 'm3-svelte'
-import { onMount } from 'svelte'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -15,8 +14,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { preloadGoogleIdentity } from '@/data/sync/googleIdentity'
-import { startSync, sync } from '@/lib/stores/sync.svelte'
+import { sync } from '@/lib/stores/sync.svelte'
 
 const STATUS_LABEL: Record<string, string> = {
   disconnected: 'Not connected',
@@ -27,14 +25,14 @@ const STATUS_LABEL: Record<string, string> = {
   conflict: 'Needs review',
 }
 
-onMount(() => {
-  preloadGoogleIdentity()
-  return startSync()
-})
-
 let open = $state(false)
 const connected = $derived(sync.meta.fileId !== null)
 const busy = $derived(sync.status === 'syncing')
+const warningTone = $derived(
+  sync.status === 'error' || sync.status === 'needs-reconnect' || sync.status === 'conflict'
+    ? 'text-tertiary'
+    : '',
+)
 
 function formatLastSynced(timestamp: number | null): string {
   if (!timestamp) return 'Never'
@@ -44,20 +42,20 @@ function formatLastSynced(timestamp: number | null): string {
 
 {#snippet statusIcon(value: string)}
   {#if value === 'syncing'}
-    <span class="animate-spin"><Icon icon={iconSync} size={22} /></span>
+    <span class="animate-spin"><Icon icon={iconSync} size={20} /></span>
   {:else if value === 'idle'}
-    <Icon icon={iconCloudCheck} size={22} />
+    <Icon icon={iconCloudCheck} size={20} />
   {:else if value === 'error' || value === 'conflict'}
-    <Icon icon={iconAlert} size={22} />
+    <Icon icon={iconAlert} size={20} />
   {:else}
-    <Icon icon={iconCloudOff} size={22} />
+    <Icon icon={iconCloudOff} size={20} />
   {/if}
 {/snippet}
 
 <Button
   variant="ghost"
   size="icon"
-  class={sync.status === 'needs-reconnect' ? 'text-muted-foreground' : ''}
+  class="size-10 rounded-full text-on-surface-variant {warningTone}"
   aria-label={`Backup and sync: ${STATUS_LABEL[sync.status] ?? sync.status}`}
   onclick={() => {
     open = true
@@ -73,27 +71,29 @@ function formatLastSynced(timestamp: number | null): string {
       <DialogDescription>Backup and sync your transactions through Google Drive.</DialogDescription>
     </DialogHeader>
 
-    <div class="panel grid gap-2 p-3">
-      <div class="flex items-center justify-between gap-2">
+    <div class="panel divide-y divide-border px-3.5 py-1 text-[12.5px]">
+      <div class="flex items-center justify-between gap-2 py-2.5">
         <span class="text-muted-foreground">Status</span>
-        <span class="flex items-center gap-1 font-medium">
+        <span class="flex items-center gap-1.5 font-medium {warningTone}">
           {@render statusIcon(sync.status)}
           {STATUS_LABEL[sync.status] ?? sync.status}
         </span>
       </div>
-      <div class="flex items-center justify-between gap-2">
+      <div class="flex items-center justify-between gap-2 py-2.5">
         <span class="text-muted-foreground">Last synced</span>
-        <span>{formatLastSynced(sync.meta.lastSyncedAt)}</span>
+        <span class="font-mono text-xs tabular-nums"
+          >{formatLastSynced(sync.meta.lastSyncedAt)}</span
+        >
       </div>
       {#if sync.status === 'needs-reconnect'}
-        <p class="text-muted-foreground">
+        <p class="py-2.5 text-muted-foreground">
           Google sign-in expired. Reconnect to resume syncing — your local data is safe.
         </p>
       {:else if sync.error}
-        <p class="text-destructive">{sync.error}</p>
+        <p class="py-2.5 text-xs text-tertiary">{sync.error}</p>
       {/if}
       {#if !sync.configured}
-        <p class="text-muted-foreground">
+        <p class="py-2.5 text-muted-foreground">
           Set `VITE_GOOGLE_CLIENT_ID` on the client and `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`
           on the Pages Function to enable sync.
         </p>

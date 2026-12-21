@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="theme-color" content="#fef7ff">
+    <meta name="theme-color" content="#f7f8f6">
     <meta name="description" content="Personal finance tracker">
     <link rel="icon" href="/icon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -15,14 +15,12 @@
     try {
       const themes = ['system', 'light', 'dark']
       const seeds = {
-        purple: '#6750a4',
-        blue: '#1a73e8',
-        teal: '#006a6a',
-        green: '#2e6c2e',
-        yellow: '#8b6c00',
-        orange: '#8f4c00',
-        red: '#b3261e',
-        pink: '#984061',
+        teal: '#3f6c68',
+        blue: '#3e5f87',
+        moss: '#4f6b45',
+        clay: '#8a5a3c',
+        plum: '#6b567f',
+        graphite: '#4c5b58',
       }
       let saved = {}
       try {
@@ -30,7 +28,7 @@
         if (parsed && typeof parsed === 'object') saved = parsed
       } catch {}
       const theme = themes.includes(saved.theme) ? saved.theme : 'system'
-      const seed = Object.hasOwn(seeds, saved.seed) ? saved.seed : 'purple'
+      const seed = Object.hasOwn(seeds, saved.seed) ? saved.seed : 'teal'
       const dark =
         theme === 'dark' ||
         (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)
@@ -44,7 +42,7 @@
         ?.setAttribute('href', dark ? '/icon-dark.svg' : '/icon.svg')
       document
         .querySelector('meta[name="theme-color"]')
-        ?.setAttribute('content', dark ? '#1c1b1f' : '#fef7ff')
+        ?.setAttribute('content', dark ? '#0f1311' : '#f7f8f6')
     } catch {}
     </script>
   </head>

@@ -20,7 +20,7 @@ import { addCurrency, formatCurrency, formatPlainCurrency, parseCurrency } from 
 import { finance } from '@/lib/stores/finance.svelte'
 import { toast } from '@/lib/stores/toast.svelte'
 import { toastUndo } from '@/lib/undo-toast'
-import type { SettleTarget } from './debt-helpers'
+import { type SettleTarget, sumOutstanding } from './debt-helpers'
 
 interface Props {
   target: SettleTarget
@@ -32,7 +32,7 @@ let { target, onOpenChange }: Props = $props()
 const rows = untrack(() => target.rows)
 const direction = rows[0]?.direction
 const counterparty = rows[0]?.counterparty
-const owed = rows.reduce((sum, row) => addCurrency(sum, row.outstanding), 0)
+const owed = sumOutstanding(rows)
 const description = rows.length === 1 ? rows[0].description : undefined
 
 let cash = $state(formatPlainCurrency(owed))

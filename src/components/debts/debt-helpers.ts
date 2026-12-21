@@ -49,6 +49,10 @@ export const SORT_LABELS: Record<DebtSort, string> = {
   name: 'Name',
 }
 
+export function sumOutstanding(rows: OutstandingMovement[]): number {
+  return rows.reduce((sum, row) => addCurrency(sum, row.outstanding), 0)
+}
+
 export function groupByPurchase(rows: OutstandingMovement[], sort: DebtSort): PurchaseGroup[] {
   const groups = new Map<string, PurchaseGroup>()
   for (const row of rows) {
@@ -114,12 +118,25 @@ export function sortPeople(people: PersonData[], sort: DebtSort): PersonData[] {
   )
 }
 
-export function formatDebtDate(date: string): string {
+function formatDebtDate(date: string): string {
   const [year, month, day] = date.split('-')
   return year && month && day ? `${day}/${month}/${year}` : date
 }
 
+export function initialsOf(name: string): string {
+  return name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? '')
+    .join('')
+}
+
 export function settlementHistory(row: OutstandingMovement): string {
+  if (row.outstanding <= 0.004) {
+    const dates = row.settlements.map((settlement) => formatDebtDate(settlement.date)).join(' · ')
+    return dates ? `Settled · ${dates}` : ''
+  }
   return row.settlements
     .map((settlement) =>
       [

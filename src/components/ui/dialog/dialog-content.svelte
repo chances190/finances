@@ -29,9 +29,9 @@ const variants: Record<DialogVariant, string> = {
   dialog:
     'grid w-full max-w-[calc(100%-2rem)] gap-4 p-6 top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 lg:max-w-md max-lg:top-auto max-lg:right-0 max-lg:bottom-[var(--sheet-lift)] max-lg:left-0 max-lg:max-h-[calc(var(--sheet-height)-1rem)] max-lg:max-w-none max-lg:translate-x-0 max-lg:translate-y-0 max-lg:overflow-y-auto max-lg:rounded-b-none max-lg:px-5 max-lg:pt-2 max-lg:pb-[calc(1.5rem+env(safe-area-inset-bottom))] max-lg:gap-3',
   sheet:
-    'grid top-auto right-0 bottom-[var(--sheet-lift)] left-0 w-full max-w-none max-h-[88dvh] gap-3 overflow-y-auto rounded-b-none px-5 pt-2 pb-[calc(1.5rem+env(safe-area-inset-bottom))] max-lg:max-h-[calc(var(--sheet-height)-1rem)] data-open:animate-none data-closed:animate-none lg:top-1/2 lg:right-auto lg:bottom-auto lg:left-1/2 lg:w-[min(100%-2rem,32rem)] lg:max-h-[88dvh] lg:-translate-x-1/2 lg:-translate-y-1/2 lg:rounded-[28px] lg:px-6 lg:pt-4 lg:pb-6',
+    'grid top-auto right-0 bottom-[var(--sheet-lift)] left-0 w-full max-w-none max-h-[88dvh] gap-3 overflow-y-auto rounded-b-none px-5 pt-2 pb-[calc(1.5rem+env(safe-area-inset-bottom))] max-lg:max-h-[calc(var(--sheet-height)-1rem)] data-open:animate-none data-closed:animate-none lg:top-1/2 lg:right-auto lg:bottom-auto lg:left-1/2 lg:w-[min(100%-2rem,32rem)] lg:max-h-[88dvh] lg:-translate-x-1/2 lg:-translate-y-1/2 lg:rounded-[26px] lg:px-6 lg:pt-4 lg:pb-6',
   'top-sheet':
-    'top-[calc(4rem+env(safe-area-inset-top))] right-2.5 left-2.5 w-auto max-w-none max-h-[calc(100dvh-5rem)] gap-3 rounded-xl p-4 data-open:animate-none data-closed:animate-none',
+    'top-[calc(4rem+env(safe-area-inset-top))] right-2.5 left-2.5 w-auto max-w-none max-h-[calc(100dvh-5rem)] gap-3 rounded-[16px] p-4 data-open:animate-none data-closed:animate-none',
 }
 </script>
 
@@ -46,7 +46,7 @@ const variants: Record<DialogVariant, string> = {
     <div
       aria-hidden="true"
       class={cn(
-        'mx-auto h-1 w-9 shrink-0 rounded-full bg-outline-variant',
+        'mx-auto h-[3px] w-7 shrink-0 rounded-full bg-on-surface/20',
         variant !== 'top-sheet' && 'lg:hidden',
       )}
     ></div>

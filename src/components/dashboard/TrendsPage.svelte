@@ -161,7 +161,7 @@ const commitmentsChart = $derived(buildCommitmentsChart(commitmentsData, commitm
 
     <div class="panel space-y-3 p-4">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <h2 class="text-base font-semibold">Monthly Income vs Spending</h2>
+        <h2 class="text-[15px] font-medium tracking-[-0.01em]">Monthly Income vs Spending</h2>
         <ChartLegend
           items={[
             { label: 'Income', color: palette.series.income },
@@ -181,7 +181,7 @@ const commitmentsChart = $derived(buildCommitmentsChart(commitmentsData, commitm
 
     {#if isCurrentYear}
       <div class="panel space-y-3 p-4">
-        <h2 class="text-base font-semibold">Upcoming Spending</h2>
+        <h2 class="text-[15px] font-medium tracking-[-0.01em]">Upcoming Spending</h2>
         {#if commitmentsData.length === 0}
           <EmptyState variant="cell" message="No upcoming spending." />
         {:else}
@@ -199,7 +199,7 @@ const commitmentsChart = $derived(buildCommitmentsChart(commitmentsData, commitm
 
     <div class="panel space-y-3 p-4">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <h2 class="text-base font-semibold">Category Trends</h2>
+        <h2 class="text-[15px] font-medium tracking-[-0.01em]">Category Trends</h2>
         {#if topCategorySeries.length > 0}
           <ChartLegend
             items={topCategorySeries.map((series) => ({
@@ -224,7 +224,7 @@ const commitmentsChart = $derived(buildCommitmentsChart(commitmentsData, commitm
     </div>
 
     <div class="panel space-y-3 p-4">
-      <h2 class="text-base font-semibold">Year Budget vs Actual</h2>
+      <h2 class="text-[15px] font-medium tracking-[-0.01em]">Year Budget vs Actual</h2>
       {#if yearlyBudgetVsActual.length === 0}
         <EmptyState variant="cell" message="No budgets set for this year." />
       {:else}
