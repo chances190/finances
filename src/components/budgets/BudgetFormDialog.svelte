@@ -408,7 +408,7 @@ function handleSave() {
 
         {#if budgetOverage > 0}
           <p
-            class="mt-2 rounded-lg border border-destructive/30 p-2 text-xs text-destructive"
+            class="mt-2 rounded-xl bg-error-container p-3 text-xs text-on-error-container"
             role="alert"
           >
             Monthly category limits exceed the amount available to spend (planned income after

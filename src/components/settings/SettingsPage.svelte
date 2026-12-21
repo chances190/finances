@@ -48,10 +48,10 @@ function setTheme(value: string) {
             title={seed.label}
             onclick={() => appearance.setSeed(seed.value)}
             class={cn(
-              'flex flex-col items-center gap-1.5 rounded-xl border px-2 py-3 transition-colors',
+              'flex flex-col items-center gap-1.5 rounded-2xl border-0 px-2 py-3 transition-colors',
               selected
-                ? 'border-primary bg-primary/10 text-foreground'
-                : 'border-border bg-card text-muted-foreground hover:bg-muted',
+                ? 'bg-secondary-container text-on-secondary-container'
+                : 'bg-surface-container-high text-muted-foreground hover:bg-primary/8',
             )}
           >
             <span

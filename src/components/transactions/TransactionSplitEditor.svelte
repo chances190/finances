@@ -107,7 +107,7 @@ let {
       </Button>
 
       <div
-        class="flex h-10 items-center justify-between rounded-lg border border-border bg-muted/40 px-3 text-xs"
+        class="flex h-10 items-center justify-between rounded-xl bg-surface-container-high px-3 text-xs"
       >
         <span class="flex items-baseline gap-1.5">
           <span class="text-muted-foreground">You</span>

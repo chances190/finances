@@ -22,9 +22,7 @@ const pacePct = $derived(
 </script>
 
 <div class="relative">
-  <div
-    class="relative flex h-6 w-full overflow-hidden rounded-md border border-border bg-background"
-  >
+  <div class="relative flex h-6 w-full overflow-hidden rounded-full bg-surface-container-high">
     <div class="absolute inset-y-0 left-0 bg-primary" style="width: {spentPct}%"></div>
     {#if reservePct - eatenPct > 0}
       <div

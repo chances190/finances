@@ -88,7 +88,7 @@ let { groups, onOpenPurchase, onSettleRows, onSettleCustom, onUndoSettlement }: 
         {@const allSettled = group.rows.every((row) => row.outstanding <= 0.004)}
         {@const status = groupStatus(group, allSettled)}
         {#each group.rows as row, index (row.counterparty)}
-          <TableRow class={allSettled ? 'opacity-60' : ''}>
+          <TableRow>
             {#if index === 0}
               <TableCell rowspan={group.rows.length} class="align-top">
                 <Badge variant="outline" class={status.color}>{status.label}</Badge>

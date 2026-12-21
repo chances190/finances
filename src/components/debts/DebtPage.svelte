@@ -1,5 +1,7 @@
 <script lang="ts">
-import { CheckmarkCircle02Icon, FilterIcon, PercentIcon } from '@hugeicons/core-free-icons'
+import { CheckmarkCircle02Icon, PercentIcon } from '@hugeicons/core-free-icons'
+import iconTune from '@ktibow/iconset-material-symbols/tune'
+import { Icon } from 'm3-svelte'
 import { MediaQuery } from 'svelte/reactivity'
 import EmptyState from '@/components/common/EmptyState.svelte'
 import HugeiconsIcon from '@/components/common/Icon.svelte'
@@ -330,7 +332,7 @@ function targetFor(person: PersonData, rows: OutstandingMovement[]): SettleTarge
       {@const openRows = group.rows.filter((row) => row.outstanding > 0.004)}
       {@const allSettled = openRows.length === 0}
       {@const status = groupStatus(group, allSettled)}
-      <div class="panel px-3 py-2 {allSettled ? 'opacity-60' : ''}">
+      <div class="panel px-3 py-2">
         <div class="flex items-start gap-2">
           <button
             type="button"
@@ -556,16 +558,23 @@ function targetFor(person: PersonData, rows: OutstandingMovement[]): SettleTarge
         </button>
       {/if}
     {:else}
-      <Button
-        variant="outline"
-        class="h-10 shrink-0 sm:h-9"
+      <button
+        type="button"
+        aria-label="Filters"
+        title="Filters"
+        class="relative flex size-11 shrink-0 items-center justify-center rounded-full bg-surface-container-high text-muted-foreground transition-colors hover:bg-primary/8 hover:text-foreground"
         onclick={() => {
           showFilters = true
         }}
       >
-        <HugeiconsIcon icon={FilterIcon} size={16} class="size-3" />
-        Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
-      </Button>
+        <Icon icon={iconTune} size={22} />
+        {#if activeFilterCount > 0}
+          <span
+            aria-hidden="true"
+            class="absolute top-2.5 right-2.5 size-1.5 rounded-full bg-primary"
+          ></span>
+        {/if}
+      </button>
     {/if}
   </div>
 

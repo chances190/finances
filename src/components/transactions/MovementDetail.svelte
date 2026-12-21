@@ -88,7 +88,7 @@ function formatDate(date: string): string {
       <div class="tx-entry-detail-amount {amountClass(movement)}">
         {movement.kind === 'income' ? '+' : ''}{formatCurrency(amount)}
       </div>
-      <p class="mt-1 text-sm font-semibold">{movement.description}</p>
+      <p class="mt-1 text-[15px] font-medium">{movement.description}</p>
     </div>
     {#if kindLabelOf(movement)}
       <Badge variant="outline" class="shrink-0 text-[10px]">{kindLabelOf(movement)}</Badge>
@@ -119,9 +119,9 @@ function formatDate(date: string): string {
   </div>
 
   {#if debtRows.length > 0}
-    <div class="mt-2 border-t border-border pt-2">
+    <div class="tx-detail-card">
       <span class="tx-eyebrow">Split</span>
-      <div class="mt-1 space-y-1 text-[11px]">
+      <div class="mt-1.5 space-y-1.5 text-xs">
         {#each debtRows as row (row.counterparty + row.direction)}
           <div class="flex items-baseline justify-between gap-3">
             <span class="min-w-0 truncate text-muted-foreground">
@@ -148,14 +148,14 @@ function formatDate(date: string): string {
   {/if}
 
   {#if reimbursement && reimbursement.refunds.length > 0}
-    <div class="mt-2 border-t border-border pt-2">
+    <div class="tx-detail-card">
       <div class="flex items-baseline justify-between gap-3">
         <span class="tx-eyebrow">Reimbursed</span>
-        <span class="text-[11px] text-muted-foreground">
+        <span class="text-xs text-muted-foreground">
           {formatCurrency(reimbursement.reimbursed)} of {formatCurrency(reimbursement.total)}
         </span>
       </div>
-      <div class="mt-1 space-y-1 text-[11px]">
+      <div class="mt-1.5 space-y-1.5 text-xs">
         {#each reimbursement.refunds as refund (refund.id)}
           <div class="flex items-baseline justify-between gap-3">
             <span class="min-w-0 truncate text-muted-foreground">
@@ -172,43 +172,43 @@ function formatDate(date: string): string {
     <p class="tx-entry-detail-note">{detail}</p>
   {/if}
 
-  <div class="-mx-4 mt-2 flex flex-col border-t border-border">
+  <div class="panel mt-4 flex flex-col overflow-hidden">
     {#if canEdit}
       <button
         type="button"
-        class="flex h-12 w-full items-center gap-3 px-4 text-left text-sm font-medium transition-colors hover:bg-primary/8"
+        class="flex min-h-[52px] w-full items-center gap-3.5 px-4 text-left text-[15px] font-medium transition-colors hover:bg-primary/8"
         onclick={() => onEdit(movement)}
       >
-        <Icon icon={iconEdit} size={20} class="text-muted-foreground" />
+        <Icon icon={iconEdit} size={22} class="text-muted-foreground" />
         <span>Edit entry</span>
       </button>
     {/if}
     {#if refundable > 0.004}
       <button
         type="button"
-        class="flex h-12 w-full items-center gap-3 px-4 text-left text-sm font-medium transition-colors hover:bg-primary/8"
+        class="flex min-h-[52px] w-full items-center gap-3.5 border-t border-border px-4 text-left text-[15px] font-medium transition-colors hover:bg-primary/8"
         onclick={() => onRefund(movement)}
       >
-        <Icon icon={iconCheckCircle} size={20} class="text-muted-foreground" />
+        <Icon icon={iconCheckCircle} size={22} class="text-muted-foreground" />
         <span>Reimburse</span>
       </button>
     {/if}
     {#if hasDebt}
       <button
         type="button"
-        class="flex h-12 w-full items-center gap-3 px-4 text-left text-sm font-medium transition-colors hover:bg-primary/8"
+        class="flex min-h-[52px] w-full items-center gap-3.5 border-t border-border px-4 text-left text-[15px] font-medium transition-colors hover:bg-primary/8"
         onclick={() => onGoToDebt(movement)}
       >
-        <Icon icon={iconGroup} size={20} class="text-muted-foreground" />
+        <Icon icon={iconGroup} size={22} class="text-muted-foreground" />
         <span>Go to debt</span>
       </button>
     {/if}
     <button
       type="button"
-      class="flex h-12 w-full items-center gap-3 px-4 text-left text-sm font-medium text-destructive transition-colors hover:bg-destructive/10"
+      class="flex min-h-[52px] w-full items-center gap-3.5 border-t border-border px-4 text-left text-[15px] font-medium text-destructive transition-colors hover:bg-destructive/10"
       onclick={() => onDelete(movement.id)}
     >
-      <Icon icon={iconDelete} size={20} />
+      <Icon icon={iconDelete} size={22} />
       <span>Delete</span>
     </button>
   </div>

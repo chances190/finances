@@ -34,7 +34,7 @@ const resolvedColor = $derived(resolveCategoryColor(category, color))
 
 <button
   type="button"
-  class="category-icon relative grid size-9 shrink-0 place-items-center rounded-xl ring-1 ring-border outline-none transition-colors after:absolute after:-inset-1.5 hover:ring-ring focus-visible:ring-2 focus-visible:ring-ring"
+  class="category-icon relative grid size-9 shrink-0 place-items-center rounded-xl outline-none transition-colors after:absolute after:-inset-1.5 hover:ring-2 hover:ring-primary/25 focus-visible:ring-2 focus-visible:ring-ring"
   style="--category-color: {resolvedColor}"
   aria-label={`Choose icon and color for ${category}`}
   title="Change icon and color"

@@ -140,8 +140,8 @@ let {
         aria-pressed={showReimbursements}
         onclick={onToggleReimbursements}
         class={showReimbursements
-          ? 'rounded-full border border-transparent bg-secondary-container px-3 py-1.5 text-xs font-semibold text-on-secondary-container'
-          : 'rounded-full border border-outline bg-transparent px-3 py-1.5 text-xs font-medium text-muted-foreground hover:bg-primary/8 hover:text-foreground'}
+          ? 'rounded-full border-0 bg-secondary-container px-3 py-1.5 text-xs font-semibold text-on-secondary-container'
+          : 'rounded-full border-0 bg-surface-container-high px-3 py-1.5 text-xs font-medium text-muted-foreground hover:bg-primary/8 hover:text-foreground'}
       >
         Show reimbursements
       </button>
@@ -150,8 +150,8 @@ let {
         aria-pressed={showSettlements}
         onclick={onToggleSettlements}
         class={showSettlements
-          ? 'rounded-full border border-transparent bg-secondary-container px-3 py-1.5 text-xs font-semibold text-on-secondary-container'
-          : 'rounded-full border border-outline bg-transparent px-3 py-1.5 text-xs font-medium text-muted-foreground hover:bg-primary/8 hover:text-foreground'}
+          ? 'rounded-full border-0 bg-secondary-container px-3 py-1.5 text-xs font-semibold text-on-secondary-container'
+          : 'rounded-full border-0 bg-surface-container-high px-3 py-1.5 text-xs font-medium text-muted-foreground hover:bg-primary/8 hover:text-foreground'}
       >
         Show settlements
       </button>

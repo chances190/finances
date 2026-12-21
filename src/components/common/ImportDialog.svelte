@@ -416,9 +416,7 @@ const matched = $derived(
               </p>
             {/if}
           </div>
-          <div
-            class="hidden max-h-64 overflow-y-auto rounded-lg border border-border bg-card sm:block"
-          >
+          <div class="hidden max-h-64 overflow-y-auto rounded-2xl bg-card sm:block">
             <Table>
               <TableHeader>
                 <TableRow>

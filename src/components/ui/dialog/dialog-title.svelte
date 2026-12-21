@@ -8,6 +8,6 @@ let { ref = $bindable(null), class: className, ...restProps }: DialogPrimitive.T
 <DialogPrimitive.Title
   bind:ref
   data-slot="dialog-title"
-  class={cn('font-heading text-base leading-tight font-semibold', className)}
+  class={cn('font-heading text-[18px] leading-tight font-medium', className)}
   {...restProps}
 />

@@ -289,7 +289,7 @@ function openMovement(movement: Movement) {
 
                 <button
                   type="button"
-                  class="flex min-w-0 flex-1 items-center gap-3 rounded-xl py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  class="flex min-w-0 flex-1 items-center gap-3 rounded-xl py-2.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   onclick={() => openMovement(movement)}
                   onpointerdown={(event) => startLongPress(event, movement)}
                   onpointermove={moveLongPress}
@@ -299,7 +299,7 @@ function openMovement(movement: Movement) {
                 >
                   <span class="min-w-0 flex-1">
                     <span class="flex min-w-0 items-center gap-1.5">
-                      <span class="truncate text-sm font-medium text-foreground">
+                      <span class="truncate text-[15px] font-medium text-foreground">
                         {movement.description}
                       </span>
                       {#if kindLabelOf(movement)}
@@ -309,7 +309,7 @@ function openMovement(movement: Movement) {
                       {/if}
                     </span>
                     <span
-                      class="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground"
+                      class="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 text-[12.5px] text-muted-foreground"
                     >
                       {#if category}
                         <span
@@ -329,7 +329,7 @@ function openMovement(movement: Movement) {
                     </span>
                     {#if detail || reimbursement}
                       <span
-                        class="mt-1 flex min-w-0 flex-wrap items-center gap-1 text-[11px] text-muted-foreground"
+                        class="mt-1 flex min-w-0 flex-wrap items-center gap-1.5 text-xs text-muted-foreground"
                       >
                         {#if detail}
                           <span class="min-w-0 truncate">{detail}</span>
@@ -339,7 +339,7 @@ function openMovement(movement: Movement) {
                       </span>
                     {/if}
                   </span>
-                  <span class="shrink-0 font-mono text-sm font-semibold {amountClass(movement)}">
+                  <span class="shrink-0 font-mono text-[15px] font-medium {amountClass(movement)}">
                     {movement.kind === 'income' ? '+' : ''}{formatCurrency(displayAmount(movement))}
                   </span>
                 </button>

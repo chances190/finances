@@ -113,7 +113,7 @@ onMount(() => {
           navigate('/')
         }}
       >
-        <BrandMark class="size-8 shrink-0" />
+        <BrandMark class="size-7 shrink-0" />
         <span class="min-w-0">
           <span class="brand-name">Finances</span>
           <span class="brand-sub hidden md:block">{monthLabel} · personal ledger</span>

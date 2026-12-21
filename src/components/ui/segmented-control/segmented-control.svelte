@@ -55,9 +55,9 @@ function handleKeydown(event: KeyboardEvent) {
       tabindex={index === Math.max(selectedIndex, 0) ? 0 : -1}
       onclick={() => onValueChange(option.value)}
       class={cn(
-        'flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-9 sm:px-3 sm:text-xs',
+        'flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-9 sm:px-3 sm:text-[13px]',
         selected
-          ? 'bg-secondary text-secondary-foreground font-semibold'
+          ? 'bg-surface-container-lowest text-foreground font-semibold shadow-1'
           : 'text-muted-foreground hover:bg-primary/8 hover:text-foreground',
       )}
     >

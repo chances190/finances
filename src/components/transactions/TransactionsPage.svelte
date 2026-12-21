@@ -1,5 +1,4 @@
 <script lang="ts">
-import { FilterIcon } from '@hugeicons/core-free-icons'
 import iconAdd from '@ktibow/iconset-material-symbols/add'
 import iconCallSplit from '@ktibow/iconset-material-symbols/call-split'
 import iconCategory from '@ktibow/iconset-material-symbols/category'
@@ -9,10 +8,10 @@ import iconDelete from '@ktibow/iconset-material-symbols/delete'
 import iconMoreVert from '@ktibow/iconset-material-symbols/more-vert'
 import iconSelectAll from '@ktibow/iconset-material-symbols/select-all'
 import iconTerminal from '@ktibow/iconset-material-symbols/terminal'
+import iconTune from '@ktibow/iconset-material-symbols/tune'
 import { FAB, Icon } from 'm3-svelte'
 import { MediaQuery } from 'svelte/reactivity'
 import FieldError from '@/components/common/FieldError.svelte'
-import HugeiconsIcon from '@/components/common/Icon.svelte'
 import PageHeader from '@/components/common/PageHeader.svelte'
 import SearchInput from '@/components/common/SearchInput.svelte'
 import { Button } from '@/components/ui/button'
@@ -695,16 +694,23 @@ function handleDelete(id: string) {
               <button type="button" class="tx-filter-clear" onclick={clearFilters}>Clear</button>
             {/if}
           {:else}
-            <Button
-              variant="outline"
-              class="h-10 shrink-0 sm:h-9"
+            <button
+              type="button"
+              aria-label="Filters"
+              title="Filters"
+              class="relative flex size-11 shrink-0 items-center justify-center rounded-full bg-surface-container-high text-muted-foreground transition-colors hover:bg-primary/8 hover:text-foreground"
               onclick={() => {
                 showFilters = true
               }}
             >
-              <HugeiconsIcon icon={FilterIcon} size={16} class="size-3" />
-              Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
-            </Button>
+              <Icon icon={iconTune} size={22} />
+              {#if activeFilterCount > 0}
+                <span
+                  aria-hidden="true"
+                  class="absolute top-2.5 right-2.5 size-1.5 rounded-full bg-primary"
+                ></span>
+              {/if}
+            </button>
           {/if}
         </div>
         {#if hasFilters}
@@ -751,7 +757,7 @@ function handleDelete(id: string) {
         type="button"
         aria-label="Quick add"
         title="Quick add"
-        class="flex size-12 items-center justify-center rounded-2xl bg-surface-container-highest text-on-surface shadow-3 transition-transform active:scale-95"
+        class="flex size-12 items-center justify-center rounded-2xl bg-secondary-container text-on-secondary-container shadow-2 transition-transform active:scale-95"
         onclick={() => {
           quickAddOpen = true
         }}
@@ -869,10 +875,10 @@ function handleDelete(id: string) {
       <DialogHeader>
         <DialogTitle>{selectionCount} selected</DialogTitle>
       </DialogHeader>
-      <div class="-mx-4 flex flex-col">
+      <div class="panel mt-1 flex flex-col overflow-hidden">
         <button
           type="button"
-          class="flex h-12 items-center gap-3 px-4 text-left text-sm font-medium transition-colors hover:bg-primary/8"
+          class="flex min-h-[52px] items-center gap-3.5 px-4 text-left text-[15px] font-medium transition-colors hover:bg-primary/8"
           onclick={() => {
             bulkActionsOpen = false
             bulkCategoryOpen = true
@@ -883,7 +889,7 @@ function handleDelete(id: string) {
         </button>
         <button
           type="button"
-          class="flex h-12 items-center gap-3 px-4 text-left text-sm font-medium transition-colors hover:bg-primary/8"
+          class="flex min-h-[52px] items-center gap-3.5 border-t border-border px-4 text-left text-[15px] font-medium transition-colors hover:bg-primary/8"
           onclick={() => {
             bulkActionsOpen = false
             bulkSplitOpen = true
@@ -894,7 +900,7 @@ function handleDelete(id: string) {
         </button>
         <button
           type="button"
-          class="flex h-12 items-center gap-3 px-4 text-left text-sm font-medium transition-colors hover:bg-primary/8"
+          class="flex min-h-[52px] items-center gap-3.5 border-t border-border px-4 text-left text-[15px] font-medium transition-colors hover:bg-primary/8"
           onclick={bulkReimburse}
         >
           <Icon icon={iconCheckCircle} size={22} class="text-muted-foreground" />
@@ -902,7 +908,7 @@ function handleDelete(id: string) {
         </button>
         <button
           type="button"
-          class="flex h-12 items-center gap-3 px-4 text-left text-sm font-medium text-destructive transition-colors hover:bg-destructive/10"
+          class="flex min-h-[52px] items-center gap-3.5 border-t border-border px-4 text-left text-[15px] font-medium text-destructive transition-colors hover:bg-destructive/10"
           onclick={bulkDelete}
         >
           <Icon icon={iconDelete} size={22} />
@@ -919,11 +925,11 @@ function handleDelete(id: string) {
       <DialogHeader>
         <DialogTitle>Edit category</DialogTitle>
       </DialogHeader>
-      <div class="-mx-4 flex max-h-[55dvh] flex-col overflow-y-auto">
+      <div class="panel flex max-h-[55dvh] flex-col overflow-y-auto">
         {#each quickAddCategories as category (category)}
           <button
             type="button"
-            class="flex h-12 shrink-0 items-center gap-3 px-4 text-left text-sm font-medium transition-colors hover:bg-primary/8"
+            class="flex min-h-[52px] shrink-0 items-center gap-3.5 border-t border-border px-4 text-left text-[15px] font-medium first:border-t-0 hover:bg-primary/8"
             onclick={() => bulkUpdateCategory(category)}
           >
             <Icon icon={iconCategory} size={22} class="text-muted-foreground" />

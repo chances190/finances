@@ -45,7 +45,7 @@ const items = [
       </span>
       <span
         class={cn(
-          'text-[10.5px] leading-tight',
+          'text-xs leading-tight',
           selected ? 'font-semibold text-foreground' : 'font-medium text-muted-foreground',
         )}
       >

@@ -17,7 +17,7 @@
   --m3v-bottom-offset: 72px;
 
   --radius: var(--m3-shape-medium);
-  --control-h: 2.625rem;
+  --control-h: 2.75rem;
   --category-l: 55%;
   --category-c: 0.14;
   --sheet-lift: 0px;
@@ -203,9 +203,14 @@
 @layer components {
   .panel,
   .list-panel {
-    @apply bg-card;
-    border-radius: var(--m3-shape-medium);
-    box-shadow: var(--m3-elevation-1);
+    background: var(--m3c-surface-container-lowest);
+    border-radius: var(--m3-shape-large);
+    box-shadow: none;
+  }
+
+  .dark .panel,
+  .dark .list-panel {
+    background: var(--m3c-surface-container-low);
   }
 
   .list-panel {
@@ -258,7 +263,7 @@
 
   .floating-surface,
   .dialog-surface {
-    background: var(--m3c-surface-container-high);
+    background: var(--m3c-surface-container-low);
     color: var(--m3c-on-surface);
   }
 
@@ -306,14 +311,14 @@
   }
 
   .brand-name {
-    font-size: 1.375rem;
-    font-weight: 500;
+    font-size: 1rem;
+    font-weight: 600;
     letter-spacing: -0.01em;
   }
 
   .brand-sub {
     color: var(--m3c-on-surface-variant);
-    font-size: 0.75rem;
+    font-size: 0.6875rem;
   }
 }
 
@@ -321,7 +326,7 @@
   .form-surface
     :is(input, textarea, [data-slot="select-trigger"]):not([type="checkbox"], [type="radio"]) {
     min-height: var(--control-h);
-    border-color: var(--m3c-outline-variant);
+    border: 0;
     background: var(--m3c-surface-container-highest);
     box-shadow: none;
   }
