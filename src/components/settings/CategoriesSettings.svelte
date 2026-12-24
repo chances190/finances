@@ -4,7 +4,7 @@ import ConfirmDialog from '@/components/common/ConfirmDialog.svelte'
 import EmptyState from '@/components/common/EmptyState.svelte'
 import HugeiconsIcon from '@/components/common/Icon.svelte'
 import RemovedCategories from '@/components/settings/RemovedCategories.svelte'
-import { categoryUsage, findCategory, isReservedCategory } from '@/domain/categories'
+import { categoryKey, categoryUsages, findCategory, isReservedCategory } from '@/domain/categories'
 import type { Category } from '@/domain/entities'
 import {
   CATEGORY_HUES,
@@ -48,8 +48,10 @@ const removed = $derived(
 let editor = $state<EditorState | null>(null)
 let pendingRename = $state<PendingRename | null>(null)
 
+const usages = $derived(categoryUsages(financeState))
+
 function usageOf(name: string) {
-  return categoryUsage(financeState, name)
+  return usages.get(categoryKey(name)) ?? { entries: 0, budgets: 0 }
 }
 
 function usageLabel(name: string): string {

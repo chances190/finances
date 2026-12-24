@@ -2,10 +2,10 @@
 import type { IconSvgElement } from '@hugeicons/svelte'
 import iconCheck from '@ktibow/iconset-material-symbols/check'
 import { createWindowVirtualizer } from '@tanstack/svelte-virtual'
-import { Icon } from 'm3-svelte'
 import { untrack } from 'svelte'
 import EmptyState from '@/components/common/EmptyState.svelte'
 import HugeiconsIcon from '@/components/common/Icon.svelte'
+import MaterialIcon from '@/components/common/MaterialIcon.svelte'
 import { Badge } from '@/components/ui/badge'
 import { findCategory } from '@/domain/categories'
 import type { Category } from '@/domain/entities'
@@ -283,7 +283,7 @@ function openMovement(movement: Movement) {
                           : 'border-outline text-transparent',
                       )}
                     >
-                      <Icon icon={iconCheck} size={14} />
+                      <MaterialIcon icon={iconCheck} size={14} />
                     </span>
                   {:else}
                     <span

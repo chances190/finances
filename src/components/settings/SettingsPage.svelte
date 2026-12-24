@@ -2,7 +2,8 @@
 import DataSettings from '@/components/common/DataSettings.svelte'
 import PageHeader from '@/components/common/PageHeader.svelte'
 import { SegmentedControl } from '@/components/ui/segmented-control'
-import { appearance, SEEDS, type ThemePreference } from '@/lib/stores/appearance.svelte'
+import { appearance } from '@/lib/stores/appearance.svelte'
+import { SEEDS, type ThemePreference } from '@/lib/theme'
 import { cn } from '@/lib/utils'
 
 function setTheme(value: string) {

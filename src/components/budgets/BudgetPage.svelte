@@ -1,10 +1,10 @@
 <script lang="ts">
 import iconAdd from '@ktibow/iconset-material-symbols/add'
-import { Icon } from 'm3-svelte'
 import { MediaQuery } from 'svelte/reactivity'
 import ConfirmDialog from '@/components/common/ConfirmDialog.svelte'
 import EmptyState from '@/components/common/EmptyState.svelte'
 import HugeiconsIcon from '@/components/common/Icon.svelte'
+import MaterialIcon from '@/components/common/MaterialIcon.svelte'
 import PageHeader from '@/components/common/PageHeader.svelte'
 import CategoriesSettings from '@/components/settings/CategoriesSettings.svelte'
 import { Badge } from '@/components/ui/badge'
@@ -325,7 +325,7 @@ function openNewBudget() {
         class="fab-accent flex size-[68px] items-center justify-center rounded-[20px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-95"
         onclick={openNewBudget}
       >
-        <Icon icon={iconAdd} size={30} />
+        <MaterialIcon icon={iconAdd} size={30} />
       </button>
     </div>
   {:else}

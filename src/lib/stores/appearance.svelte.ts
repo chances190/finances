@@ -1,23 +1,11 @@
 import { MediaQuery } from 'svelte/reactivity'
-
-export type ThemePreference = 'system' | 'light' | 'dark'
-export type ResolvedTheme = 'light' | 'dark'
-export type Seed = 'teal' | 'blue' | 'moss' | 'clay' | 'plum' | 'graphite'
-
-export interface SeedOption {
-  value: Seed
-  label: string
-  hex: string
-}
-
-export const SEEDS: SeedOption[] = [
-  { value: 'teal', label: 'Mineral Teal', hex: '#3f6c68' },
-  { value: 'blue', label: 'Ink Blue', hex: '#3e5f87' },
-  { value: 'moss', label: 'Moss', hex: '#4f6b45' },
-  { value: 'clay', label: 'Clay', hex: '#8a5a3c' },
-  { value: 'plum', label: 'Plum', hex: '#6b567f' },
-  { value: 'graphite', label: 'Graphite', hex: '#4c5b58' },
-]
+import {
+  type ResolvedTheme,
+  SEEDS,
+  type Seed,
+  THEME_PREFERENCES,
+  type ThemePreference,
+} from '@/lib/theme'
 
 interface AppearanceState {
   theme: ThemePreference
@@ -26,7 +14,7 @@ interface AppearanceState {
 
 const STORAGE_KEY = 'finances-theme'
 
-const themes: ThemePreference[] = ['system', 'light', 'dark']
+const themes: readonly ThemePreference[] = THEME_PREFERENCES
 const seedOptions = SEEDS.map((option) => option.value)
 
 const defaults: AppearanceState = {

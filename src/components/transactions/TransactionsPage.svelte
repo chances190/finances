@@ -9,9 +9,9 @@ import iconDelete from '@ktibow/iconset-material-symbols/delete'
 import iconFilter from '@ktibow/iconset-material-symbols/filter-list'
 import iconMoreVert from '@ktibow/iconset-material-symbols/more-vert'
 import iconSelectAll from '@ktibow/iconset-material-symbols/select-all'
-import { Icon } from 'm3-svelte'
 import { MediaQuery } from 'svelte/reactivity'
 import FieldError from '@/components/common/FieldError.svelte'
+import MaterialIcon from '@/components/common/MaterialIcon.svelte'
 import PageHeader from '@/components/common/PageHeader.svelte'
 import SearchInput from '@/components/common/SearchInput.svelte'
 import { Button } from '@/components/ui/button'
@@ -624,7 +624,7 @@ function handleDelete(id: string) {
             showAddForm = true
           }}
         >
-          <Icon icon={iconAdd} size={18} /> Add transaction
+          <MaterialIcon icon={iconAdd} size={18} /> Add transaction
         </Button>
       {/snippet}
     </PageHeader>
@@ -639,7 +639,7 @@ function handleDelete(id: string) {
         class="inline-flex size-9 items-center justify-center rounded-full transition-colors hover:bg-on-secondary-container/10"
         onclick={clearSelection}
       >
-        <Icon icon={iconClose} size={20} />
+        <MaterialIcon icon={iconClose} size={20} />
       </button>
       <span class="min-w-0 flex-1 truncate px-1 text-[15px] font-medium">
         {selectionCount} selected
@@ -651,7 +651,7 @@ function handleDelete(id: string) {
         class="inline-flex size-9 items-center justify-center rounded-full transition-colors hover:bg-on-secondary-container/10"
         onclick={toggleSelectAll}
       >
-        <Icon icon={iconSelectAll} size={20} />
+        <MaterialIcon icon={iconSelectAll} size={20} />
       </button>
       <button
         type="button"
@@ -662,7 +662,7 @@ function handleDelete(id: string) {
           bulkActionsOpen = true
         }}
       >
-        <Icon icon={iconMoreVert} size={20} />
+        <MaterialIcon icon={iconMoreVert} size={20} />
       </button>
     </div>
   {/if}
@@ -705,7 +705,7 @@ function handleDelete(id: string) {
                 showFilters = true
               }}
             >
-              <Icon icon={iconFilter} size={20} />
+              <MaterialIcon icon={iconFilter} size={20} />
               {#if activeFilterCount > 0}
                 <span
                   aria-hidden="true"
@@ -775,7 +775,7 @@ function handleDelete(id: string) {
           quickAddOpen = true
         }}
       >
-        <Icon icon={iconAddNotes} size={24} />
+        <MaterialIcon icon={iconAddNotes} size={24} />
       </button>
       <button
         type="button"
@@ -786,7 +786,7 @@ function handleDelete(id: string) {
           showAddForm = true
         }}
       >
-        <Icon icon={iconAdd} size={30} />
+        <MaterialIcon icon={iconAdd} size={30} />
       </button>
     </div>
   {/if}
@@ -884,7 +884,7 @@ function handleDelete(id: string) {
             bulkCategoryOpen = true
           }}
         >
-          <Icon icon={iconCategory} size={20} class="text-muted-foreground" />
+          <MaterialIcon icon={iconCategory} size={20} class="text-muted-foreground" />
           <span>Edit category</span>
         </button>
         <button
@@ -895,7 +895,7 @@ function handleDelete(id: string) {
             bulkSplitOpen = true
           }}
         >
-          <Icon icon={iconCallSplit} size={20} class="text-muted-foreground" />
+          <MaterialIcon icon={iconCallSplit} size={20} class="text-muted-foreground" />
           <span>Edit split / debt</span>
         </button>
         <button
@@ -903,7 +903,7 @@ function handleDelete(id: string) {
           class="flex min-h-[52px] items-center gap-2.5 px-3.5 text-left text-[14px] font-medium transition-colors hover:bg-primary/8"
           onclick={bulkReimburse}
         >
-          <Icon icon={iconCheckCircle} size={20} class="text-muted-foreground" />
+          <MaterialIcon icon={iconCheckCircle} size={20} class="text-muted-foreground" />
           <span>Reimburse purchases</span>
         </button>
         <button
@@ -911,7 +911,7 @@ function handleDelete(id: string) {
           class="flex min-h-[52px] items-center gap-2.5 px-3.5 text-left text-[14px] font-medium text-destructive transition-colors hover:bg-destructive/10"
           onclick={bulkDelete}
         >
-          <Icon icon={iconDelete} size={20} />
+          <MaterialIcon icon={iconDelete} size={20} />
           <span>Delete selected</span>
         </button>
       </div>
@@ -932,7 +932,7 @@ function handleDelete(id: string) {
             class="flex min-h-[52px] shrink-0 items-center gap-2.5 px-3.5 text-left text-[14px] font-medium hover:bg-primary/8"
             onclick={() => bulkUpdateCategory(category)}
           >
-            <Icon icon={iconCategory} size={20} class="text-muted-foreground" />
+            <MaterialIcon icon={iconCategory} size={20} class="text-muted-foreground" />
             <span>{category}</span>
           </button>
         {/each}

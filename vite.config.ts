@@ -2,14 +2,12 @@ import { svelte } from '@sveltejs/vite-plugin-svelte'
 import tailwindcss from '@tailwindcss/vite'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
-import { functionsMixins } from 'vite-plugin-functions-mixins'
 
 export default defineConfig({
   build: { cssTarget: 'esnext' },
   plugins: [
     svelte(),
     tailwindcss(),
-    functionsMixins({ deps: ['m3-svelte'] }),
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg', 'icon-dark.svg', 'apple-touch-icon.png'],

@@ -120,57 +120,41 @@ export function chartPalette(): ChartPalette {
   const read = (name: string, fallback: string) =>
     style ? readVar(style, name, fallback) : fallback
 
-  const probe = typeof document === 'undefined' ? null : document.createElement('span')
-  if (probe) {
-    probe.style.display = 'none'
-    document.body.appendChild(probe)
+  const series = dark ? SERIES_DARK : CHART_COLORS
+  const payment = {} as Record<DisplayPaymentMethod, string>
+  const paymentFallback = read('--m3c-on-surface-variant', dark ? '#a7b4af' : '#5d6a66')
+  for (const [method, variable] of Object.entries(PAYMENT_METHOD_VARS) as [
+    DisplayPaymentMethod,
+    string,
+  ][]) {
+    payment[method] = read(variable, paymentFallback)
   }
-  const color = (name: string, fallback: string) => {
-    if (!probe) return fallback
-    probe.style.color = `var(${name})`
-    const value = getComputedStyle(probe).color
-    return value && value !== 'rgba(0, 0, 0, 0)' ? value : fallback
+  const palette: ChartPalette = {
+    dark,
+    border: read('--hairline', dark ? 'rgba(255,255,255,0.075)' : 'rgba(24,33,31,0.075)'),
+    grid: read('--chart-grid', dark ? 'rgba(233,239,236,0.10)' : 'rgba(24,33,31,0.10)'),
+    muted: read('--m3c-on-surface-variant', dark ? '#a7b4af' : '#5d6a66'),
+    foreground: read('--m3c-on-surface', dark ? '#e9efec' : '#18211f'),
+    popover: read('--m3c-surface-container-lowest', dark ? '#191f1d' : '#ffffff'),
+    surface: read('--m3c-surface-container-lowest', dark ? '#191f1d' : '#ffffff'),
+    categoryL: read('--category-l', dark ? '78%' : '55%'),
+    categoryC: read('--category-c', dark ? '0.1' : '0.14'),
+    series: {
+      income: read('--m3c-primary', series.income),
+      expense: read('--m3c-error', series.expense),
+      primary: read('--m3c-secondary', series.primary),
+      warning: read('--m3c-secondary', series.warning),
+      suggestion: read('--m3c-secondary', series.suggestion),
+      projection: read('--m3c-tertiary', series.projection),
+      balance: read('--m3c-primary', series.balance),
+      budgeted: read('--hairline-strong', series.budgeted),
+      actual: read('--m3c-primary', series.actual),
+    },
+    actualBar: read('--m3c-primary', dark ? SERIES_DARK.actual : CHART_COLORS.actual),
+    payment,
   }
-
-  try {
-    const series = dark ? SERIES_DARK : CHART_COLORS
-    const payment = {} as Record<DisplayPaymentMethod, string>
-    const paymentFallback = color('--muted-foreground', dark ? '#a7b4af' : '#5d6a66')
-    for (const [method, variable] of Object.entries(PAYMENT_METHOD_VARS) as [
-      DisplayPaymentMethod,
-      string,
-    ][]) {
-      payment[method] = color(variable, paymentFallback)
-    }
-    const palette: ChartPalette = {
-      dark,
-      border: color('--hairline', dark ? 'rgba(255,255,255,0.075)' : 'rgba(24,33,31,0.075)'),
-      grid: color('--chart-grid', dark ? 'rgba(233,239,236,0.10)' : 'rgba(24,33,31,0.10)'),
-      muted: color('--m3c-on-surface-variant', dark ? '#a7b4af' : '#5d6a66'),
-      foreground: color('--m3c-on-surface', dark ? '#e9efec' : '#18211f'),
-      popover: color('--m3c-surface-container-lowest', dark ? '#191f1d' : '#ffffff'),
-      surface: color('--m3c-surface-container-lowest', dark ? '#191f1d' : '#ffffff'),
-      categoryL: read('--category-l', dark ? '78%' : '55%'),
-      categoryC: read('--category-c', dark ? '0.1' : '0.14'),
-      series: {
-        income: color('--chart-income', series.income),
-        expense: color('--chart-expense', series.expense),
-        primary: color('--chart-3', series.primary),
-        warning: color('--chart-3', series.warning),
-        suggestion: color('--chart-3', series.suggestion),
-        projection: color('--chart-2', series.projection),
-        balance: color('--chart-1', series.balance),
-        budgeted: color('--chart-budgeted', series.budgeted),
-        actual: color('--chart-1', series.actual),
-      },
-      actualBar: color('--chart-1', dark ? SERIES_DARK.actual : CHART_COLORS.actual),
-      payment,
-    }
-    cachedPalette = { key, palette }
-    return palette
-  } finally {
-    probe?.remove()
-  }
+  cachedPalette = { key, palette }
+  return palette
 }
 
 function baseOptions(palette: ChartPalette): ChartOptions {

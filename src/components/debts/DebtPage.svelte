@@ -3,10 +3,10 @@ import { CheckmarkCircle02Icon, PercentIcon, Undo02Icon } from '@hugeicons/core-
 import iconFilter from '@ktibow/iconset-material-symbols/filter-list'
 import iconGroup from '@ktibow/iconset-material-symbols/group'
 import iconReceipt from '@ktibow/iconset-material-symbols/receipt-long'
-import { Icon } from 'm3-svelte'
 import { MediaQuery } from 'svelte/reactivity'
 import EmptyState from '@/components/common/EmptyState.svelte'
 import HugeiconsIcon from '@/components/common/Icon.svelte'
+import MaterialIcon from '@/components/common/MaterialIcon.svelte'
 import PageHeader from '@/components/common/PageHeader.svelte'
 import SearchInput from '@/components/common/SearchInput.svelte'
 import FilterGroup from '@/components/transactions/FilterGroup.svelte'
@@ -556,11 +556,11 @@ function targetFor(person: PersonData, rows: OutstandingMovement[]): SettleTarge
 {/snippet}
 
 {#snippet purchaseViewIcon()}
-  <Icon icon={iconReceipt} size={16} />
+  <MaterialIcon icon={iconReceipt} size={16} />
 {/snippet}
 
 {#snippet personViewIcon()}
-  <Icon icon={iconGroup} size={16} />
+  <MaterialIcon icon={iconGroup} size={16} />
 {/snippet}
 
 {#snippet debtViewSwitch(extra: string)}
@@ -649,7 +649,7 @@ function targetFor(person: PersonData, rows: OutstandingMovement[]): SettleTarge
           showFilters = true
         }}
       >
-        <Icon icon={iconFilter} size={20} />
+        <MaterialIcon icon={iconFilter} size={20} />
         {#if activeFilterCount > 0}
           <span
             aria-hidden="true"

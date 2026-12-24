@@ -14,21 +14,13 @@
     <script>
     try {
       const themes = ['system', 'light', 'dark']
-      const seeds = {
-        teal: '#3f6c68',
-        blue: '#3e5f87',
-        moss: '#4f6b45',
-        clay: '#8a5a3c',
-        plum: '#6b567f',
-        graphite: '#4c5b58',
-      }
       let saved = {}
       try {
         const parsed = JSON.parse(localStorage.getItem('finances-theme') ?? '')
         if (parsed && typeof parsed === 'object') saved = parsed
       } catch {}
       const theme = themes.includes(saved.theme) ? saved.theme : 'system'
-      const seed = Object.hasOwn(seeds, saved.seed) ? saved.seed : 'teal'
+      const seed = typeof saved.seed === 'string' ? saved.seed : 'teal'
       const dark =
         theme === 'dark' ||
         (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)

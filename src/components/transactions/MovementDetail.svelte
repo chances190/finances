@@ -3,7 +3,7 @@ import iconCheckCircle from '@ktibow/iconset-material-symbols/check-circle'
 import iconDelete from '@ktibow/iconset-material-symbols/delete'
 import iconEdit from '@ktibow/iconset-material-symbols/edit'
 import iconGroup from '@ktibow/iconset-material-symbols/group'
-import { Icon } from 'm3-svelte'
+import MaterialIcon from '@/components/common/MaterialIcon.svelte'
 import {
   amountClass,
   amountOf,
@@ -185,7 +185,7 @@ const isFuture = $derived(monthRelation(movementMonth(movement)) === 'future')
         class="flex min-h-[52px] w-full items-center gap-2.5 px-3.5 text-left text-[14px] font-medium transition-colors hover:bg-primary/8"
         onclick={() => onEdit(movement)}
       >
-        <Icon icon={iconEdit} size={20} class="text-muted-foreground" />
+        <MaterialIcon icon={iconEdit} size={20} class="text-muted-foreground" />
         <span>Edit entry</span>
       </button>
     {/if}
@@ -195,7 +195,7 @@ const isFuture = $derived(monthRelation(movementMonth(movement)) === 'future')
         class="flex min-h-[52px] w-full items-center gap-2.5 px-3.5 text-left text-[14px] font-medium transition-colors hover:bg-primary/8"
         onclick={() => onRefund(movement)}
       >
-        <Icon icon={iconCheckCircle} size={20} class="text-muted-foreground" />
+        <MaterialIcon icon={iconCheckCircle} size={20} class="text-muted-foreground" />
         <span>Reimburse</span>
       </button>
     {/if}
@@ -205,7 +205,7 @@ const isFuture = $derived(monthRelation(movementMonth(movement)) === 'future')
         class="flex min-h-[52px] w-full items-center gap-2.5 px-3.5 text-left text-[14px] font-medium transition-colors hover:bg-primary/8"
         onclick={() => onGoToDebt(movement)}
       >
-        <Icon icon={iconGroup} size={20} class="text-muted-foreground" />
+        <MaterialIcon icon={iconGroup} size={20} class="text-muted-foreground" />
         <span>Go to debt</span>
       </button>
     {/if}
@@ -214,7 +214,7 @@ const isFuture = $derived(monthRelation(movementMonth(movement)) === 'future')
       class="flex min-h-[52px] w-full items-center gap-2.5 px-3.5 text-left text-[14px] font-medium text-destructive transition-colors hover:bg-destructive/10"
       onclick={() => onDelete(movement.id)}
     >
-      <Icon icon={iconDelete} size={20} />
+      <MaterialIcon icon={iconDelete} size={20} />
       <span>Delete</span>
     </button>
   </div>

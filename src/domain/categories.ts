@@ -33,23 +33,36 @@ export function activeSpendingCategoryNames(categories: readonly Category[]): st
   return activeCategoryNames(categories).filter((name) => !isReservedCategory(name))
 }
 
+export function categoryUsages(
+  data: FinanceData,
+): Map<string, { entries: number; budgets: number }> {
+  const usages = new Map<string, { entries: number; budgets: number }>()
+  const usageOf = (key: string) => {
+    let usage = usages.get(key)
+    if (!usage) {
+      usage = { entries: 0, budgets: 0 }
+      usages.set(key, usage)
+    }
+    return usage
+  }
+  for (const movement of data.movements) {
+    for (const posting of movement.postings) {
+      if (posting.category) usageOf(categoryKey(posting.category)).entries += 1
+    }
+  }
+  for (const budget of data.budgets) {
+    for (const [category, value] of Object.entries(budget.categoryLimits)) {
+      if (value > 0) usageOf(categoryKey(category)).budgets += 1
+    }
+  }
+  return usages
+}
+
 export function categoryUsage(
   data: FinanceData,
   name: string,
 ): { entries: number; budgets: number } {
-  const key = categoryKey(name)
-  let entries = 0
-  for (const movement of data.movements) {
-    entries += movement.postings.filter(
-      (posting) => posting.category && categoryKey(posting.category) === key,
-    ).length
-  }
-  const budgetCount = data.budgets.filter((budget) =>
-    Object.entries(budget.categoryLimits).some(
-      ([category, value]) => value > 0 && categoryKey(category) === key,
-    ),
-  ).length
-  return { entries, budgets: budgetCount }
+  return categoryUsages(data).get(categoryKey(name)) ?? { entries: 0, budgets: 0 }
 }
 
 export function normalizeCategoryData(data: FinanceData): FinanceData {

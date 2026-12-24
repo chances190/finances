@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "svelte-check --tsconfig ./tsconfig.json && vite build",
+    "generate:theme": "bun scripts/generate-theme.ts",
     "deploy": "bun run build && bunx wrangler pages deploy dist --project-name finances-chances190",
     "dev:api": "bun run build && bunx wrangler pages dev dist",
     "preview": "vite preview",
@@ -18,13 +19,13 @@
     "@fontsource/roboto-mono": "^5.3.1",
     "@hugeicons/core-free-icons": "^4.4.0",
     "@hugeicons/svelte": "^1.1.5",
+    "@ktibow/iconset-material-symbols": "0.0.1764827375",
     "@tanstack/svelte-virtual": "^3.13.54",
     "bits-ui": "^2.22.0",
     "chart.js": "^4.6.2",
     "chartjs-plugin-annotation": "^3.1.0",
     "clsx": "^2.1.1",
     "currency.js": "^2.0.4",
-    "m3-svelte": "^7.3.0",
     "ofx-js": "^1.1.2",
     "papaparse": "^5.7.0",
     "svelte": "^5.59.1",
@@ -45,7 +46,6 @@
     "tailwindcss": "^4.3.5",
     "typescript": "~5.7.2",
     "vite": "^8.3.8",
-    "vite-plugin-functions-mixins": "^0.5.0",
     "vite-plugin-pwa": "^2.0.0"
   }
 }

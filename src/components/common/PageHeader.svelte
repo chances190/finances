@@ -1,9 +1,9 @@
 <script lang="ts">
 import iconHistory from '@ktibow/iconset-material-symbols/history-rounded'
 import iconSettings from '@ktibow/iconset-material-symbols/settings-outline-rounded'
-import { Icon } from 'm3-svelte'
 import type { Snippet } from 'svelte'
 import { MediaQuery } from 'svelte/reactivity'
+import MaterialIcon from '@/components/common/MaterialIcon.svelte'
 import BrandMark from '@/components/shell/BrandMark.svelte'
 import SyncControl from '@/components/shell/SyncControl.svelte'
 import { DESKTOP_QUERY } from '@/lib/breakpoints'
@@ -47,7 +47,7 @@ const desktop = new MediaQuery(DESKTOP_QUERY)
         class="inline-flex size-10 items-center justify-center rounded-full text-on-surface-variant transition-colors hover:bg-primary/8 hover:text-foreground"
         onclick={() => navigate('/history')}
       >
-        <Icon icon={iconHistory} size={20} />
+        <MaterialIcon icon={iconHistory} size={20} />
       </button>
       <button
         type="button"
@@ -56,7 +56,7 @@ const desktop = new MediaQuery(DESKTOP_QUERY)
         class="inline-flex size-10 items-center justify-center rounded-full text-on-surface-variant transition-colors hover:bg-primary/8 hover:text-foreground"
         onclick={() => navigate('/settings')}
       >
-        <Icon icon={iconSettings} size={20} />
+        <MaterialIcon icon={iconSettings} size={20} />
       </button>
     </div>
   {/if}

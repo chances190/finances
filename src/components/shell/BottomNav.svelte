@@ -7,7 +7,7 @@ import iconTransactions from '@ktibow/iconset-material-symbols/receipt-long-outl
 import iconTransactionsActive from '@ktibow/iconset-material-symbols/receipt-long-rounded'
 import iconPlanning from '@ktibow/iconset-material-symbols/savings-outline-rounded'
 import iconPlanningActive from '@ktibow/iconset-material-symbols/savings-rounded'
-import { Icon } from 'm3-svelte'
+import MaterialIcon from '@/components/common/MaterialIcon.svelte'
 import { cn } from '@/lib/utils'
 
 interface Props {
@@ -43,7 +43,7 @@ const items = [
           selected ? 'bg-secondary-container text-primary' : 'text-on-surface-variant',
         )}
       >
-        <Icon icon={selected ? item.activeIcon : item.icon} size={21} />
+        <MaterialIcon icon={selected ? item.activeIcon : item.icon} size={21} />
       </span>
       <span
         class={cn(

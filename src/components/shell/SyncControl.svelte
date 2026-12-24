@@ -4,7 +4,7 @@ import iconCloudOff from '@ktibow/iconset-material-symbols/cloud-off-outline-rou
 import iconCloudUpload from '@ktibow/iconset-material-symbols/cloud-upload'
 import iconAlert from '@ktibow/iconset-material-symbols/error-outline-rounded'
 import iconSync from '@ktibow/iconset-material-symbols/sync-rounded'
-import { Icon } from 'm3-svelte'
+import MaterialIcon from '@/components/common/MaterialIcon.svelte'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -42,13 +42,13 @@ function formatLastSynced(timestamp: number | null): string {
 
 {#snippet statusIcon(value: string)}
   {#if value === 'syncing'}
-    <span class="animate-spin"><Icon icon={iconSync} size={20} /></span>
+    <span class="animate-spin"><MaterialIcon icon={iconSync} size={20} /></span>
   {:else if value === 'idle'}
-    <Icon icon={iconCloudCheck} size={20} />
+    <MaterialIcon icon={iconCloudCheck} size={20} />
   {:else if value === 'error' || value === 'conflict'}
-    <Icon icon={iconAlert} size={20} />
+    <MaterialIcon icon={iconAlert} size={20} />
   {:else}
-    <Icon icon={iconCloudOff} size={20} />
+    <MaterialIcon icon={iconCloudOff} size={20} />
   {/if}
 {/snippet}
 
@@ -108,7 +108,7 @@ function formatLastSynced(timestamp: number | null): string {
         </Button>
       {:else}
         <Button onclick={() => void sync.connect()} disabled={busy || !sync.configured}>
-          <Icon icon={iconCloudUpload} size={18} />
+          <MaterialIcon icon={iconCloudUpload} size={18} />
           {busy ? 'Connecting…' : 'Connect Google Drive'}
         </Button>
       {/if}

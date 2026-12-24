@@ -10,7 +10,7 @@ import iconPlanning from '@ktibow/iconset-material-symbols/savings-outline-round
 import iconPlanningActive from '@ktibow/iconset-material-symbols/savings-rounded'
 import iconSettings from '@ktibow/iconset-material-symbols/settings-outline-rounded'
 import iconSettingsActive from '@ktibow/iconset-material-symbols/settings-rounded'
-import { Icon } from 'm3-svelte'
+import MaterialIcon from '@/components/common/MaterialIcon.svelte'
 import type { NavIconName } from './nav'
 
 interface Props {
@@ -33,5 +33,5 @@ const icons = {
 </script>
 
 <span class={className}>
-  <Icon icon={active ? icons[name].active : icons[name].default} size={20} />
+  <MaterialIcon icon={active ? icons[name].active : icons[name].default} size={20} />
 </span>
