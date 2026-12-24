@@ -19,6 +19,7 @@ import {
   groupBudgetsByRange,
   incomeByMonth,
   installmentInfo,
+  installmentInfoMap,
   isBalanced,
   linkedPurchase,
   linkedRefunds,
@@ -29,6 +30,7 @@ import {
   paceByMonth,
   paymentMethodOf,
   reimbursementSummary,
+  reimbursementSummaryMap,
   spendingPace,
   voucherBalance,
   yearSummary,
@@ -112,6 +114,16 @@ describe('buildPurchase', () => {
       rootId: 'p1',
     })
     expect(installmentInfo(movements[2], movements)).toEqual({
+      index: 2,
+      total: 3,
+      rootId: 'p1',
+    })
+    expect(installmentInfoMap(movements).get('p1')).toEqual({
+      index: 0,
+      total: 3,
+      rootId: 'p1',
+    })
+    expect(installmentInfoMap(movements).get(movements[2].id)).toEqual({
       index: 2,
       total: 3,
       rootId: 'p1',
@@ -441,6 +453,13 @@ describe('buildRefund', () => {
     })
     expect(linkedRefunds(dinner, [dinner, partial, unlinked])).toEqual([partial])
     expect(linkedPurchase(partial, [dinner, partial])).toBe(dinner)
+    const summaries = reimbursementSummaryMap([dinner, partial, rest, unlinked])
+    expect(summaries.get(dinner.id)).toMatchObject({
+      status: 'full',
+      reimbursed: 100,
+      remaining: 0,
+      refunds: [partial, rest],
+    })
   })
 })
 

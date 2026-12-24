@@ -28,7 +28,6 @@ const STORAGE_KEY = 'finances-theme'
 
 const themes: ThemePreference[] = ['system', 'light', 'dark']
 const seedOptions = SEEDS.map((option) => option.value)
-const seedHex = new Map(SEEDS.map((option) => [option.value, option.hex]))
 
 const defaults: AppearanceState = {
   theme: 'system',
@@ -64,7 +63,7 @@ function apply() {
   const root = document.documentElement
   root.classList.toggle('dark', resolved === 'dark')
   root.style.colorScheme = resolved
-  root.style.setProperty('--m3v-source', seedHex.get(saved.seed) ?? '#3f6c68')
+  root.dataset.seed = saved.seed
 
   const background =
     getComputedStyle(document.body).backgroundColor || (resolved === 'dark' ? '#0a0f0f' : '#f6faf9')

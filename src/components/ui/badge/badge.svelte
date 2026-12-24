@@ -2,7 +2,7 @@
 import { tv, type VariantProps } from 'tailwind-variants'
 
 export const badgeVariants = tv({
-  base: 'h-5 gap-1 rounded-[7px] border-0 px-2 py-0.5 text-[10px] font-medium transition-all [&>svg]:size-3! group/badge inline-flex w-fit shrink-0 items-center justify-center overflow-hidden whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 [&>svg]:pointer-events-none',
+  base: 'h-5 gap-1 rounded-[7px] border-0 px-2 py-0.5 text-[10px] font-medium transition-colors [&>svg]:size-3! group/badge inline-flex w-fit shrink-0 items-center justify-center overflow-hidden whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 [&>svg]:pointer-events-none',
   variants: {
     variant: {
       default: 'bg-primary text-primary-foreground [a]:hover:bg-primary/90',

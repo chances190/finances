@@ -2,7 +2,7 @@
 @import "tw-animate-css";
 @import "m3-svelte/etc/styles.css";
 @import "m3-svelte/etc/recommended-styles.css";
-@import "m3-svelte/etc/livetheme/tonalspot2025.css";
+@import "./theme-palette.css";
 @import "@fontsource/roboto/400.css";
 @import "@fontsource/roboto/500.css";
 @import "@fontsource/roboto/600.css";
@@ -17,13 +17,11 @@
 
 :root {
   color-scheme: light dark;
-  --m3v-source: #3f6c68;
   --m3-font: "Roboto", system-ui, -apple-system, sans-serif;
   --m3-font-mono: "Roboto Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   --m3v-bottom-offset: 90px;
 
   --accent: var(--m3c-primary);
-  --accent-strong: color-mix(in oklab, var(--m3c-primary) 88%, var(--m3c-on-primary));
   --on-accent: var(--m3c-on-primary);
   --accent-container: var(--m3c-primary-container);
   --on-accent-container: var(--m3c-on-primary-container);
@@ -35,8 +33,6 @@
   --ink: var(--m3c-on-surface);
   --ink-2: var(--m3c-on-surface-variant);
   --ink-3: var(--m3c-outline);
-  --hairline: color-mix(in oklab, var(--m3c-outline-variant) 32%, transparent);
-  --hairline-strong: color-mix(in oklab, var(--m3c-outline-variant) 58%, transparent);
 
   --radius: var(--m3-shape-medium);
   --control-h: 2.75rem;
@@ -74,11 +70,9 @@
   --input: var(--hairline);
   --ring: var(--accent);
   --brand: var(--accent);
-  --state-hover: color-mix(in oklab, var(--m3c-on-surface) 8%, transparent);
   --shadow-floating: var(--m3-elevation-2);
   --shadow-dialog: var(--m3-elevation-3);
   --shadow-dialog-center: var(--m3-elevation-3);
-  --chart-grid: color-mix(in oklab, var(--m3c-on-surface) 10%, transparent);
   --chart-income: var(--m3c-primary);
   --chart-expense: var(--m3c-error);
   --chart-1: var(--m3c-primary);
@@ -211,7 +205,13 @@
 
   * {
     border-color: var(--hairline);
-    outline-color: color-mix(in oklab, var(--m3c-primary) 50%, transparent);
+    outline-color: var(--focus-outline);
+  }
+
+  :focus-visible {
+    outline: none;
+    animation: none;
+    box-shadow: 0 0 0 3px var(--m3c-secondary);
   }
 }
 

@@ -2,6 +2,7 @@
 import { Dialog as DialogPrimitive } from 'bits-ui'
 import type { ComponentProps, Snippet } from 'svelte'
 import { cn, type WithoutChildrenOrChild } from '@/lib/utils.js'
+import { viewport } from '@/lib/viewport.svelte'
 import DialogOverlay from './dialog-overlay.svelte'
 import DialogPortal from './dialog-portal.svelte'
 
@@ -14,6 +15,7 @@ let {
   portalProps,
   children,
   variant = 'dialog',
+  style,
   ...restProps
 }: WithoutChildrenOrChild<DialogPrimitive.ContentProps> & {
   portalProps?: WithoutChildrenOrChild<ComponentProps<typeof DialogPortal>>
@@ -21,6 +23,10 @@ let {
   overlayClass?: string
   variant?: DialogVariant
 } = $props()
+
+const sheetStyle = $derived(
+  `--sheet-lift: ${viewport.lift}px; --sheet-height: ${viewport.height}px;${style ? ` ${style}` : ''}`,
+)
 
 const base =
   'dialog-surface text-popover-foreground data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95 text-sm duration-150 fixed z-50 outline-none'
@@ -41,6 +47,7 @@ const variants: Record<DialogVariant, string> = {
     bind:ref
     data-slot="dialog-content"
     class={cn(base, variants[variant], className)}
+    style={sheetStyle}
     {...restProps}
   >
     <div

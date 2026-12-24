@@ -31,8 +31,7 @@ import {
   fundingAccountOf,
   grossPurchaseAmount,
   type IncomePaymentMethod,
-  type InstallmentInfo,
-  installmentInfo,
+  installmentInfoMap,
   localYMD,
   type Movement,
   movementMonth,
@@ -41,9 +40,8 @@ import {
   PAYMENT_METHODS,
   type PaymentMethod,
   type PurchaseShare,
-  type ReimbursementSummary,
   refundableAmount,
-  reimbursementSummary,
+  reimbursementSummaryMap,
 } from '@/domain/ledger'
 import { DESKTOP_QUERY } from '@/lib/breakpoints'
 import { parseCurrency } from '@/lib/currency'
@@ -174,14 +172,10 @@ const allCounterparties = $derived.by(() => {
   return Array.from(names).sort()
 })
 
-const installmentsById = $derived.by(() => {
-  const map = new Map<string, InstallmentInfo>()
-  for (const movement of financeState.movements) {
-    const info = installmentInfo(movement, financeState.movements)
-    if (info) map.set(movement.id, info)
-  }
-  return map
-})
+const movementsById = $derived(
+  new Map(financeState.movements.map((movement) => [movement.id, movement])),
+)
+const installmentsById = $derived(installmentInfoMap(financeState.movements))
 
 const debtRowsById = $derived.by(() => {
   const map = new Map<string, OutstandingMovement[]>()
@@ -195,15 +189,7 @@ const debtRowsById = $derived.by(() => {
   return map
 })
 
-const reimbursementsById = $derived.by(() => {
-  const map = new Map<string, ReimbursementSummary>()
-  for (const movement of financeState.movements) {
-    if (movement.kind !== 'purchase') continue
-    const summary = reimbursementSummary(movement, financeState.movements)
-    if (summary.status !== 'none') map.set(movement.id, summary)
-  }
-  return map
-})
+const reimbursementsById = $derived(reimbursementSummaryMap(financeState.movements))
 
 const allPaymentMethods = $derived.by(() => {
   const labels = new Set<string>([...PAYMENT_METHODS, 'Someone else'])
@@ -753,19 +739,25 @@ function handleDelete(id: string) {
       />
     </div>
 
-    <TransactionsRail
-      movements={financeState.movements}
-      budgets={financeState.budgets}
-      {selected}
-      month={railMonth}
-      onEdit={openEdit}
-      onRefund={(movement) => {
-        refundPurchase = movement
-      }}
-      onDelete={handleDelete}
-      onGoToDebt={goToDebt}
-      onOpenDebt={openDebt}
-    />
+    {#if desktop.current}
+      <TransactionsRail
+        movements={financeState.movements}
+        budgets={financeState.budgets}
+        {selected}
+        {movementsById}
+        {installmentsById}
+        {debtRowsById}
+        {reimbursementsById}
+        month={railMonth}
+        onEdit={openEdit}
+        onRefund={(movement) => {
+          refundPurchase = movement
+        }}
+        onDelete={handleDelete}
+        onGoToDebt={goToDebt}
+        onOpenDebt={openDebt}
+      />
+    {/if}
   </div>
 
   {#if selectionCount === 0}
@@ -808,7 +800,10 @@ function handleDelete(id: string) {
       </DialogHeader>
       <MovementDetail
         movement={selected}
-        allMovements={financeState.movements}
+        {movementsById}
+        {installmentsById}
+        {debtRowsById}
+        {reimbursementsById}
         onEdit={openEdit}
         onRefund={(movement) => {
           refundPurchase = movement

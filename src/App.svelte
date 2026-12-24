@@ -21,7 +21,7 @@ import { initAppearance } from '@/lib/stores/appearance.svelte'
 import { finance, flushFinance, loadFinance } from '@/lib/stores/finance.svelte'
 import { startSync } from '@/lib/stores/sync.svelte'
 import { toast } from '@/lib/stores/toast.svelte'
-import { initViewport } from '@/lib/viewport'
+import { initViewport } from '@/lib/viewport.svelte'
 
 const desktop = new MediaQuery(DESKTOP_QUERY)
 

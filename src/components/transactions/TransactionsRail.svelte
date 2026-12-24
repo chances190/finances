@@ -8,7 +8,13 @@ import {
   spendingPace,
 } from '@/domain/calculations'
 import type { Budget } from '@/domain/entities'
-import { type Movement, outstandingMovements } from '@/domain/ledger'
+import {
+  type InstallmentInfo,
+  type Movement,
+  type OutstandingMovement,
+  outstandingMovements,
+  type ReimbursementSummary,
+} from '@/domain/ledger'
 import { formatCurrency } from '@/lib/currency'
 import { formatMonthName } from '@/lib/dates'
 import MovementDetail from './MovementDetail.svelte'
@@ -17,6 +23,10 @@ interface Props {
   movements: Movement[]
   budgets: Budget[]
   selected: Movement | null
+  movementsById: Map<string, Movement>
+  installmentsById: Map<string, InstallmentInfo>
+  debtRowsById: Map<string, OutstandingMovement[]>
+  reimbursementsById: Map<string, ReimbursementSummary>
   month: string
   onEdit: (movement: Movement) => void
   onRefund: (movement: Movement) => void
@@ -29,6 +39,10 @@ let {
   movements,
   budgets,
   selected,
+  movementsById,
+  installmentsById,
+  debtRowsById,
+  reimbursementsById,
   month,
   onEdit,
   onRefund,
@@ -136,7 +150,10 @@ const debtCount = $derived(receivablePeople.length + payablePeople.length)
     {#if selected}
       <MovementDetail
         movement={selected}
-        allMovements={movements}
+        {movementsById}
+        {installmentsById}
+        {debtRowsById}
+        {reimbursementsById}
         {onEdit}
         {onRefund}
         {onDelete}

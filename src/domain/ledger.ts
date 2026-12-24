@@ -340,6 +340,50 @@ export function installmentInfo(movement: Movement, movements: Movement[]): Inst
   return index >= 0 ? { index, total: group.length, rootId } : null
 }
 
+export function installmentInfoMap(movements: Movement[]): Map<string, InstallmentInfo> {
+  const purchases: Movement[] = []
+  const purchaseIds = new Set<string>()
+  for (const movement of movements) {
+    if (movement.kind !== 'purchase') continue
+    purchases.push(movement)
+    purchaseIds.add(movement.id)
+  }
+
+  const rootOf = new Map<string, string>()
+  const members = new Map<string, Movement[]>()
+  for (const movement of purchases) {
+    const linkedRoot = (movement.links ?? []).find((id) => purchaseIds.has(id))
+    rootOf.set(movement.id, linkedRoot ?? movement.id)
+  }
+  for (const movement of purchases) {
+    const roots = new Set<string>([movement.id])
+    for (const id of movement.links ?? []) {
+      if (purchaseIds.has(id)) roots.add(id)
+    }
+    for (const root of roots) {
+      const group = members.get(root)
+      if (group) group.push(movement)
+      else members.set(root, [movement])
+    }
+  }
+
+  const ordered = new Map<string, Movement[]>()
+  const result = new Map<string, InstallmentInfo>()
+  for (const movement of purchases) {
+    const rootId = rootOf.get(movement.id) ?? movement.id
+    const group = members.get(rootId)
+    if (!group || group.length <= 1) continue
+    let sorted = ordered.get(rootId)
+    if (!sorted) {
+      sorted = [...group].sort((a, b) => a.date.localeCompare(b.date))
+      ordered.set(rootId, sorted)
+    }
+    const index = sorted.findIndex((candidate) => candidate.id === movement.id)
+    if (index >= 0) result.set(movement.id, { index, total: sorted.length, rootId })
+  }
+  return result
+}
+
 export function expenseAmount(movement: Movement): number {
   return fromCents(
     movement.postings
@@ -522,6 +566,41 @@ export function reimbursementSummary(
   return { status, total, reimbursed, remaining, refunds }
 }
 
+export function reimbursementSummaryMap(movements: Movement[]): Map<string, ReimbursementSummary> {
+  const purchases: Movement[] = []
+  const purchaseIds = new Set<string>()
+  for (const movement of movements) {
+    if (movement.kind !== 'purchase') continue
+    purchases.push(movement)
+    purchaseIds.add(movement.id)
+  }
+
+  const refundsByPurchase = new Map<string, Movement[]>()
+  for (const movement of movements) {
+    if (movement.kind !== 'refund') continue
+    for (const linkedId of new Set(movement.links ?? [])) {
+      if (linkedId === movement.id || !purchaseIds.has(linkedId)) continue
+      const refunds = refundsByPurchase.get(linkedId)
+      if (refunds) refunds.push(movement)
+      else refundsByPurchase.set(linkedId, [movement])
+    }
+  }
+
+  const result = new Map<string, ReimbursementSummary>()
+  for (const purchase of purchases) {
+    const total = expenseAmount(purchase)
+    const refunds = [...(refundsByPurchase.get(purchase.id) ?? [])].sort((a, b) =>
+      a.date.localeCompare(b.date),
+    )
+    const reimbursed = refunds.reduce((sum, refund) => addCurrency(sum, refundAmount(refund)), 0)
+    const remaining = Math.max(0, addCurrency(total, -reimbursed))
+    const status: ReimbursementSummary['status'] =
+      reimbursed <= 0.004 ? 'none' : remaining <= 0.004 ? 'full' : 'partial'
+    result.set(purchase.id, { status, total, reimbursed, remaining, refunds })
+  }
+  return result
+}
+
 export function refundableAmount(purchase: Movement, movements: Movement[]): number {
   return reimbursementSummary(purchase, movements).remaining
 }
@@ -625,6 +704,13 @@ export function outstandingMovements(
 
   sources.sort((a, b) => a.date.localeCompare(b.date) || a.order - b.order)
 
+  const sourcesByCounterparty = new Map<string, typeof sources>()
+  for (const source of sources) {
+    const list = sourcesByCounterparty.get(source.counterparty)
+    if (list) list.push(source)
+    else sourcesByCounterparty.set(source.counterparty, [source])
+  }
+
   const settlements = movements
     .map((movement, order) => {
       if (movement.kind !== 'settlement') return null
@@ -667,8 +753,8 @@ export function outstandingMovements(
   for (const settlement of settlements) {
     let remaining = settlement.amount
     const overpaid = addCurrency(settlement.paid, -settlement.amount)
-    const candidates = sources.filter(
-      (source) => source.counterparty === settlement.counterparty && source.outstanding > 0.004,
+    const candidates = (sourcesByCounterparty.get(settlement.counterparty) ?? []).filter(
+      (source) => source.outstanding > 0.004,
     )
     const ordered = [
       ...candidates.filter((source) => settlement.links.has(source.movementId)),

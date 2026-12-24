@@ -15,36 +15,46 @@ import { Badge } from '@/components/ui/badge'
 import {
   categoryOf,
   grossPurchaseAmount,
-  installmentInfo,
-  linkedPurchase,
+  type InstallmentInfo,
   type Movement,
   monthRelation,
   movementMonth,
-  outstandingMovements,
+  type OutstandingMovement,
+  type ReimbursementSummary,
   refundAmount,
-  refundableAmount,
-  reimbursementSummary,
 } from '@/domain/ledger'
 import { formatCurrency } from '@/lib/currency'
 import { formatFullDate } from '@/lib/dates'
 
 interface Props {
   movement: Movement
-  allMovements: Movement[]
+  movementsById: Map<string, Movement>
+  installmentsById: Map<string, InstallmentInfo>
+  debtRowsById: Map<string, OutstandingMovement[]>
+  reimbursementsById: Map<string, ReimbursementSummary>
   onEdit: (movement: Movement) => void
   onRefund: (movement: Movement) => void
   onDelete: (id: string) => void
   onGoToDebt: (movement: Movement) => void
 }
 
-let { movement, allMovements, onEdit, onRefund, onDelete, onGoToDebt }: Props = $props()
+let {
+  movement,
+  movementsById,
+  installmentsById,
+  debtRowsById,
+  reimbursementsById,
+  onEdit,
+  onRefund,
+  onDelete,
+  onGoToDebt,
+}: Props = $props()
 
 const category = $derived(categoryOf(movement))
-const installment = $derived(installmentInfo(movement, allMovements))
-const debtRows = $derived(
-  (['receivable', 'payable'] as const).flatMap((direction) =>
-    outstandingMovements(allMovements, direction).filter((row) => row.movementId === movement.id),
-  ),
+const installment = $derived(installmentsById.get(movement.id) ?? null)
+const debtRows = $derived(debtRowsById.get(movement.id) ?? [])
+const reimbursement = $derived(
+  movement.kind === 'purchase' ? (reimbursementsById.get(movement.id) ?? null) : null,
 )
 const detail = $derived(detailOf(movement, debtRows))
 const counterparties = $derived([
@@ -53,15 +63,15 @@ const counterparties = $derived([
   ),
 ])
 const canEdit = $derived(movement.kind === 'purchase' || movement.kind === 'income')
-const refundable = $derived(
-  movement.kind === 'purchase' ? refundableAmount(movement, allMovements) : 0,
-)
-const reimbursement = $derived(
-  movement.kind === 'purchase' ? reimbursementSummary(movement, allMovements) : null,
-)
-const purchase = $derived(
-  movement.kind === 'refund' ? linkedPurchase(movement, allMovements) : null,
-)
+const refundable = $derived(reimbursement?.remaining ?? 0)
+const purchase = $derived.by(() => {
+  if (movement.kind !== 'refund') return null
+  for (const id of movement.links ?? []) {
+    const candidate = movementsById.get(id)
+    if (candidate?.kind === 'purchase') return candidate
+  }
+  return null
+})
 const hasDebt = $derived(
   movement.kind === 'purchase' &&
     movement.postings.some(
