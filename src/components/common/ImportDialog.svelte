@@ -1,6 +1,7 @@
 <script lang="ts">
 import { FileCodeIcon, FileSpreadsheetIcon, FileTextIcon } from '@hugeicons/core-free-icons'
 import { onDestroy } from 'svelte'
+import { MediaQuery } from 'svelte/reactivity'
 import ConfirmDialog from '@/components/common/ConfirmDialog.svelte'
 import HugeiconsIcon from '@/components/common/Icon.svelte'
 import ImportPlanControls from '@/components/common/ImportPlanControls.svelte'
@@ -12,6 +13,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { SegmentedControl } from '@/components/ui/segmented-control'
 import {
   Table,
   TableBody,
@@ -56,6 +58,8 @@ type PreviewData = {
   skipped: SkippedInfo
 }
 
+type ImportTab = 'new' | 'existing' | 'skipped'
+
 interface Props {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -67,13 +71,27 @@ let { open, onOpenChange, mode = 'transactions', onImported }: Props = $props()
 
 const financeState = $derived(finance.state)
 
+const isTouch = new MediaQuery('(pointer: coarse)')
+
 let fileInput = $state<HTMLInputElement | null>(null)
 let preview = $state<PreviewData | null>(null)
 let error = $state<string | null>(null)
 let showConfirm = $state(false)
-let showMatches = $state(false)
-let showPreview = $state(false)
+let activeTab = $state<ImportTab>('new')
+let autoOpened = $state(false)
 const readers: FileReader[] = []
+
+$effect(() => {
+  if (!open) {
+    autoOpened = false
+    return
+  }
+  if (autoOpened || mode !== 'transactions' || preview || error || !isTouch.current || !fileInput) {
+    return
+  }
+  autoOpened = true
+  fileInput.click()
+})
 
 function decodeOFX(buffer: ArrayBuffer): string {
   const header = new TextDecoder('latin1').decode(buffer.slice(0, 512))
@@ -111,8 +129,6 @@ function readFile(file: File): Promise<ArrayBuffer> {
 async function handleFiles(files: File[]) {
   error = null
   preview = null
-  showMatches = false
-  showPreview = false
   if (files.length === 0) return
 
   const isJson = files.some((file) => file.name.toLowerCase().endsWith('.json'))
@@ -181,16 +197,22 @@ async function handleFiles(files: File[]) {
       }
     }
 
+    const plans = fullBackup ? [] : planImport(movements, financeState.movements)
     preview = {
       movements,
       budgets,
       categories,
-      plans: fullBackup ? [] : planImport(movements, financeState.movements),
+      plans,
       label: files.length === 1 ? files[0].name : `${files.length} files`,
       fullBackup,
       source,
       skipped: { entries: skipped },
     }
+    activeTab = plans.some((plan) => plan.candidates.length === 0)
+      ? 'new'
+      : plans.length > 0
+        ? 'existing'
+        : 'skipped'
   } catch (caught) {
     const message = (caught as Error).message
     error =
@@ -256,6 +278,7 @@ function setMatchedAction(action: MatchAction) {
     ...preview,
     plans: preview.plans.map((plan) => {
       if (plan.candidates.length === 0) return plan
+      if (action === 'overwrite' && plan.movement.kind === 'refund') return plan
       if (action === 'keep') return { ...plan, action: 'keep', targetId: null }
       const targetId = plan.targetId ?? plan.candidates[0].id
       return { ...plan, action, targetId }
@@ -263,37 +286,25 @@ function setMatchedAction(action: MatchAction) {
   }
 }
 
-function planStatus(plan: ImportPlan): string {
-  if (plan.action === null) return 'Needs choice'
-  if (plan.action === 'link')
-    return plan.movement.kind === 'refund' ? 'Link to purchase' : 'Use existing'
-  if (plan.action === 'overwrite') return 'Replace existing'
-  if (plan.candidates.length > 0)
-    return plan.movement.kind === 'refund' ? 'Add without purchase' : 'Add separately'
-  return 'New'
-}
-
 const unresolved = $derived(preview ? preview.plans.filter(isBlocked).length : 0)
+const newPlans = $derived(
+  preview ? preview.plans.filter((plan) => plan.candidates.length === 0) : [],
+)
 const matchedPlans = $derived(
   preview ? preview.plans.filter((plan) => plan.candidates.length > 0) : [],
 )
 const matched = $derived(matchedPlans.length)
 const ambiguous = $derived(matchedPlans.filter((plan) => plan.candidates.length > 1).length)
-const matchSummary = $derived.by(() => {
-  const counts = { link: 0, overwrite: 0, keep: 0 }
-  for (const plan of matchedPlans) {
-    if (plan.action) counts[plan.action] += 1
-  }
-  const parts: string[] = []
-  if (counts.link > 0) parts.push(`${counts.link} use existing`)
-  if (counts.overwrite > 0) parts.push(`${counts.overwrite} replace existing`)
-  if (counts.keep > 0) parts.push(`${counts.keep} add separately`)
-  return parts.join(' · ')
-})
+const canReplace = $derived(matchedPlans.some((plan) => plan.movement.kind !== 'refund'))
+const tabOptions = $derived([
+  { value: 'new', label: `New ${newPlans.length}` },
+  { value: 'existing', label: `Existing ${matched}` },
+  { value: 'skipped', label: `Skipped ${preview?.skipped.entries.length ?? 0}` },
+])
 </script>
 
-{#snippet previewCard(movement: Movement, plan?: ImportPlan)}
-  <div class="panel-inset space-y-1 p-2">
+{#snippet movementSummary(movement: Movement)}
+  <div class="space-y-1">
     <div class="flex justify-between gap-2">
       <span class="min-w-0 truncate text-sm font-medium">{movement.description}</span>
       <span class="shrink-0 font-mono text-sm">{formatCurrency(movementTotal(movement))}</span>
@@ -301,20 +312,23 @@ const matchSummary = $derived.by(() => {
     <p class="text-xs text-muted-foreground">
       {movement.date} · {previewKind(movement)} · {previewPayment(movement)}{categoryOf(movement)
         ? ` · ${categoryOf(movement)}`
-        : ''}{plan ? ` · ${planStatus(plan)}` : ''}
+        : ''}
     </p>
   </div>
 {/snippet}
 
-{#snippet previewRow(movement: Movement, plan?: ImportPlan)}
+{#snippet previewCard(movement: Movement)}
+  <div class="px-3.5 py-3">
+    {@render movementSummary(movement)}
+  </div>
+{/snippet}
+
+{#snippet previewRow(movement: Movement)}
   <TableRow>
     <TableCell class="text-muted-foreground">{movement.date}</TableCell>
     <TableCell class="max-w-40 truncate">{movement.description}</TableCell>
     <TableCell>{previewKind(movement)}</TableCell>
     <TableCell>{previewPayment(movement)}</TableCell>
-    {#if plan}
-      <TableCell class="text-xs text-muted-foreground">{planStatus(plan)}</TableCell>
-    {/if}
     <TableCell class="text-right font-mono">
       {formatCurrency(movementTotal(movement))}
     </TableCell>
@@ -327,11 +341,17 @@ const matchSummary = $derived.by(() => {
   >
     <DialogHeader>
       <DialogTitle>{mode === 'transactions' ? 'Import transactions' : 'Import backup'}</DialogTitle>
-      <DialogDescription>
-        {mode === 'transactions'
-          ? 'Drop Nubank .ofx statements, Flash Benefícios CSVs, or Finances CSV exports here.'
-          : 'Drop a .json backup (transactions + budgets). This replaces the current data.'}
-      </DialogDescription>
+      {#if !preview && !error}
+        <DialogDescription>
+          {mode === 'transactions'
+            ? isTouch.current
+              ? 'Choose a Nubank .ofx statement, Flash Benefícios CSV, or Finances CSV export.'
+              : 'Drop Nubank .ofx statements, Flash Benefícios CSVs, or Finances CSV exports here.'
+            : isTouch.current
+              ? 'Choose a .json backup (transactions + budgets). This replaces the current data.'
+              : 'Drop a .json backup (transactions + budgets). This replaces the current data.'}
+        </DialogDescription>
+      {/if}
     </DialogHeader>
 
     <div class="min-h-0 space-y-3 overflow-y-auto">
@@ -356,8 +376,12 @@ const matchSummary = $derived.by(() => {
           </div>
           <p class="text-sm text-muted-foreground">
             {mode === 'transactions'
-              ? 'Drop .csv or .ofx files here, or click to browse'
-              : 'Drop a .json file here, or click to browse'}
+              ? isTouch.current
+                ? 'Choose a .csv or .ofx file'
+                : 'Drop .csv or .ofx files here, or click to browse'
+              : isTouch.current
+                ? 'Choose a .json file'
+                : 'Drop a .json file here, or click to browse'}
           </p>
           <input
             bind:this={fileInput}
@@ -394,124 +418,40 @@ const matchSummary = $derived.by(() => {
 
       {#if preview}
         <div class="space-y-3">
-          <p class="text-xs text-muted-foreground">
-            {preview.label} — {preview.movements.length} transaction{preview.movements.length !== 1
-              ? 's'
-              : ''}
-            found{preview.fullBackup
-              ? ` and ${preview.budgets.length} budget${preview.budgets.length !== 1 ? 's' : ''}`
-              : ''}{preview.source ? ` (${preview.source})` : ''}{matched > 0
-              ? ` — ${preview.movements.length - matched} new, ${matched} matched existing`
-              : ''}{preview.skipped.entries.length > 0
-              ? ` — ${preview.skipped.entries.length} skipped`
-              : ''}
-          </p>
-          {#if preview.skipped.entries.length > 0}
-            <div
-              class="max-h-24 space-y-0.5 overflow-y-auto rounded-[10px] bg-surface-container-high p-2.5 text-xs"
-            >
-              {#each preview.skipped.entries as entry, index (index)}
-                <div class="text-muted-foreground">
-                  <span class="font-medium">{entry.label}:</span> {entry.reason}
-                </div>
-              {/each}
-            </div>
-          {/if}
-          {#if matched > 0}
-            <div class="space-y-2 rounded-[10px] border border-border p-3">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="min-w-0 space-y-0.5 text-xs">
-                  <p class="font-medium">Matched existing transactions</p>
-                  <p class="text-muted-foreground">
-                    {matchSummary}{ambiguous > 0 ? ` · ${ambiguous} ambiguous` : ''}
-                  </p>
-                </div>
-                <div class="flex flex-wrap items-center gap-1">
-                  <Button variant="outline" size="xs" onclick={() => setMatchedAction('link')}>
-                    Use existing for all
-                  </Button>
-                  <Button variant="outline" size="xs" onclick={() => setMatchedAction('keep')}>
-                    Add all separately
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="xs"
-                    onclick={() => {
-                      showMatches = !showMatches
-                    }}
-                  >
-                    {showMatches ? 'Hide matches' : 'Review matches'}
-                  </Button>
-                </div>
+          <div class="space-y-0.5">
+            <p class="truncate text-sm font-medium">{preview.label}</p>
+            <p class="text-xs text-muted-foreground">
+              {preview.movements.length} transaction{preview.movements.length !== 1 ? 's' : ''}
+              found{preview.fullBackup
+                ? ` and ${preview.budgets.length} budget${preview.budgets.length !== 1 ? 's' : ''}`
+                : ''}{preview.source ? ` · ${preview.source}` : ''}{preview.fullBackup &&
+              preview.skipped.entries.length > 0
+                ? ` · ${preview.skipped.entries.length} skipped`
+                : ''}
+            </p>
+          </div>
+
+          {#if preview.fullBackup}
+            {#if preview.skipped.entries.length > 0}
+              <div class="list-panel max-h-24 overflow-y-auto text-xs">
+                {#each preview.skipped.entries as entry, index (index)}
+                  <div class="px-3.5 py-2 text-muted-foreground">
+                    <span class="font-medium">{entry.label}:</span> {entry.reason}
+                  </div>
+                {/each}
               </div>
-              {#if ambiguous > 0 && !showMatches}
-                <p class="text-[11px] text-muted-foreground">
-                  Matches with multiple candidates are added separately unless you choose one.
-                </p>
-              {/if}
-              {#if showMatches}
-                <div class="max-h-56 space-y-2 overflow-y-auto">
-                  {#each matchedPlans as plan (plan.movement.id)}
-                    <div
-                      class={`space-y-2 rounded-[10px] border p-2 ${
-                        isBlocked(plan) ? 'border-destructive/50 bg-destructive/5' : 'border-border'
-                      }`}
-                    >
-                      <div class="flex justify-between gap-2">
-                        <span class="min-w-0 truncate text-sm font-medium">
-                          {plan.movement.description}
-                        </span>
-                        <span class="shrink-0 font-mono text-sm">
-                          {formatCurrency(movementTotal(plan.movement))}
-                        </span>
-                      </div>
-                      <p class="text-[11px] text-muted-foreground">
-                        {plan.movement.date} · {previewPayment(plan.movement)}
-                      </p>
-                      <ImportPlanControls
-                        {plan}
-                        onUpdate={(patch) => updatePlan(plan.movement.id, patch)}
-                      />
-                    </div>
-                  {/each}
-                </div>
-              {/if}
-            </div>
-          {/if}
-          {#if !preview.fullBackup}
-            <div class="flex items-center justify-between">
-              <Button
-                variant="ghost"
-                size="xs"
-                onclick={() => {
-                  showPreview = !showPreview
-                }}
-              >
-                {showPreview ? 'Hide' : 'Show'} {preview.movements.length} transaction{preview
-                  .movements.length !== 1
-                  ? 's'
-                  : ''}
-              </Button>
-            </div>
-          {/if}
-          {#if preview.fullBackup || showPreview}
-            <div class="max-h-[60svh] space-y-2 overflow-y-auto sm:hidden">
-              {#if preview.fullBackup}
-                {#each preview.movements.slice(0, 50) as movement (movement.id)}
-                  {@render previewCard(movement)}
-                {/each}
-              {:else}
-                {#each preview.plans as plan (plan.movement.id)}
-                  {@render previewCard(plan.movement, plan)}
-                {/each}
-              {/if}
-              {#if preview.fullBackup && preview.movements.length > 50}
-                <p class="p-2 text-center text-xs text-muted-foreground">
+            {/if}
+            <div class="list-panel max-h-[60svh] overflow-y-auto sm:hidden">
+              {#each preview.movements.slice(0, 50) as movement (movement.id)}
+                {@render previewCard(movement)}
+              {/each}
+              {#if preview.movements.length > 50}
+                <p class="px-3.5 py-3 text-center text-xs text-muted-foreground">
                   ...and {preview.movements.length - 50} more
                 </p>
               {/if}
             </div>
-            <div class="hidden max-h-64 overflow-y-auto rounded-[14px] bg-card sm:block">
+            <div class="panel hidden max-h-64 overflow-y-auto sm:block">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -519,23 +459,14 @@ const matchSummary = $derived.by(() => {
                     <TableHead>Description</TableHead>
                     <TableHead class="w-20">Kind</TableHead>
                     <TableHead class="w-28">Payment</TableHead>
-                    {#if !preview.fullBackup}
-                      <TableHead class="w-32">Status</TableHead>
-                    {/if}
                     <TableHead class="w-24 text-right">Amount</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {#if preview.fullBackup}
-                    {#each preview.movements.slice(0, 50) as movement (movement.id)}
-                      {@render previewRow(movement)}
-                    {/each}
-                  {:else}
-                    {#each preview.plans as plan (plan.movement.id)}
-                      {@render previewRow(plan.movement, plan)}
-                    {/each}
-                  {/if}
-                  {#if preview.fullBackup && preview.movements.length > 50}
+                  {#each preview.movements.slice(0, 50) as movement (movement.id)}
+                    {@render previewRow(movement)}
+                  {/each}
+                  {#if preview.movements.length > 50}
                     <TableRow>
                       <TableCell colspan={5} class="text-center text-muted-foreground">
                         ...and {preview.movements.length - 50} more
@@ -545,7 +476,91 @@ const matchSummary = $derived.by(() => {
                 </TableBody>
               </Table>
             </div>
+          {:else}
+            <SegmentedControl
+              options={tabOptions}
+              value={activeTab}
+              onValueChange={(value) => {
+                activeTab = value as ImportTab
+              }}
+              class="w-full"
+              aria-label="Filter import preview"
+            />
+
+            {#if activeTab === 'new'}
+              <div class="list-panel max-h-[52svh] overflow-y-auto">
+                {#if newPlans.length === 0}
+                  <p class="p-6 text-center text-xs text-muted-foreground">No new transactions.</p>
+                {:else}
+                  {#each newPlans as plan (plan.movement.id)}
+                    <div class="px-3.5 py-3">
+                      {@render movementSummary(plan.movement)}
+                    </div>
+                  {/each}
+                {/if}
+              </div>
+            {:else if activeTab === 'existing'}
+              <div class="space-y-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <p class="text-[11px] text-muted-foreground">
+                    {#if ambiguous > 0}
+                      {ambiguous} with multiple candidates added separately unless you choose one.
+                    {:else}
+                      Choose what to do with each match.
+                    {/if}
+                  </p>
+                  <div class="flex flex-wrap gap-1">
+                    <Button variant="ghost" size="xs" onclick={() => setMatchedAction('link')}>
+                      Use existing for all
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="xs"
+                      disabled={!canReplace}
+                      onclick={() => setMatchedAction('overwrite')}
+                    >
+                      Replace all
+                    </Button>
+                    <Button variant="ghost" size="xs" onclick={() => setMatchedAction('keep')}>
+                      Add all separately
+                    </Button>
+                  </div>
+                </div>
+                <div class="max-h-[52svh] space-y-2 overflow-y-auto">
+                  {#if matchedPlans.length === 0}
+                    <p class="panel p-6 text-center text-xs text-muted-foreground">
+                      No matching transactions.
+                    </p>
+                  {:else}
+                    {#each matchedPlans as plan (plan.movement.id)}
+                      <div
+                        class={`panel overflow-hidden ${isBlocked(plan) ? 'bg-destructive/5' : ''}`}
+                      >
+                        <ImportPlanControls
+                          {plan}
+                          onUpdate={(patch) => updatePlan(plan.movement.id, patch)}
+                        />
+                      </div>
+                    {/each}
+                  {/if}
+                </div>
+              </div>
+            {:else}
+              <div class="list-panel max-h-[52svh] overflow-y-auto">
+                {#if preview.skipped.entries.length === 0}
+                  <p class="p-6 text-center text-xs text-muted-foreground">Nothing skipped.</p>
+                {:else}
+                  {#each preview.skipped.entries as entry, index (index)}
+                    <div class="space-y-1 px-3.5 py-3">
+                      <p class="truncate text-sm font-medium">{entry.label}</p>
+                      <p class="text-xs text-muted-foreground">{entry.reason}</p>
+                    </div>
+                  {/each}
+                {/if}
+              </div>
+            {/if}
           {/if}
+
           <div class="flex flex-wrap items-center justify-end gap-2">
             {#if unresolved > 0}
               <p class="mr-auto text-xs text-destructive">
@@ -557,8 +572,6 @@ const matchSummary = $derived.by(() => {
               onclick={() => {
                 preview = null
                 error = null
-                showMatches = false
-                showPreview = false
               }}
             >
               Cancel

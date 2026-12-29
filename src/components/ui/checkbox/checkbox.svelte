@@ -17,7 +17,7 @@ let {
   bind:ref
   data-slot="checkbox"
   class={cn(
-    'flex size-[22px] items-center justify-center rounded-full border-[1.5px] border-outline bg-transparent transition-colors data-checked:border-primary data-checked:bg-primary data-checked:text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-40 relative shrink-0',
+    'flex size-[22px] items-center justify-center rounded-full border-[1.5px] border-outline bg-transparent transition-colors data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground data-[state=indeterminate]:border-primary data-[state=indeterminate]:bg-primary data-[state=indeterminate]:text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-40 relative shrink-0',
     className,
   )}
   bind:checked
