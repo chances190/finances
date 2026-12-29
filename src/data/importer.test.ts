@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { importTransactions } from './exchange/importer'
 
 const OWN_CSV =
-  'ref,date,type,amount,category,paymentMethod,description,installmentTotal,installmentIndex,installmentRef,debtName,debtAmount\nr001,2026-07-05,Income,5000,Salary,Salary,Salary,,,,,'
+  'ref,date,kind,description,links,account,amount,category,counterparty,method\nr001,2026-07-05,income,Salary,,checking,5000,,,Salary\nr001,2026-07-05,income,Salary,,income,-5000,Salary,,'
 
 const FLASH_CSV = `Data,Hora,Movimentação,Valor,Meio de Pagamento,Saldo
 22/12/2026,20:10,PADARIA,"-R$ 10,00",Cartão,"R$ 90,00"`

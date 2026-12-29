@@ -1,123 +1,67 @@
 import Papa from 'papaparse'
 import {
-  accountForPaymentMethod,
-  buildIncome,
-  buildPurchase,
-  EXPENSE_PAYMENT_METHODS,
-  type ExpensePaymentMethod,
-  grossPurchaseAmount,
-  INCOME_PAYMENT_METHODS,
+  ACCOUNTS,
+  type Account,
   type IncomePaymentMethod,
-  incomeAmount,
+  MOVEMENT_KINDS,
   type Movement,
-  type PurchaseShare,
-  paymentMethodOf,
+  type MovementKind,
+  movementTotal,
+  type Posting,
 } from '../../domain/ledger'
-import { parseCurrency, parseCurrencyStrict } from '../../lib/currency'
+import { parseCurrencyStrict } from '../../lib/currency'
 import { downloadBlob } from '../download'
+import { validateMovement } from '../ledgerValidation'
 import { csvHeaderFields, type TransactionImporter } from './types'
 
-const REQUIRED_FIELDS = ['ref', 'date', 'type', 'amount', 'category', 'paymentMethod']
+const REQUIRED_FIELDS = ['ref', 'date', 'kind', 'description', 'account', 'amount']
 
 const HEADERS = [
   'ref',
   'date',
-  'type',
+  'kind',
+  'description',
+  'links',
+  'account',
   'amount',
   'category',
-  'paymentMethod',
-  'description',
-  'installmentTotal',
-  'installmentIndex',
-  'installmentRef',
-  'debtName',
-  'debtAmount',
+  'counterparty',
+  'method',
 ] as const
 
-function expenseMethod(method: string): ExpensePaymentMethod | null {
-  const needle = method.trim().toLowerCase()
-  return EXPENSE_PAYMENT_METHODS.find((value) => value.toLowerCase() === needle) ?? null
-}
-
-function incomeMethod(method: string): IncomePaymentMethod | null {
-  const needle = method.trim().toLowerCase()
-  if (needle === 'voucher') return 'Voucher Income'
-  return INCOME_PAYMENT_METHODS.find((value) => value.toLowerCase() === needle) ?? null
-}
-
-function exportMethod(movement: Movement): string | null {
-  const method = paymentMethodOf(movement)
-  return method === 'Someone else' ? null : method
-}
-
-export function exportCSV(movements: Movement[]): void {
+export function serializeCSV(movements: Movement[]): string {
+  const refById = new Map(
+    movements.map((movement, index) => [movement.id, `r${String(index + 1).padStart(3, '0')}`]),
+  )
   const rows: string[][] = []
-  let refCounter = 0
 
   for (const movement of movements) {
-    const method = exportMethod(movement)
-    if (!method) continue
-    const ref = `r${String(++refCounter).padStart(3, '0')}`
-    const category = movement.postings.find((posting) => posting.category)?.category ?? 'Other'
-
-    if (movement.kind === 'income') {
+    const ref = refById.get(movement.id) as string
+    const links = (movement.links ?? [])
+      .map((id) => refById.get(id))
+      .filter((link): link is string => Boolean(link))
+      .join(';')
+    for (const posting of movement.postings) {
       rows.push([
         ref,
         movement.date,
-        'Income',
-        String(incomeAmount(movement)),
-        category,
-        method,
+        movement.kind,
         movement.description,
-        '',
-        '',
-        '',
-        '',
-        '',
+        links,
+        posting.account,
+        String(posting.amount),
+        posting.category ?? '',
+        posting.counterparty ?? '',
+        movement.method ?? '',
       ])
-      continue
-    }
-
-    const shares = movement.postings.filter(
-      (posting) => posting.account === 'receivable' && posting.counterparty,
-    )
-    if (shares.length === 0) {
-      rows.push([
-        ref,
-        movement.date,
-        'Expense',
-        String(grossPurchaseAmount(movement)),
-        category,
-        method,
-        movement.description,
-        '',
-        '',
-        '',
-        '',
-        '',
-      ])
-    } else {
-      for (const share of shares) {
-        rows.push([
-          ref,
-          movement.date,
-          'Expense',
-          String(grossPurchaseAmount(movement)),
-          category,
-          method,
-          movement.description,
-          '',
-          '',
-          '',
-          share.counterparty as string,
-          String(share.amount),
-        ])
-      }
     }
   }
 
-  const csv = Papa.unparse({ fields: [...HEADERS], data: rows })
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+  return Papa.unparse({ fields: [...HEADERS], data: rows })
+}
+
+export function exportCSV(movements: Movement[]): void {
+  const blob = new Blob([serializeCSV(movements)], { type: 'text/csv;charset=utf-8;' })
   downloadBlob(blob, `finances-${new Date().toISOString().slice(0, 10)}.csv`)
 }
 
@@ -129,12 +73,6 @@ export interface SkippedRow {
 export interface CSVImportResult {
   movements: Movement[]
   skippedRows: SkippedRow[]
-}
-
-function validateAmount(value: string): number | null {
-  const amount = parseCurrencyStrict(value)
-  if (amount === null || amount <= 0) return null
-  return amount
 }
 
 type CSVRow = Record<string, string>
@@ -161,100 +99,100 @@ export function importCSV(csv: string): CSVImportResult {
     reason: 'wrong number of columns',
   }))
 
-  const installmentChildRefs = new Set(
-    parsed.data.filter((row) => row.installmentRef).map((row) => row.ref),
-  )
-
   const byRef = new Map<string, { firstIndex: number; rows: CSVRow[] }>()
   for (let index = 0; index < parsed.data.length; index++) {
     if (malformedRows.has(index)) continue
     const row = parsed.data[index]
-    if (!row.ref || installmentChildRefs.has(row.ref)) continue
-    const existing = byRef.get(row.ref)
+    const ref = row.ref?.trim()
+    if (!ref) {
+      skippedRows.push({ line: index + 2, reason: 'missing ref' })
+      continue
+    }
+    const existing = byRef.get(ref)
     if (existing) existing.rows.push(row)
-    else byRef.set(row.ref, { firstIndex: index, rows: [row] })
+    else byRef.set(ref, { firstIndex: index, rows: [row] })
   }
+
+  const idByRef = new Map<string, string>()
+  for (const ref of byRef.keys()) idByRef.set(ref, crypto.randomUUID())
 
   const movements: Movement[] = []
 
   for (const [ref, { firstIndex, rows }] of byRef) {
     const first = rows[0]
     const line = firstIndex + 2
-    const amount = validateAmount(first.amount)
-    if (amount === null) {
-      skippedRows.push({ line, reason: `invalid amount: "${first.amount}"` })
+
+    const kind = first.kind?.trim().toLowerCase()
+    if (!kind || !MOVEMENT_KINDS.includes(kind as MovementKind)) {
+      skippedRows.push({ line, reason: `invalid kind: "${first.kind ?? ''}"` })
       continue
     }
 
-    const type = first.type.trim().toLowerCase()
-    const importId = `csv:${ref}:${first.date}:${amount}:${first.description ?? ''}`
-
-    if (type === 'income') {
-      const method = incomeMethod(first.paymentMethod)
-      if (!method) {
-        skippedRows.push({
-          line,
-          reason: `invalid payment method: "${first.paymentMethod}"`,
-        })
-        continue
+    const postings: Posting[] = []
+    let postingError: string | null = null
+    for (const row of rows) {
+      const amount = parseCurrencyStrict(row.amount ?? '')
+      if (amount === null || amount === 0) {
+        postingError = `invalid amount: "${row.amount ?? ''}"`
+        break
       }
-      const result = buildIncome({
-        id: crypto.randomUUID(),
-        date: first.date,
-        description: first.description || 'Imported income',
-        amount,
-        account: accountForPaymentMethod(method) as 'checking' | 'voucher',
-        method,
-        category: first.category || 'Income',
-        importId,
-      })
-      if (!result.ok) {
-        skippedRows.push({ line, reason: result.reason })
-        continue
+      const account = row.account?.trim()
+      if (!account || !ACCOUNTS.includes(account as Account)) {
+        postingError = `invalid account: "${row.account ?? ''}"`
+        break
       }
-      movements.push(result.value)
+      const posting: Posting = { account: account as Account, amount }
+      const category = row.category?.trim()
+      if (category) posting.category = category
+      const counterparty = row.counterparty?.trim()
+      if (counterparty) posting.counterparty = counterparty
+      postings.push(posting)
+    }
+    if (postingError) {
+      skippedRows.push({ line, reason: postingError })
       continue
     }
 
-    if (type !== 'expense') {
-      skippedRows.push({ line, reason: `invalid type: "${first.type}"` })
+    const linkRefs = (first.links ?? '')
+      .split(';')
+      .map((linkRef) => linkRef.trim())
+      .filter(Boolean)
+    const links: string[] = []
+    let unknownLink: string | null = null
+    for (const linkRef of linkRefs) {
+      const target = idByRef.get(linkRef)
+      if (!target) {
+        unknownLink = linkRef
+        break
+      }
+      links.push(target)
+    }
+    if (unknownLink) {
+      skippedRows.push({ line, reason: `unknown link: "${unknownLink}"` })
       continue
     }
 
-    const method = expenseMethod(first.paymentMethod)
-    if (!method) {
-      skippedRows.push({
-        line,
-        reason: `invalid payment method: "${first.paymentMethod}"`,
-      })
+    const method = first.method?.trim()
+    const candidate: Movement = {
+      id: idByRef.get(ref) as string,
+      date: (first.date ?? '').trim(),
+      kind: kind as MovementKind,
+      description: (first.description ?? '').trim(),
+      postings,
+      ...(kind === 'income' && method ? { method: method as IncomePaymentMethod } : {}),
+      ...(links.length > 0 ? { links } : {}),
+    }
+
+    const validated = validateMovement(candidate)
+    if (!validated.ok) {
+      skippedRows.push({ line, reason: validated.reason })
       continue
     }
-    const account = accountForPaymentMethod(method)
 
-    const shares: PurchaseShare[] = rows
-      .filter((row) => row.debtName)
-      .map((row) => ({
-        counterparty: row.debtName,
-        amount: parseCurrency(row.debtAmount || '0'),
-      }))
-    const installments = Math.max(1, Number.parseInt(first.installmentTotal || '1', 10) || 1)
-
-    const result = buildPurchase({
-      id: crypto.randomUUID(),
-      date: first.date,
-      description: first.description || 'Imported purchase',
-      amount,
-      category: first.category || 'Other',
-      account,
-      shares: shares.filter((share) => share.counterparty.trim() && share.amount > 0),
-      installments,
-      importId,
+    movements.push({
+      ...validated.movement,
+      importId: `csv:${ref}:${validated.movement.date}:${movementTotal(validated.movement)}:${validated.movement.description}`,
     })
-    if (!result.ok) {
-      skippedRows.push({ line, reason: result.reason })
-      continue
-    }
-    movements.push(...result.value)
   }
 
   skippedRows.sort((a, b) => a.line - b.line)
