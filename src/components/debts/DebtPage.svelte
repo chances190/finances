@@ -21,8 +21,8 @@ import {
   localYMD,
   type Movement,
   type OutstandingMovement,
-  outstandingMovements,
 } from '@/domain/ledger'
+import { outstandingIndex } from '@/domain/ledger-indexes'
 import { DESKTOP_QUERY } from '@/lib/breakpoints'
 import { addCurrency, formatCurrency } from '@/lib/currency'
 import {
@@ -82,17 +82,13 @@ const statusFilter = $derived(getParamList(searchParams, 'status'))
 let target = $state<SettleTarget | null>(null)
 let showFilters = $state(false)
 
-const movementsById = $derived(
-  new Map(financeState.movements.map((movement) => [movement.id, movement])),
-)
 const movementFilter = $derived(
-  movementParam && movementsById.has(movementParam) ? movementParam : null,
+  movementParam && financeState.movements.some((movement) => movement.id === movementParam)
+    ? movementParam
+    : null,
 )
 
-const debts = $derived({
-  receivable: outstandingMovements(financeState.movements, 'receivable'),
-  payable: outstandingMovements(financeState.movements, 'payable'),
-})
+const debts = $derived(outstandingIndex(financeState.movements))
 
 const payableTotal = $derived(sumOutstanding(debts.payable))
 const receivableTotal = $derived(sumOutstanding(debts.receivable))

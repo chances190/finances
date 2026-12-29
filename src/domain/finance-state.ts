@@ -36,6 +36,7 @@ export type FinanceAction =
   | { type: 'SET_CATEGORY_COLOR'; payload: { name: string; color: string } }
   | { type: 'RENAME_CATEGORY'; payload: { from: string; to: string } }
   | { type: 'MERGE_CATEGORY'; payload: { from: string; to: string } }
+  | { type: 'BATCH'; payload: { actions: FinanceAction[]; description?: string } }
   | { type: 'IMPORT'; payload: FinanceData }
   | { type: 'APPLY_REMOTE'; payload: FinanceData }
   | { type: 'UNDO'; payload: string }
@@ -80,6 +81,8 @@ function describeAction(action: FinanceAction): string {
       return `Renamed category "${action.payload.from}" to "${action.payload.to}"`
     case 'MERGE_CATEGORY':
       return `Merged category "${action.payload.from}" into "${action.payload.to}"`
+    case 'BATCH':
+      return action.payload.description ?? describeBatch(action.payload.actions)
     case 'IMPORT':
       return `Imported ${action.payload.movements.length} transaction${action.payload.movements.length !== 1 ? 's' : ''}`
     case 'UNDO':
@@ -89,6 +92,11 @@ function describeAction(action: FinanceAction): string {
     default:
       return 'Unknown action'
   }
+}
+
+function describeBatch(actions: FinanceAction[]): string {
+  if (actions.length === 1) return describeAction(actions[0])
+  return `Changed ${actions.length} ledger entries`
 }
 
 function appendMovements(state: FinanceState, movements: Movement[]): Movement[] {
@@ -266,6 +274,31 @@ export function reduceFinance(state: FinanceState, action: FinanceAction): Finan
 
     case 'CLEAR_AUDIT':
       return { ...state, auditLog: [], redoStack: [] }
+
+    case 'BATCH': {
+      const actions = action.payload.actions
+      if (actions.length === 0) return state
+      let mutated = state
+      for (const nested of actions) {
+        if (!MUTATION_TYPES.has(nested.type)) continue
+        mutated = mutate(mutated, nested)
+      }
+      if (mutated === state) return state
+      const before = snapshot(state)
+      return {
+        ...normalizeState(mutated),
+        auditLog: [
+          {
+            id: crypto.randomUUID(),
+            timestamp: Date.now(),
+            description: describeAction(action),
+            snapshot: before,
+            actionType: 'BATCH',
+          },
+          ...state.auditLog,
+        ].slice(0, 200),
+      }
+    }
 
     default: {
       if (!MUTATION_TYPES.has(action.type)) return state

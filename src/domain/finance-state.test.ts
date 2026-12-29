@@ -212,6 +212,37 @@ describe('category state transitions', () => {
       'Purchase',
     ])
   })
+
+  test('a batch action applies sequentially as one undoable step', () => {
+    const first = purchase('p1', 'Food')
+    const second = purchase('p2', 'Food')
+    const initial = state({
+      movements: [first],
+      budgets: [],
+      categories: [{ name: 'Food', removed: false }],
+    })
+    const batched = reduceFinance(initial, {
+      type: 'BATCH',
+      payload: {
+        description: 'Updated transaction',
+        actions: [
+          { type: 'UPDATE_MOVEMENT', payload: { ...first, description: 'Lunch' } },
+          { type: 'ADD_MOVEMENTS', payload: [second] },
+          { type: 'DELETE_MOVEMENT', payload: 'p2' },
+        ],
+      },
+    })
+    expect(batched.auditLog).toHaveLength(1)
+    expect(batched.auditLog[0]?.description).toBe('Updated transaction')
+    expect(batched.movements).toHaveLength(1)
+    expect(batched.movements[0]?.description).toBe('Lunch')
+
+    const undoId = batched.auditLog[0]?.id
+    if (!undoId) throw new Error('missing undo entry')
+    const undone = reduceFinance(batched, { type: 'UNDO', payload: undoId })
+    expect(undone.movements).toEqual(initial.movements)
+    expect(undone.auditLog).toHaveLength(0)
+  })
 })
 
 function categoryOf(movement: Movement): string | undefined {

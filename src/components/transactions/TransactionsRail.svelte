@@ -8,13 +8,8 @@ import {
   spendingPace,
 } from '@/domain/calculations'
 import type { Budget } from '@/domain/entities'
-import {
-  type InstallmentInfo,
-  type Movement,
-  type OutstandingMovement,
-  outstandingMovements,
-  type ReimbursementSummary,
-} from '@/domain/ledger'
+import type { Movement } from '@/domain/ledger'
+import type { LedgerIndex } from '@/domain/ledger-indexes'
 import { formatCurrency } from '@/lib/currency'
 import { formatMonthName } from '@/lib/dates'
 import MovementDetail from './MovementDetail.svelte'
@@ -23,10 +18,7 @@ interface Props {
   movements: Movement[]
   budgets: Budget[]
   selected: Movement | null
-  movementsById: Map<string, Movement>
-  installmentsById: Map<string, InstallmentInfo>
-  debtRowsById: Map<string, OutstandingMovement[]>
-  reimbursementsById: Map<string, ReimbursementSummary>
+  index: LedgerIndex
   month: string
   onEdit: (movement: Movement) => void
   onRefund: (movement: Movement) => void
@@ -39,10 +31,7 @@ let {
   movements,
   budgets,
   selected,
-  movementsById,
-  installmentsById,
-  debtRowsById,
-  reimbursementsById,
+  index,
   month,
   onEdit,
   onRefund,
@@ -69,13 +58,11 @@ const used = $derived(pace.limit > 0 ? Math.min(100, (pace.spentSoFar / pace.lim
 const meterScale = $derived(Math.max(pace.limit, pace.spentSoFar, 1))
 const budgetPct = $derived((pace.limit / meterScale) * 100)
 const spentPct = $derived((pace.spentSoFar / meterScale) * 100)
-function openPeople(direction: 'receivable' | 'payable') {
-  const rows = outstandingMovements(movements, direction).filter((row) => row.outstanding > 0.004)
-  return sortPeople(aggregate(rows), 'due')
-}
+const openPeople = (rows: typeof index.receivable) =>
+  sortPeople(aggregate(rows.filter((row) => row.outstanding > 0.004)), 'due')
 
-const receivablePeople = $derived(openPeople('receivable'))
-const payablePeople = $derived(openPeople('payable'))
+const receivablePeople = $derived(openPeople(index.receivable))
+const payablePeople = $derived(openPeople(index.payable))
 const receivables = $derived(receivablePeople.slice(0, 4))
 const payables = $derived(payablePeople.slice(0, 4))
 const debtCount = $derived(receivablePeople.length + payablePeople.length)
@@ -148,17 +135,7 @@ const debtCount = $derived(receivablePeople.length + payablePeople.length)
       <span class="tx-eyebrow">Selected entry</span>
     </div>
     {#if selected}
-      <MovementDetail
-        movement={selected}
-        {movementsById}
-        {installmentsById}
-        {debtRowsById}
-        {reimbursementsById}
-        {onEdit}
-        {onRefund}
-        {onDelete}
-        {onGoToDebt}
-      />
+      <MovementDetail movement={selected} {index} {onEdit} {onRefund} {onDelete} {onGoToDebt} />
     {:else}
       <p class="py-3 text-xs text-muted-foreground">Pick a row above to see its details.</p>
     {/if}

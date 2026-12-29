@@ -31,18 +31,15 @@ import {
   fundingAccountOf,
   grossPurchaseAmount,
   type IncomePaymentMethod,
-  installmentInfoMap,
   localYMD,
   type Movement,
   movementMonth,
-  type OutstandingMovement,
-  outstandingMovements,
   PAYMENT_METHODS,
   type PaymentMethod,
   type PurchaseShare,
   refundableAmount,
-  reimbursementSummaryMap,
 } from '@/domain/ledger'
+import { ledgerIndex } from '@/domain/ledger-indexes'
 import { DESKTOP_QUERY } from '@/lib/breakpoints'
 import { parseCurrency } from '@/lib/currency'
 import { formatMonthLabel } from '@/lib/dates'
@@ -158,24 +155,7 @@ const allCounterparties = $derived.by(() => {
   return Array.from(names).sort()
 })
 
-const movementsById = $derived(
-  new Map(financeState.movements.map((movement) => [movement.id, movement])),
-)
-const installmentsById = $derived(installmentInfoMap(financeState.movements))
-
-const debtRowsById = $derived.by(() => {
-  const map = new Map<string, OutstandingMovement[]>()
-  for (const direction of ['receivable', 'payable'] as const) {
-    for (const row of outstandingMovements(financeState.movements, direction)) {
-      const rows = map.get(row.movementId)
-      if (rows) rows.push(row)
-      else map.set(row.movementId, [row])
-    }
-  }
-  return map
-})
-
-const reimbursementsById = $derived(reimbursementSummaryMap(financeState.movements))
+const index = $derived(ledgerIndex(financeState.movements))
 
 const allPaymentMethods = $derived.by(() => {
   const labels = new Set<string>([...PAYMENT_METHODS, 'Someone else'])
@@ -712,9 +692,9 @@ function handleDelete(id: string) {
       <MovementLedger
         movements={filtered}
         categories={financeState.categories}
-        {debtRowsById}
-        {reimbursementsById}
-        {installmentsById}
+        debtRowsById={index.rowsById}
+        reimbursementsById={index.reimbursementsById}
+        installmentsById={index.installmentsById}
         selectedId={selected?.id ?? null}
         selectedIds={selectedMovementIds}
         {emptyMessage}
@@ -728,10 +708,7 @@ function handleDelete(id: string) {
         movements={financeState.movements}
         budgets={financeState.budgets}
         {selected}
-        {movementsById}
-        {installmentsById}
-        {debtRowsById}
-        {reimbursementsById}
+        {index}
         month={railMonth}
         onEdit={openEdit}
         onRefund={(movement) => {
@@ -784,10 +761,7 @@ function handleDelete(id: string) {
       </DialogHeader>
       <MovementDetail
         movement={selected}
-        {movementsById}
-        {installmentsById}
-        {debtRowsById}
-        {reimbursementsById}
+        {index}
         onEdit={openEdit}
         onRefund={(movement) => {
           refundPurchase = movement

@@ -50,21 +50,21 @@ function dispatch(action: FinanceAction) {
   if (dataChanged && next.loaded && action.type !== 'LOAD') scheduleSave()
 }
 
+function dispatchWithAudit(action: FinanceAction): string | null {
+  const before = state.auditLog[0]?.id
+  dispatch(action)
+  const latest = state.auditLog[0]
+  return latest && latest.id !== before ? latest.id : null
+}
+
 export const finance = {
   get state() {
     return state
   },
   dispatch,
-  dispatchUndoable(action: FinanceAction): string | null {
-    const before = state.auditLog[0]?.id
-    dispatch(action)
-    const latest = state.auditLog[0]
-    return latest && latest.id !== before ? latest.id : null
-  },
-  dispatchBatch(actions: FinanceAction[]): string | null {
-    const before = new Set(state.auditLog.map((entry) => entry.id))
-    for (const action of actions) dispatch(action)
-    return state.auditLog.filter((entry) => !before.has(entry.id)).at(-1)?.id ?? null
+  dispatchUndoable: dispatchWithAudit,
+  dispatchBatch(actions: FinanceAction[], description?: string): string | null {
+    return dispatchWithAudit({ type: 'BATCH', payload: { actions, description } })
   },
 }
 

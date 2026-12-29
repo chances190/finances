@@ -15,46 +15,31 @@ import { Badge } from '@/components/ui/badge'
 import {
   categoryOf,
   grossPurchaseAmount,
-  type InstallmentInfo,
   type Movement,
   monthRelation,
   movementMonth,
-  type OutstandingMovement,
-  type ReimbursementSummary,
   refundAmount,
 } from '@/domain/ledger'
+import type { LedgerIndex } from '@/domain/ledger-indexes'
 import { formatCurrency } from '@/lib/currency'
 import { formatFullDate } from '@/lib/dates'
 
 interface Props {
   movement: Movement
-  movementsById: Map<string, Movement>
-  installmentsById: Map<string, InstallmentInfo>
-  debtRowsById: Map<string, OutstandingMovement[]>
-  reimbursementsById: Map<string, ReimbursementSummary>
+  index: LedgerIndex
   onEdit: (movement: Movement) => void
   onRefund: (movement: Movement) => void
   onDelete: (id: string) => void
   onGoToDebt: (movement: Movement) => void
 }
 
-let {
-  movement,
-  movementsById,
-  installmentsById,
-  debtRowsById,
-  reimbursementsById,
-  onEdit,
-  onRefund,
-  onDelete,
-  onGoToDebt,
-}: Props = $props()
+let { movement, index, onEdit, onRefund, onDelete, onGoToDebt }: Props = $props()
 
 const category = $derived(categoryOf(movement))
-const installment = $derived(installmentsById.get(movement.id) ?? null)
-const debtRows = $derived(debtRowsById.get(movement.id) ?? [])
+const installment = $derived(index.installmentsById.get(movement.id) ?? null)
+const debtRows = $derived(index.rowsById.get(movement.id) ?? [])
 const reimbursement = $derived(
-  movement.kind === 'purchase' ? (reimbursementsById.get(movement.id) ?? null) : null,
+  movement.kind === 'purchase' ? (index.reimbursementsById.get(movement.id) ?? null) : null,
 )
 const detail = $derived(detailOf(movement, debtRows))
 const counterparties = $derived([
@@ -67,7 +52,7 @@ const refundable = $derived(reimbursement?.remaining ?? 0)
 const purchase = $derived.by(() => {
   if (movement.kind !== 'refund') return null
   for (const id of movement.links ?? []) {
-    const candidate = movementsById.get(id)
+    const candidate = index.movementsById.get(id)
     if (candidate?.kind === 'purchase') return candidate
   }
   return null

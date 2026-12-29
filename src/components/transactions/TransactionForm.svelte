@@ -406,7 +406,10 @@ function commit(movements: Movement[]) {
       }
     }
   }
-  const auditId = finance.dispatchBatch(actions)
+  const auditId = finance.dispatchBatch(
+    actions,
+    actions.length > 1 ? (editing ? 'Updated transaction' : 'Transaction added') : undefined,
+  )
   toastUndo(editing ? 'Transaction updated' : 'Transaction added', auditId)
   onOpenChange(false)
 }
