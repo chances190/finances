@@ -15,6 +15,9 @@ import {
 } from '../../domain/ledger'
 import { parseCurrency, parseCurrencyStrict } from '../../lib/currency'
 import { downloadBlob } from '../download'
+import { csvHeaderFields, type TransactionImporter } from './types'
+
+const REQUIRED_FIELDS = ['ref', 'date', 'type', 'amount', 'category', 'paymentMethod']
 
 const HEADERS = [
   'ref',
@@ -143,8 +146,7 @@ export function importCSV(csv: string): CSVImportResult {
   })
 
   const headers = parsed.meta.fields ?? []
-  const requiredFields = ['ref', 'date', 'type', 'amount', 'category', 'paymentMethod']
-  for (const field of requiredFields) {
+  for (const field of REQUIRED_FIELDS) {
     if (!headers.includes(field)) throw new Error(`Missing required column: ${field}`)
   }
 
@@ -257,4 +259,19 @@ export function importCSV(csv: string): CSVImportResult {
 
   skippedRows.sort((a, b) => a.line - b.line)
   return { movements, skippedRows }
+}
+
+export const ownCSVImporter: TransactionImporter = {
+  label: 'Finances CSV',
+  matches: (content) => {
+    const fields = csvHeaderFields(content)
+    return REQUIRED_FIELDS.every((field) => fields.includes(field))
+  },
+  parse: (content) => {
+    const { movements, skippedRows } = importCSV(content)
+    return {
+      movements,
+      skipped: skippedRows.map((row) => ({ label: `line ${row.line}`, reason: row.reason })),
+    }
+  },
 }

@@ -21,8 +21,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { importJSON } from '@/data/backup/json'
-import { importCSV } from '@/data/exchange/csv'
-import { importOFX } from '@/data/exchange/ofx'
+import { importTransactions } from '@/data/exchange/importer'
 import {
   buildImportCommit,
   type ImportCommit,
@@ -52,7 +51,7 @@ type PreviewData = {
   plans: ImportPlan[]
   label: string
   fullBackup: boolean
-  source?: 'card' | 'bank'
+  source?: string
   skipped: SkippedInfo
 }
 
@@ -132,7 +131,7 @@ async function handleFiles(files: File[]) {
     const categories: Category[] = []
     const skipped: SkippedInfo['entries'] = []
     let fullBackup = false
-    let source: 'card' | 'bank' | undefined
+    let source: string | undefined
     const prefix = (file: File, label: string) =>
       files.length > 1 ? `${file.name} — ${label}` : label
 
@@ -164,17 +163,8 @@ async function handleFiles(files: File[]) {
             reason: 'invalid budget format',
           })),
         )
-      } else if (name.endsWith('.csv')) {
-        const result = importCSV(content)
-        movements.push(...result.movements)
-        skipped.push(
-          ...result.skippedRows.map((entry) => ({
-            label: prefix(file, `line ${entry.line}`),
-            reason: entry.reason,
-          })),
-        )
       } else {
-        const result = importOFX(content, [...financeState.movements, ...movements])
+        const result = importTransactions(content, [...financeState.movements, ...movements])
         if (files.length === 1) source = result.source
         movements.push(...result.movements)
         skipped.push(
@@ -316,7 +306,7 @@ const matched = $derived(
       <DialogTitle>{mode === 'transactions' ? 'Import transactions' : 'Import backup'}</DialogTitle>
       <DialogDescription>
         {mode === 'transactions'
-          ? 'Drop .csv exchange files or bank .ofx statements here.'
+          ? 'Drop Nubank .ofx statements, Flash Benefícios CSVs, or Finances CSV exports here.'
           : 'Drop a .json backup (transactions + budgets). This replaces the current data.'}
       </DialogDescription>
     </DialogHeader>
@@ -387,10 +377,9 @@ const matched = $derived(
               : ''}
             found{preview.fullBackup
               ? ` and ${preview.budgets.length} budget${preview.budgets.length !== 1 ? 's' : ''}`
-              : ''}{preview.source
-              ? ` (${preview.source === 'card' ? 'credit card' : 'bank account'})`
-              : ''}{matched > 0 ? ` — ${matched} matched existing` : ''}{preview.skipped.entries
-              .length > 0
+              : ''}{preview.source ? ` (${preview.source})` : ''}{matched > 0
+              ? ` — ${matched} matched existing`
+              : ''}{preview.skipped.entries.length > 0
               ? ` — ${preview.skipped.entries.length} skipped`
               : ''}
           </p>

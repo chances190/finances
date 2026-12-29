@@ -1,5 +1,6 @@
 import { parseSync } from 'ofx-js'
 import { buildIncome, buildPurchase, type Movement } from '../../domain/ledger'
+import type { TransactionImporter } from './types'
 
 interface RawTransaction {
   TRNTYPE?: string
@@ -41,7 +42,7 @@ function skipReason(memo: string, source: 'card' | 'bank'): string | null {
   return null
 }
 
-export function importOFX(content: string, existing: Movement[]): OFXImportResult {
+export function importNubank(content: string, existing: Movement[]): OFXImportResult {
   const ofx = parseSync(content).OFX
   const card = ofx.CREDITCARDMSGSRSV1
   const bank = ofx.BANKMSGSRSV1
@@ -150,4 +151,17 @@ export function importOFX(content: string, existing: Movement[]): OFXImportResul
   }
 
   return { movements, skipped, source }
+}
+
+export const nubankImporter: TransactionImporter = {
+  label: 'Nubank',
+  matches: (content) => /OFXHEADER|<OFX>/i.test(content),
+  parse: (content, existing) => {
+    const result = importNubank(content, existing)
+    return {
+      movements: result.movements,
+      skipped: result.skipped,
+      source: result.source === 'card' ? 'Nubank credit card' : 'Nubank bank account',
+    }
+  },
 }

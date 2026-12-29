@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { expenseAmount, fundingAccountOf, incomeAmount, movementTotal } from '../domain/ledger'
-import { importOFX } from './exchange/ofx'
+import { importNubank } from './exchange/nubank'
 
 const HEADER = `OFXHEADER:100
 DATA:OFXSGML
@@ -41,9 +41,9 @@ ${stmt('CREDIT', '20261019000000[-3:BRT]', '70.00', 'b4', 'Transferência recebi
 </BANKTRANLIST></STMTRS></STMTTRNRS></BANKMSGSRSV1>
 </OFX>`
 
-describe('importOFX', () => {
+describe('importNubank', () => {
   test('maps a credit card statement to card purchases and a card credit', () => {
-    const { movements, skipped, source } = importOFX(CARD, [])
+    const { movements, skipped, source } = importNubank(CARD, [])
 
     expect(source).toBe('card')
     expect(movements).toHaveLength(3)
@@ -66,7 +66,7 @@ describe('importOFX', () => {
   })
 
   test('maps a bank statement to checking purchases and income', () => {
-    const { movements, skipped, source } = importOFX(BANK, [])
+    const { movements, skipped, source } = importNubank(BANK, [])
 
     expect(source).toBe('bank')
     expect(movements).toHaveLength(2)
@@ -91,8 +91,8 @@ describe('importOFX', () => {
   })
 
   test('skips movements already imported', () => {
-    const first = importOFX(BANK, [])
-    const second = importOFX(BANK, first.movements)
+    const first = importNubank(BANK, [])
+    const second = importNubank(BANK, first.movements)
 
     expect(second.movements).toHaveLength(0)
     expect(second.skipped.filter((entry) => entry.reason === 'already imported')).toHaveLength(2)
@@ -106,6 +106,6 @@ ${stmt('DEBIT', '20260926000000[-3:BRT]', '-56.13', 'same', 'Opencode')}
 </BANKTRANLIST></STMTRS></STMTTRNRS></BANKMSGSRSV1>
 </OFX>`
 
-    expect(importOFX(shared, []).movements).toHaveLength(2)
+    expect(importNubank(shared, []).movements).toHaveLength(2)
   })
 })
