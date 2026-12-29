@@ -17,7 +17,7 @@ import { Label } from '@/components/ui/label'
 import { MoneyInput } from '@/components/ui/money-input'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/ui/select'
-import { splitEvenlyAcrossParticipants } from '@/domain/calculations'
+import { splitEqualShares, splitEvenlyAcrossParticipants } from '@/domain/calculations'
 import { activeCategoryNames, findCategory } from '@/domain/categories'
 import {
   accountForPaymentMethod,
@@ -36,11 +36,14 @@ import {
   type PaymentMethod,
   type PurchaseShare,
   paymentMethodOf,
+  purchaseGroup,
 } from '@/domain/ledger'
 import { addCurrency, formatCurrency, formatPlainCurrency, parseCurrency } from '@/lib/currency'
 import { type FinanceAction, finance } from '@/lib/stores/finance.svelte'
 import { toastUndo } from '@/lib/undo-toast'
 import { createUnsavedGuard } from '@/lib/unsaved-changes.svelte'
+import type { SplitMode, SplitPerson } from './split-types'
+import TransactionSplitEditor from './TransactionSplitEditor.svelte'
 
 interface FormState {
   type: 'Expense' | 'Income'
@@ -54,9 +57,6 @@ interface FormState {
   installmentTotal: string
 }
 
-import type { SplitMode, SplitPerson } from './split-types'
-import TransactionSplitEditor from './TransactionSplitEditor.svelte'
-
 interface Props {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -65,21 +65,6 @@ interface Props {
 }
 
 let { open, onOpenChange, editMovement = null, onDelete }: Props = $props()
-
-function purchaseGroup(movement: Movement | null | undefined, movements: Movement[]): Movement[] {
-  if (movement?.kind !== 'purchase') return movement ? [movement] : []
-  const linkedRoot = movement.links?.find((id) =>
-    movements.some((candidate) => candidate.id === id && candidate.kind === 'purchase'),
-  )
-  const rootId = linkedRoot ?? movement.id
-  const group = movements.filter(
-    (candidate) =>
-      candidate.kind === 'purchase' &&
-      (candidate.id === rootId || candidate.links?.includes(rootId)),
-  )
-  if (!group.some((candidate) => candidate.id === movement.id)) group.push(movement)
-  return group.sort((a, b) => a.date.localeCompare(b.date))
-}
 
 function initialForm(
   movement: Movement | null | undefined,
@@ -149,7 +134,7 @@ function sharesOf(movements: Movement[]): PurchaseShare[] {
 
 const financeState = $derived(finance.state)
 const defaultCategory = $derived(activeCategoryNames(financeState.categories)[0] ?? 'Other')
-const editGroup = $derived(purchaseGroup(editMovement, financeState.movements))
+const editGroup = $derived(editMovement ? purchaseGroup(editMovement, financeState.movements) : [])
 const editRoot = $derived(
   editMovement?.kind === 'purchase'
     ? (editGroup.find(
@@ -196,7 +181,7 @@ const categories = $derived.by(() => {
 
 const amount = $derived(parseCurrency(form.amount))
 const evenShares = $derived(splitEvenlyAcrossParticipants(amount, splitPeople.length))
-const coverShares = $derived(coverAmounts(amount, splitPeople.length))
+const coverShares = $derived(splitEqualShares(amount, splitPeople.length))
 const splitActive = $derived(
   form.type === 'Expense' && form.account !== 'payable' && splitMode !== 'none',
 )
@@ -256,14 +241,6 @@ const installmentOptions = $derived.by(() => {
     : [...INSTALLMENT_CHOICES, current].sort((a, b) => a - b)
 })
 
-function coverAmounts(total: number, count: number): number[] {
-  if (count === 0) return []
-  const cents = Math.round(total * 100)
-  const base = Math.floor(cents / count)
-  const remainder = cents % count
-  return Array.from({ length: count }, (_, index) => (base + (index < remainder ? 1 : 0)) / 100)
-}
-
 function detectSplitMode(shares: PurchaseShare[], total: number): SplitMode {
   if (shares.length === 0) return 'none'
   const matches = (candidate: number[]) =>
@@ -272,7 +249,7 @@ function detectSplitMode(shares: PurchaseShare[], total: number): SplitMode {
         Math.round(share.amount * 100) === Math.round((candidate[index] ?? 0) * 100),
     )
   if (matches(splitEvenlyAcrossParticipants(total, shares.length))) return 'even'
-  if (matches(coverAmounts(total, shares.length))) return 'for-them'
+  if (matches(splitEqualShares(total, shares.length))) return 'for-them'
   return 'custom'
 }
 

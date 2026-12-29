@@ -20,7 +20,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { MoneyInput } from '@/components/ui/money-input'
 import { SegmentedControl } from '@/components/ui/segmented-control'
-import { currentYM, splitEvenlyAcrossParticipants } from '@/domain/calculations'
+import { currentYM, splitEqualShares, splitEvenlyAcrossParticipants } from '@/domain/calculations'
 import { activeCategoryNames, visibleCategoryNames } from '@/domain/categories'
 import {
   accountForPaymentMethod,
@@ -37,6 +37,7 @@ import {
   PAYMENT_METHODS,
   type PaymentMethod,
   type PurchaseShare,
+  purchaseGroup,
   refundableAmount,
 } from '@/domain/ledger'
 import { ledgerIndex } from '@/domain/ledger-indexes'
@@ -352,20 +353,7 @@ function expandDeleteIds(seedIds: Iterable<string>): Set<string> {
   for (const id of [...ids]) {
     const target = financeState.movements.find((movement) => movement.id === id)
     if (target?.kind !== 'purchase') continue
-    const rootId =
-      target.links?.find((linkedId) =>
-        financeState.movements.some(
-          (movement) => movement.id === linkedId && movement.kind === 'purchase',
-        ),
-      ) ?? target.id
-    for (const movement of financeState.movements) {
-      if (
-        movement.kind === 'purchase' &&
-        (movement.id === rootId || movement.links?.includes(rootId))
-      ) {
-        ids.add(movement.id)
-      }
-    }
+    for (const movement of purchaseGroup(target, financeState.movements)) ids.add(movement.id)
   }
   for (const movement of financeState.movements) {
     if (movement.links?.some((linkedId) => ids.has(linkedId))) ids.add(movement.id)
@@ -408,13 +396,6 @@ function bulkUpdateCategory(category: string) {
   )
 }
 
-function splitForThem(total: number, count: number): number[] {
-  const cents = Math.round(total * 100)
-  const base = Math.floor(cents / count)
-  const remainder = cents % count
-  return Array.from({ length: count }, (_, index) => (base + (index < remainder ? 1 : 0)) / 100)
-}
-
 function bulkApplySplit() {
   const people = bulkSplitPeople
     .split(',')
@@ -444,7 +425,7 @@ function bulkApplySplit() {
       const amounts = splitEvenlyAcrossParticipants(gross, people.length)
       shares = people.map((counterparty, index) => ({ counterparty, amount: amounts[index] ?? 0 }))
     } else if (bulkSplitMode === 'for-them') {
-      const amounts = splitForThem(gross, people.length)
+      const amounts = splitEqualShares(gross, people.length)
       shares = people.map((counterparty, index) => ({ counterparty, amount: amounts[index] ?? 0 }))
     } else if (bulkSplitMode === 'custom') {
       shares = people.map((counterparty) => ({ counterparty, amount: customShare }))

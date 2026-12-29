@@ -322,22 +322,34 @@ export interface InstallmentInfo {
   rootId: string
 }
 
-export function installmentInfo(movement: Movement, movements: Movement[]): InstallmentInfo | null {
-  if (movement.kind !== 'purchase') return null
-  const linkedRoot = (movement.links ?? []).find((id) =>
-    movements.some((candidate) => candidate.id === id && candidate.kind === 'purchase'),
+function purchaseRootId(movement: Movement, movements: Movement[]): string {
+  return (
+    (movement.links ?? []).find((id) =>
+      movements.some((candidate) => candidate.id === id && candidate.kind === 'purchase'),
+    ) ?? movement.id
   )
-  const rootId = linkedRoot ?? movement.id
+}
+
+export function purchaseGroup(movement: Movement, movements: Movement[]): Movement[] {
+  if (movement.kind !== 'purchase') return []
+  const rootId = purchaseRootId(movement, movements)
   const group = movements.filter(
     (candidate) =>
       candidate.kind === 'purchase' &&
       (candidate.id === rootId || candidate.links?.includes(rootId)),
   )
   if (!group.some((candidate) => candidate.id === movement.id)) group.push(movement)
+  return group.sort((a, b) => a.date.localeCompare(b.date))
+}
+
+export function installmentInfo(movement: Movement, movements: Movement[]): InstallmentInfo | null {
+  if (movement.kind !== 'purchase') return null
+  const group = purchaseGroup(movement, movements)
   if (group.length <= 1) return null
-  group.sort((a, b) => a.date.localeCompare(b.date))
   const index = group.findIndex((candidate) => candidate.id === movement.id)
-  return index >= 0 ? { index, total: group.length, rootId } : null
+  return index >= 0
+    ? { index, total: group.length, rootId: purchaseRootId(movement, movements) }
+    : null
 }
 
 export function installmentInfoMap(movements: Movement[]): Map<string, InstallmentInfo> {
