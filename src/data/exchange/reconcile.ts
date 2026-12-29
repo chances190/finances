@@ -24,7 +24,8 @@ export interface ImportCommit {
 }
 
 function matchKey(movement: Movement): string {
-  return `${movement.date}|${grossPurchaseAmount(movement).toFixed(2)}`
+  const account = fundingAccountOf(movement) ?? ''
+  return `${account}|${movement.date}|${grossPurchaseAmount(movement).toFixed(2)}`
 }
 
 function descriptionsMatch(left: string, right: string): boolean {
@@ -90,7 +91,7 @@ export function planImport(incoming: Movement[], existing: Movement[]): ImportPl
       })
       continue
     }
-    purchasePlans.set(index, { movement, candidates, action: null, targetId: null })
+    purchasePlans.set(index, { movement, candidates, action: 'keep', targetId: null })
   }
 
   const refundPool = [...purchases, ...keptPurchases]
@@ -108,7 +109,7 @@ export function planImport(incoming: Movement[], existing: Movement[]): ImportPl
       } else if (candidates.length === 1) {
         plans.push({ movement, candidates, action: 'link', targetId: candidates[0].id })
       } else {
-        plans.push({ movement, candidates, action: null, targetId: null })
+        plans.push({ movement, candidates, action: 'keep', targetId: null })
       }
       continue
     }

@@ -68,7 +68,7 @@ describe('planImport', () => {
     expect(incomePlan).toMatchObject({ candidates: [], action: 'keep', targetId: null })
   })
 
-  test('blocks on more than one candidate until the user chooses', () => {
+  test('adds separately when more than one candidate matches', () => {
     const incoming = purchase({ id: 'i1' })
     const existing = [
       purchase({ id: 'e1', description: 'Dinner A' }),
@@ -77,7 +77,16 @@ describe('planImport', () => {
 
     const [plan] = planImport([incoming], existing)
 
-    expect(plan).toMatchObject({ candidates: existing, action: null, targetId: null })
+    expect(plan).toMatchObject({ candidates: existing, action: 'keep', targetId: null })
+  })
+
+  test('does not match purchases from another funding account', () => {
+    const existing = purchase({ id: 'e1', account: 'card' })
+    const incoming = purchase({ id: 'i1', account: 'voucher' })
+
+    const [plan] = planImport([incoming], [existing])
+
+    expect(plan).toMatchObject({ candidates: [], action: 'keep', targetId: null })
   })
 
   test('matches duplicate rows within the same batch', () => {
@@ -156,7 +165,7 @@ describe('planImport', () => {
     })
   })
 
-  test('asks when an imported refund matches several purchases', () => {
+  test('adds separately when an imported refund matches several purchases', () => {
     const existing = [
       purchase({ id: 'e1', date: '2026-11-01' }),
       purchase({ id: 'e2', date: '2026-11-02' }),
@@ -174,7 +183,7 @@ describe('planImport', () => {
 
     const [refundPlan] = planImport([unlinkedRefund], existing)
 
-    expect(refundPlan).toMatchObject({ candidates: existing, action: null, targetId: null })
+    expect(refundPlan).toMatchObject({ candidates: existing, action: 'keep', targetId: null })
   })
 
   test('links an imported refund to a purchase added in the same batch', () => {
@@ -250,7 +259,9 @@ describe('buildImportCommit', () => {
     const incoming = purchase({ id: 'i1' })
     const existing = [purchase({ id: 'e1' }), purchase({ id: 'e2' })]
 
-    const commit = buildImportCommit(planImport([incoming], existing), existing)
+    const plans = planImport([incoming], existing)
+    plans[0].action = null
+    const commit = buildImportCommit(plans, existing)
 
     expect(commit).toEqual({ additions: [], updates: [], unresolved: 1 })
   })

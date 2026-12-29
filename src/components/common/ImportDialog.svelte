@@ -27,6 +27,7 @@ import {
   type ImportCommit,
   type ImportPlan,
   isBlocked,
+  type MatchAction,
   planImport,
 } from '@/data/exchange/reconcile'
 import type { Budget, Category } from '@/domain/entities'
@@ -70,6 +71,8 @@ let fileInput = $state<HTMLInputElement | null>(null)
 let preview = $state<PreviewData | null>(null)
 let error = $state<string | null>(null)
 let showConfirm = $state(false)
+let showMatches = $state(false)
+let showPreview = $state(false)
 const readers: FileReader[] = []
 
 function decodeOFX(buffer: ArrayBuffer): string {
@@ -108,6 +111,8 @@ function readFile(file: File): Promise<ArrayBuffer> {
 async function handleFiles(files: File[]) {
   error = null
   preview = null
+  showMatches = false
+  showPreview = false
   if (files.length === 0) return
 
   const isJson = files.some((file) => file.name.toLowerCase().endsWith('.json'))
@@ -190,7 +195,7 @@ async function handleFiles(files: File[]) {
     const message = (caught as Error).message
     error =
       message.includes('Unexpected token') || message.includes('JSON')
-        ? 'The file format is invalid. Make sure your .json or .csv file has the correct structure: columns like date, description, amount, category, paymentMethod, type.'
+        ? 'The file format is invalid. Make sure the CSV or OFX file matches a supported import format.'
         : message
   }
 }
@@ -245,56 +250,74 @@ function updatePlan(movementId: string, patch: Partial<ImportPlan>) {
   }
 }
 
+function setMatchedAction(action: MatchAction) {
+  if (!preview) return
+  preview = {
+    ...preview,
+    plans: preview.plans.map((plan) => {
+      if (plan.candidates.length === 0) return plan
+      if (action === 'keep') return { ...plan, action: 'keep', targetId: null }
+      const targetId = plan.targetId ?? plan.candidates[0].id
+      return { ...plan, action, targetId }
+    }),
+  }
+}
+
+function planStatus(plan: ImportPlan): string {
+  if (plan.action === null) return 'Needs choice'
+  if (plan.action === 'link')
+    return plan.movement.kind === 'refund' ? 'Link to purchase' : 'Use existing'
+  if (plan.action === 'overwrite') return 'Replace existing'
+  if (plan.candidates.length > 0)
+    return plan.movement.kind === 'refund' ? 'Add without purchase' : 'Add separately'
+  return 'New'
+}
+
 const unresolved = $derived(preview ? preview.plans.filter(isBlocked).length : 0)
-const matched = $derived(
-  preview ? preview.plans.filter((plan) => plan.candidates.length > 0).length : 0,
+const matchedPlans = $derived(
+  preview ? preview.plans.filter((plan) => plan.candidates.length > 0) : [],
 )
+const matched = $derived(matchedPlans.length)
+const ambiguous = $derived(matchedPlans.filter((plan) => plan.candidates.length > 1).length)
+const matchSummary = $derived.by(() => {
+  const counts = { link: 0, overwrite: 0, keep: 0 }
+  for (const plan of matchedPlans) {
+    if (plan.action) counts[plan.action] += 1
+  }
+  const parts: string[] = []
+  if (counts.link > 0) parts.push(`${counts.link} use existing`)
+  if (counts.overwrite > 0) parts.push(`${counts.overwrite} replace existing`)
+  if (counts.keep > 0) parts.push(`${counts.keep} add separately`)
+  return parts.join(' · ')
+})
 </script>
 
-{#snippet planAction(plan: ImportPlan)}
-  {#if plan.candidates.length === 0}
-    <span class="text-xs text-muted-foreground">New</span>
-  {:else}
-    <ImportPlanControls {plan} onUpdate={(patch) => updatePlan(plan.movement.id, patch)} />
-  {/if}
-{/snippet}
-
 {#snippet previewCard(movement: Movement, plan?: ImportPlan)}
-  <div
-    class={plan
-      ? `space-y-2 rounded-[10px] border p-2 ${
-          isBlocked(plan) ? 'border-destructive/50 bg-destructive/5' : 'border-border'
-        }`
-      : 'panel-inset p-2'}
-  >
+  <div class="panel-inset space-y-1 p-2">
     <div class="flex justify-between gap-2">
-      <span class="min-w-0 {plan ? 'break-words' : 'truncate'} text-sm font-medium">
-        {movement.description}
-      </span>
+      <span class="min-w-0 truncate text-sm font-medium">{movement.description}</span>
       <span class="shrink-0 font-mono text-sm">{formatCurrency(movementTotal(movement))}</span>
     </div>
-    <p class="text-xs text-muted-foreground {plan ? '' : 'mt-1'}">
-      {movement.date} · {previewKind(movement)} ·
-      {previewPayment(movement)}{categoryOf(movement) ? ` · ${categoryOf(movement)}` : ''}
+    <p class="text-xs text-muted-foreground">
+      {movement.date} · {previewKind(movement)} · {previewPayment(movement)}{categoryOf(movement)
+        ? ` · ${categoryOf(movement)}`
+        : ''}{plan ? ` · ${planStatus(plan)}` : ''}
     </p>
-    {#if plan}
-      {@render planAction(plan)}
-    {/if}
   </div>
 {/snippet}
 
 {#snippet previewRow(movement: Movement, plan?: ImportPlan)}
-  <TableRow class={plan && isBlocked(plan) ? 'bg-destructive/5' : undefined}>
+  <TableRow>
     <TableCell class="text-muted-foreground">{movement.date}</TableCell>
     <TableCell class="max-w-40 truncate">{movement.description}</TableCell>
     <TableCell>{previewKind(movement)}</TableCell>
     <TableCell>{previewPayment(movement)}</TableCell>
+    {#if plan}
+      <TableCell class="text-xs text-muted-foreground">{planStatus(plan)}</TableCell>
+    {/if}
     <TableCell class="text-right font-mono">
       {formatCurrency(movementTotal(movement))}
     </TableCell>
-    {#if plan}
-      <TableCell>{@render planAction(plan)}</TableCell>
-    {/if}
   </TableRow>
 {/snippet}
 
@@ -378,7 +401,7 @@ const matched = $derived(
             found{preview.fullBackup
               ? ` and ${preview.budgets.length} budget${preview.budgets.length !== 1 ? 's' : ''}`
               : ''}{preview.source ? ` (${preview.source})` : ''}{matched > 0
-              ? ` — ${matched} matched existing`
+              ? ` — ${preview.movements.length - matched} new, ${matched} matched existing`
               : ''}{preview.skipped.entries.length > 0
               ? ` — ${preview.skipped.entries.length} skipped`
               : ''}
@@ -394,56 +417,135 @@ const matched = $derived(
               {/each}
             </div>
           {/if}
-          <div class="max-h-[60svh] space-y-2 overflow-y-auto sm:hidden">
-            {#if preview.fullBackup}
-              {#each preview.movements.slice(0, 50) as movement (movement.id)}
-                {@render previewCard(movement)}
-              {/each}
-            {:else}
-              {#each preview.plans as plan (plan.movement.id)}
-                {@render previewCard(plan.movement, plan)}
-              {/each}
-            {/if}
-            {#if preview.fullBackup && preview.movements.length > 50}
-              <p class="p-2 text-center text-xs text-muted-foreground">
-                ...and {preview.movements.length - 50} more
-              </p>
-            {/if}
-          </div>
-          <div class="hidden max-h-64 overflow-y-auto rounded-[14px] bg-card sm:block">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead class="w-24">Date</TableHead>
-                  <TableHead>Description</TableHead>
-                  <TableHead class="w-20">Kind</TableHead>
-                  <TableHead class="w-28">Payment</TableHead>
-                  <TableHead class="w-24 text-right">Amount</TableHead>
-                  {#if !preview.fullBackup}
-                    <TableHead class="w-44">Action</TableHead>
-                  {/if}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {#if preview.fullBackup}
-                  {#each preview.movements.slice(0, 50) as movement (movement.id)}
-                    {@render previewRow(movement)}
+          {#if matched > 0}
+            <div class="space-y-2 rounded-[10px] border border-border p-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="min-w-0 space-y-0.5 text-xs">
+                  <p class="font-medium">Matched existing transactions</p>
+                  <p class="text-muted-foreground">
+                    {matchSummary}{ambiguous > 0 ? ` · ${ambiguous} ambiguous` : ''}
+                  </p>
+                </div>
+                <div class="flex flex-wrap items-center gap-1">
+                  <Button variant="outline" size="xs" onclick={() => setMatchedAction('link')}>
+                    Use existing for all
+                  </Button>
+                  <Button variant="outline" size="xs" onclick={() => setMatchedAction('keep')}>
+                    Add all separately
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="xs"
+                    onclick={() => {
+                      showMatches = !showMatches
+                    }}
+                  >
+                    {showMatches ? 'Hide matches' : 'Review matches'}
+                  </Button>
+                </div>
+              </div>
+              {#if ambiguous > 0 && !showMatches}
+                <p class="text-[11px] text-muted-foreground">
+                  Matches with multiple candidates are added separately unless you choose one.
+                </p>
+              {/if}
+              {#if showMatches}
+                <div class="max-h-56 space-y-2 overflow-y-auto">
+                  {#each matchedPlans as plan (plan.movement.id)}
+                    <div
+                      class={`space-y-2 rounded-[10px] border p-2 ${
+                        isBlocked(plan) ? 'border-destructive/50 bg-destructive/5' : 'border-border'
+                      }`}
+                    >
+                      <div class="flex justify-between gap-2">
+                        <span class="min-w-0 truncate text-sm font-medium">
+                          {plan.movement.description}
+                        </span>
+                        <span class="shrink-0 font-mono text-sm">
+                          {formatCurrency(movementTotal(plan.movement))}
+                        </span>
+                      </div>
+                      <p class="text-[11px] text-muted-foreground">
+                        {plan.movement.date} · {previewPayment(plan.movement)}
+                      </p>
+                      <ImportPlanControls
+                        {plan}
+                        onUpdate={(patch) => updatePlan(plan.movement.id, patch)}
+                      />
+                    </div>
                   {/each}
-                {:else}
-                  {#each preview.plans as plan (plan.movement.id)}
-                    {@render previewRow(plan.movement, plan)}
-                  {/each}
-                {/if}
-                {#if preview.fullBackup && preview.movements.length > 50}
+                </div>
+              {/if}
+            </div>
+          {/if}
+          {#if !preview.fullBackup}
+            <div class="flex items-center justify-between">
+              <Button
+                variant="ghost"
+                size="xs"
+                onclick={() => {
+                  showPreview = !showPreview
+                }}
+              >
+                {showPreview ? 'Hide' : 'Show'} {preview.movements.length} transaction{preview
+                  .movements.length !== 1
+                  ? 's'
+                  : ''}
+              </Button>
+            </div>
+          {/if}
+          {#if preview.fullBackup || showPreview}
+            <div class="max-h-[60svh] space-y-2 overflow-y-auto sm:hidden">
+              {#if preview.fullBackup}
+                {#each preview.movements.slice(0, 50) as movement (movement.id)}
+                  {@render previewCard(movement)}
+                {/each}
+              {:else}
+                {#each preview.plans as plan (plan.movement.id)}
+                  {@render previewCard(plan.movement, plan)}
+                {/each}
+              {/if}
+              {#if preview.fullBackup && preview.movements.length > 50}
+                <p class="p-2 text-center text-xs text-muted-foreground">
+                  ...and {preview.movements.length - 50} more
+                </p>
+              {/if}
+            </div>
+            <div class="hidden max-h-64 overflow-y-auto rounded-[14px] bg-card sm:block">
+              <Table>
+                <TableHeader>
                   <TableRow>
-                    <TableCell colspan={5} class="text-center text-muted-foreground">
-                      ...and {preview.movements.length - 50} more
-                    </TableCell>
+                    <TableHead class="w-24">Date</TableHead>
+                    <TableHead>Description</TableHead>
+                    <TableHead class="w-20">Kind</TableHead>
+                    <TableHead class="w-28">Payment</TableHead>
+                    {#if !preview.fullBackup}
+                      <TableHead class="w-32">Status</TableHead>
+                    {/if}
+                    <TableHead class="w-24 text-right">Amount</TableHead>
                   </TableRow>
-                {/if}
-              </TableBody>
-            </Table>
-          </div>
+                </TableHeader>
+                <TableBody>
+                  {#if preview.fullBackup}
+                    {#each preview.movements.slice(0, 50) as movement (movement.id)}
+                      {@render previewRow(movement)}
+                    {/each}
+                  {:else}
+                    {#each preview.plans as plan (plan.movement.id)}
+                      {@render previewRow(plan.movement, plan)}
+                    {/each}
+                  {/if}
+                  {#if preview.fullBackup && preview.movements.length > 50}
+                    <TableRow>
+                      <TableCell colspan={5} class="text-center text-muted-foreground">
+                        ...and {preview.movements.length - 50} more
+                      </TableCell>
+                    </TableRow>
+                  {/if}
+                </TableBody>
+              </Table>
+            </div>
+          {/if}
           <div class="flex flex-wrap items-center justify-end gap-2">
             {#if unresolved > 0}
               <p class="mr-auto text-xs text-destructive">
@@ -455,6 +557,8 @@ const matched = $derived(
               onclick={() => {
                 preview = null
                 error = null
+                showMatches = false
+                showPreview = false
               }}
             >
               Cancel

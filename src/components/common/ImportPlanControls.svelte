@@ -33,12 +33,17 @@ const targetLabel = $derived.by(() => {
 const actionLabel = $derived(plan.action ? refundLabels[plan.action] : 'Choose…')
 </script>
 
-<div class="w-44 max-w-full space-y-1">
+<div class="w-full max-w-56 space-y-1">
   {#if plan.candidates.length > 1}
     <Select
       type="single"
       value={plan.targetId ?? 'unset'}
-      onValueChange={(value) => onUpdate({ targetId: value === 'unset' ? null : value })}
+      onValueChange={(value) =>
+        onUpdate(
+          value === 'unset'
+            ? { targetId: null }
+            : { targetId: value, ...(plan.action === 'keep' ? { action: 'link' } : {}) },
+        )}
     >
       <SelectTrigger class="h-8 w-full min-w-0 text-xs" aria-label="Choose the purchase to match">
         {targetLabel}
@@ -61,14 +66,17 @@ const actionLabel = $derived(plan.action ? refundLabels[plan.action] : 'Choose�
   <Select
     type="single"
     value={plan.action ?? 'unset'}
-    onValueChange={(value) =>
-      onUpdate({ action: value === 'unset' ? null : (value as MatchAction) })}
+    onValueChange={(value) => {
+      const action = value as MatchAction
+      const targetId =
+        plan.targetId ?? (action === 'keep' ? null : (plan.candidates[0]?.id ?? null))
+      onUpdate({ action, targetId })
+    }}
   >
     <SelectTrigger class="h-8 w-full min-w-0 text-xs" aria-label="What to do with this match">
       {actionLabel}
     </SelectTrigger>
     <SelectContent>
-      <SelectItem value="unset">Choose…</SelectItem>
       <SelectItem value="link">{refundLabels.link}</SelectItem>
       {#if plan.movement.kind !== 'refund'}
         <SelectItem value="overwrite">{refundLabels.overwrite}</SelectItem>
