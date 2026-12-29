@@ -10,10 +10,10 @@ import iconFilter from '@ktibow/iconset-material-symbols/filter-list'
 import iconMoreVert from '@ktibow/iconset-material-symbols/more-vert'
 import iconSelectAll from '@ktibow/iconset-material-symbols/select-all'
 import { MediaQuery } from 'svelte/reactivity'
+import DebouncedSearchInput from '@/components/common/DebouncedSearchInput.svelte'
 import FieldError from '@/components/common/FieldError.svelte'
 import MaterialIcon from '@/components/common/MaterialIcon.svelte'
 import PageHeader from '@/components/common/PageHeader.svelte'
-import SearchInput from '@/components/common/SearchInput.svelte'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -114,20 +114,6 @@ const showSettlements = $derived(
         linkedMovement.kind === 'transfer' ||
         linkedMovement.kind === 'adjustment')),
 )
-
-let localSearch = $state('')
-
-$effect(() => {
-  localSearch = filterSearch
-})
-
-$effect(() => {
-  if (localSearch === filterSearch) return
-  const timer = setTimeout(() => {
-    updateParam('search', localSearch || null)
-  }, 150)
-  return () => clearTimeout(timer)
-})
 
 $effect(() => {
   if (desktop.current) detailOpen = false
@@ -678,13 +664,11 @@ function handleDelete(id: string) {
           : ''}"
       >
         <div class="tx-filter-bar">
-          <SearchInput
+          <DebouncedSearchInput
             class="min-w-48 flex-1"
             placeholder="Search description..."
-            value={localSearch}
-            oninput={(event) => {
-              localSearch = event.currentTarget.value
-            }}
+            value={filterSearch}
+            onCommit={(value) => updateParam('search', value || null)}
             aria-label="Search transactions"
           />
 

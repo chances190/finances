@@ -1,18 +1,12 @@
 <script lang="ts">
-import { onMount } from 'svelte'
+import { type Component, onMount } from 'svelte'
 import { MediaQuery } from 'svelte/reactivity'
-import BudgetPage from '@/components/budgets/BudgetPage.svelte'
-import AuditLogPanel from '@/components/common/AuditLogPanel.svelte'
-import DashboardPage from '@/components/dashboard/DashboardPage.svelte'
-import DebtPage from '@/components/debts/DebtPage.svelte'
-import SettingsPage from '@/components/settings/SettingsPage.svelte'
 import BottomNav from '@/components/shell/BottomNav.svelte'
 import BrandMark from '@/components/shell/BrandMark.svelte'
 import NavIcon from '@/components/shell/NavIcon.svelte'
 import { navItems } from '@/components/shell/nav'
 import SyncControl from '@/components/shell/SyncControl.svelte'
 import Toasts from '@/components/shell/Toasts.svelte'
-import TransactionsPage from '@/components/transactions/TransactionsPage.svelte'
 import { preloadGoogleIdentity } from '@/data/sync/googleIdentity'
 import { DESKTOP_QUERY } from '@/lib/breakpoints'
 import { formatMonthLabel } from '@/lib/dates'
@@ -21,7 +15,23 @@ import { initAppearance } from '@/lib/stores/appearance.svelte'
 import { finance, flushFinance, loadFinance } from '@/lib/stores/finance.svelte'
 import { startSync } from '@/lib/stores/sync.svelte'
 import { toast } from '@/lib/stores/toast.svelte'
-import { initViewport } from '@/lib/viewport.svelte'
+
+const loadDashboard = () =>
+  import('@/components/dashboard/DashboardPage.svelte').then((module) => module.default)
+
+const routes: Record<string, () => Promise<Component>> = {
+  '/': () =>
+    import('@/components/transactions/TransactionsPage.svelte').then((module) => module.default),
+  '/budgets': () =>
+    import('@/components/budgets/BudgetPage.svelte').then((module) => module.default),
+  '/debts': () => import('@/components/debts/DebtPage.svelte').then((module) => module.default),
+  '/dashboard': loadDashboard,
+  '/yearly': loadDashboard,
+  '/history': () =>
+    import('@/components/common/AuditLogPanel.svelte').then((module) => module.default),
+  '/settings': () =>
+    import('@/components/settings/SettingsPage.svelte').then((module) => module.default),
+}
 
 const desktop = new MediaQuery(DESKTOP_QUERY)
 
@@ -29,6 +39,7 @@ const monthLabel = formatMonthLabel()
 
 const activeItem = $derived(navItems.find((item) => item.path === router.path) ?? navItems[0])
 const activePath = $derived(activeItem.path)
+const pageLoader = $derived(routes[router.path] ?? routes['/'])
 const stopAppearance = initAppearance()
 
 let lastPath = router.path
@@ -83,11 +94,9 @@ onMount(() => {
   preloadGoogleIdentity()
   const stopSync = startSync()
   const disposeRouter = initRouter()
-  const stopViewport = initViewport()
   window.addEventListener('pagehide', flushFinance)
   return () => {
     disposeRouter()
-    stopViewport()
     stopSync()
     stopAppearance()
     window.removeEventListener('pagehide', flushFinance)
@@ -96,6 +105,15 @@ onMount(() => {
 </script>
 
 <svelte:window onkeydown={handleKeydown} />
+
+{#snippet pageError(retry: () => void)}
+  <div
+    class="flex min-h-64 flex-col items-center justify-center gap-3 text-sm text-muted-foreground"
+  >
+    <p>Something went wrong.</p>
+    <button type="button" class="underline hover:text-foreground" onclick={retry}>Try again</button>
+  </div>
+{/snippet}
 
 <a
   href="#main-content"
@@ -154,31 +172,14 @@ onMount(() => {
     class="mx-auto max-w-7xl px-4 py-4 pb-[calc(5.75rem+env(safe-area-inset-bottom))] outline-none max-lg:px-3 max-lg:pt-[calc(0.75rem+env(safe-area-inset-top))] lg:pb-6"
   >
     <svelte:boundary onerror={(error) => console.error(error)}>
-      {#if router.path === '/budgets'}
-        <BudgetPage />
-      {:else if router.path === '/debts'}
-        <DebtPage />
-      {:else if router.path === '/dashboard'}
-        <DashboardPage />
-      {:else if router.path === '/yearly'}
-        <DashboardPage />
-      {:else if router.path === '/history'}
-        <AuditLogPanel />
-      {:else if router.path === '/settings'}
-        <SettingsPage />
-      {:else}
-        <TransactionsPage />
-      {/if}
+      {#await pageLoader() then Page}
+        <Page />
+      {:catch}
+        {@render pageError(() => location.reload())}
+      {/await}
 
       {#snippet failed(_error, reset)}
-        <div
-          class="flex min-h-64 flex-col items-center justify-center gap-3 text-sm text-muted-foreground"
-        >
-          <p>Something went wrong.</p>
-          <button type="button" class="underline hover:text-foreground" onclick={reset}>
-            Try again
-          </button>
-        </div>
+        {@render pageError(reset)}
       {/snippet}
     </svelte:boundary>
   </main>

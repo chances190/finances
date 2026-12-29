@@ -1,5 +1,7 @@
 <script lang="ts">
 import { Delete02Icon, Redo02Icon, Undo02Icon } from '@hugeicons/core-free-icons'
+import { createWindowVirtualizer } from '@tanstack/svelte-virtual'
+import { untrack } from 'svelte'
 import ConfirmDialog from '@/components/common/ConfirmDialog.svelte'
 import EmptyState from '@/components/common/EmptyState.svelte'
 import HugeiconsIcon from '@/components/common/Icon.svelte'
@@ -16,7 +18,52 @@ interface Props {
 let { heading = 'History' }: Props = $props()
 
 const financeState = $derived(finance.state)
+const entries = $derived(financeState.auditLog)
 let showClearConfirm = $state(false)
+
+let listEl = $state<HTMLDivElement | null>(null)
+let scrollMargin = $state(0)
+const virtualizer = createWindowVirtualizer({
+  count: 0,
+  estimateSize: () => 58,
+  overscan: 8,
+})
+
+function measureScrollMargin() {
+  if (!listEl) return
+  scrollMargin = listEl.getBoundingClientRect().top + window.scrollY
+}
+
+$effect(() => {
+  const list = entries
+  const margin = scrollMargin
+  untrack(() => {
+    $virtualizer.setOptions({
+      count: list.length,
+      scrollMargin: margin,
+      estimateSize: () => 58,
+      overscan: 8,
+      getItemKey: (index) => list[index]?.id ?? index,
+    })
+    measureScrollMargin()
+  })
+})
+
+$effect(() => {
+  if (!listEl) return
+  const measure = () => measureScrollMargin()
+  measure()
+  window.addEventListener('resize', measure)
+  return () => window.removeEventListener('resize', measure)
+})
+
+const virtualRows = $derived(
+  $virtualizer.getVirtualItems().filter((row) => row.index < entries.length),
+)
+
+function measureRow(node: Element) {
+  $virtualizer.measureElement(node)
+}
 </script>
 
 <div class="space-y-4">
@@ -30,7 +77,7 @@ let showClearConfirm = $state(false)
       >
         <HugeiconsIcon icon={Redo02Icon} size={16} /> Redo
       </Button>
-      {#if financeState.auditLog.length > 0}
+      {#if entries.length > 0}
         <Button
           variant="ghost"
           size="xs"
@@ -46,7 +93,7 @@ let showClearConfirm = $state(false)
     {/snippet}
   </PageHeader>
 
-  {#if financeState.auditLog.length === 0}
+  {#if entries.length === 0}
     <div class="panel">
       <EmptyState
         variant="cell"
@@ -55,28 +102,47 @@ let showClearConfirm = $state(false)
       />
     </div>
   {:else}
-    <div class="list-panel">
-      {#each financeState.auditLog as entry, index (entry.id)}
-        <div class="flex items-center gap-3 px-3.5 py-2.5 hover:bg-primary/5">
-          <div class="min-w-0 flex-1">
-            <p class="truncate text-[13.5px] font-medium">{entry.description}</p>
-            <p class="mt-0.5 text-[11px] text-muted-foreground">
-              {new Date(entry.timestamp).toLocaleString()}
-            </p>
-          </div>
-          {#if index === 0}
-            <Badge variant="outline" class="shrink-0 text-[9.5px]">Latest</Badge>
-          {/if}
-          <Button
-            variant="ghost"
-            size="xs"
-            class="shrink-0 px-2.5"
-            onclick={() => finance.dispatch({ type: 'UNDO', payload: entry.id })}
-            aria-label="Undo this action"
+    <div
+      bind:this={listEl}
+      class="panel relative overflow-hidden"
+      style="height: {$virtualizer.getTotalSize()}px;"
+    >
+      {#each virtualRows as virtualRow (entries[virtualRow.index].id)}
+        {@const entry = entries[virtualRow.index]}
+        {#if entry}
+          <div
+            data-index={virtualRow.index}
+            {@attach measureRow}
+            class="absolute top-0 left-0 w-full"
+            style="transform: translateY({virtualRow.start - scrollMargin}px);"
           >
-            <HugeiconsIcon icon={Undo02Icon} size={16} /> Undo
-          </Button>
-        </div>
+            <div
+              class="flex items-center gap-3 border-b border-border px-3.5 py-2.5 hover:bg-primary/5 {virtualRow.index ===
+              entries.length - 1
+                ? 'border-b-0'
+                : ''}"
+            >
+              <div class="min-w-0 flex-1">
+                <p class="truncate text-[13.5px] font-medium">{entry.description}</p>
+                <p class="mt-0.5 text-[11px] text-muted-foreground">
+                  {new Date(entry.timestamp).toLocaleString()}
+                </p>
+              </div>
+              {#if virtualRow.index === 0}
+                <Badge variant="outline" class="shrink-0 text-[9.5px]">Latest</Badge>
+              {/if}
+              <Button
+                variant="ghost"
+                size="xs"
+                class="shrink-0 px-2.5"
+                onclick={() => finance.dispatch({ type: 'UNDO', payload: entry.id })}
+                aria-label="Undo this action"
+              >
+                <HugeiconsIcon icon={Undo02Icon} size={16} /> Undo
+              </Button>
+            </div>
+          </div>
+        {/if}
       {/each}
     </div>
   {/if}

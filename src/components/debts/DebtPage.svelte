@@ -4,11 +4,11 @@ import iconFilter from '@ktibow/iconset-material-symbols/filter-list'
 import iconGroup from '@ktibow/iconset-material-symbols/group'
 import iconReceipt from '@ktibow/iconset-material-symbols/receipt-long'
 import { MediaQuery } from 'svelte/reactivity'
+import DebouncedSearchInput from '@/components/common/DebouncedSearchInput.svelte'
 import EmptyState from '@/components/common/EmptyState.svelte'
 import HugeiconsIcon from '@/components/common/Icon.svelte'
 import MaterialIcon from '@/components/common/MaterialIcon.svelte'
 import PageHeader from '@/components/common/PageHeader.svelte'
-import SearchInput from '@/components/common/SearchInput.svelte'
 import FilterGroup from '@/components/transactions/FilterGroup.svelte'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -590,9 +590,9 @@ function targetFor(person: PersonData, rows: OutstandingMovement[]): SettleTarge
       ? '-translate-y-[calc(100%+0.25rem)] pointer-events-none opacity-0'
       : ''}"
   >
-    <SearchInput
+    <DebouncedSearchInput
       value={search}
-      oninput={(event) => updateParam('search', event.currentTarget.value || null)}
+      onCommit={(value) => updateParam('search', value || null)}
       placeholder="Search debts..."
       aria-label="Search debts"
       class="min-w-0 flex-1 sm:w-44 sm:flex-none"
