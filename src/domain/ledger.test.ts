@@ -1037,4 +1037,12 @@ describe('groupBudgetsByRange', () => {
     ]
     expect(groupBudgetsByRange(budgets)).toHaveLength(1)
   })
+
+  test('splits consecutive months when investment rates differ', () => {
+    const budgets: Budget[] = [
+      { ...base, referenceMonth: '2026-11', investmentRate: 0.2 },
+      { ...base, referenceMonth: '2026-12', investmentRate: 0.3 },
+    ]
+    expect(groupBudgetsByRange(budgets)).toHaveLength(2)
+  })
 })

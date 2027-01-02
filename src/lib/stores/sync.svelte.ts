@@ -116,12 +116,8 @@ function currentData(): FinanceData {
 }
 
 function applyRemote(data: FinanceData, file: DriveFileMeta, hash: string | null) {
-  remoteArrays = {
-    movements: data.movements,
-    budgets: data.budgets,
-    categories: data.categories,
-  }
   finance.dispatch({ type: 'APPLY_REMOTE', payload: data })
+  remoteArrays = currentData()
   updateMeta({
     fileId: file.id,
     version: file.version,

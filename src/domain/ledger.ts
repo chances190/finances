@@ -1463,7 +1463,11 @@ export interface BudgetRange {
 }
 
 function sameBudget(a: Budget, b: Budget): boolean {
-  if (a.plannedIncome !== b.plannedIncome || a.plannedMealVoucher !== b.plannedMealVoucher) {
+  if (
+    a.plannedIncome !== b.plannedIncome ||
+    a.plannedMealVoucher !== b.plannedMealVoucher ||
+    a.investmentRate !== b.investmentRate
+  ) {
     return false
   }
   const aKeys = Object.keys(a.categoryLimits).sort()

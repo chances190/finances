@@ -162,7 +162,7 @@ export function validateTransaction(
   }
 
   if (t.installments != null) {
-    if (t.paymentMethod !== 'Credit') {
+    if (paymentMethod !== 'Credit') {
       return { ok: false, reason: 'installments require the Credit payment method' }
     }
     if (

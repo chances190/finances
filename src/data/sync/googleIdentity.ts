@@ -89,9 +89,14 @@ async function requestCode(): Promise<string> {
 
   return new Promise<string>((resolve, reject) => {
     let settled = false
+    let timeout: number | null = null
     const settle = (fn: () => void) => {
       if (settled) return
       settled = true
+      if (timeout !== null) {
+        window.clearTimeout(timeout)
+        timeout = null
+      }
       fn()
     }
     const client = oauth2.initCodeClient({
@@ -115,10 +120,10 @@ async function requestCode(): Promise<string> {
         settle(() => reject(new GoogleAuthError(response.type ?? 'Google authorization failed')))
       },
     })
-    client.requestCode()
-    window.setTimeout(() => {
+    timeout = window.setTimeout(() => {
       settle(() => reject(new GoogleAuthError('Google authorization timed out')))
     }, 60_000)
+    client.requestCode()
   })
 }
 

@@ -187,6 +187,22 @@ describe('validateTransaction', () => {
     expect(notANumber.ok).toBe(false)
   })
 
+  test('accepts lowercase credit payment method with installments', () => {
+    const result = validateTransaction({
+      id: '1',
+      type: 'Expense',
+      date: '2026-07-01',
+      description: 'TV',
+      amount: 1200,
+      category: 'Shopping',
+      paymentMethod: 'credit',
+      installments: 3,
+    })
+
+    expect(result.ok).toBe(true)
+    if (result.ok) expect(result.tx.paymentMethod).toBe('Credit')
+  })
+
   test('rejects installments on a non-credit expense', () => {
     const result = validateTransaction({
       id: '1',

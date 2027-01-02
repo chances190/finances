@@ -43,10 +43,13 @@ function parseCategory(value: unknown): Category | null {
   if (typeof value.name !== 'string' || value.name.trim() === '') return null
   if (value.icon != null && (typeof value.icon !== 'string' || value.icon.trim() === ''))
     return null
+  if (value.color != null && (typeof value.color !== 'string' || value.color.trim() === ''))
+    return null
   if (value.removed != null && typeof value.removed !== 'boolean') return null
   return {
     name: value.name.trim(),
     ...(value.icon ? { icon: value.icon } : {}),
+    ...(value.color ? { color: value.color as string } : {}),
     removed: value.removed === true,
   }
 }

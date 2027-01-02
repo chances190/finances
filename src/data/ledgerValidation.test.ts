@@ -155,6 +155,16 @@ describe('validateLedgerData', () => {
     expect(result.data.movements).toEqual([dinner])
   })
 
+  test('preserves custom category colors through validation', () => {
+    const result = validateLedgerData({
+      movements: [purchase({ category: 'Food' })],
+      budgets: [],
+      categories: [{ name: 'Food', icon: 'food', color: '217', removed: false }],
+    })
+
+    expect(result.data.categories.find((category) => category.name === 'Food')?.color).toBe('217')
+  })
+
   test('skips malformed budgets while keeping valid ones', () => {
     const result = validateLedgerData({
       movements: [purchase()],
