@@ -1,4 +1,4 @@
-import type { LedgerData, Movement } from '../domain/ledger'
+import type { Movement } from '../domain/ledger'
 import { addMonthsToDate, buildIncome, buildPurchase, buildSettlement } from '../domain/ledger'
 import { type LedgerValidationResult, validateLedgerData } from './ledgerValidation'
 import { type LegacyFinanceData, type LegacyTransaction, validateFinanceData } from './validation'
@@ -128,8 +128,4 @@ export function normalizeFinanceData(value: unknown): LedgerValidationResult {
   }
 
   throw new Error('Invalid data: expected movements or transactions')
-}
-
-export function toLedgerData(value: unknown): LedgerData {
-  return normalizeFinanceData(value).data
 }

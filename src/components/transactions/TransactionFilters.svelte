@@ -1,7 +1,8 @@
 <script lang="ts">
 import { Checkbox } from '@/components/ui/checkbox'
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/ui/select'
-import { monthRelation } from '@/domain/calculations'
+import { monthRelation } from '@/domain/ledger'
+import { relationClass } from '@/lib/dates'
 import FilterGroup from './FilterGroup.svelte'
 
 interface Props {
@@ -92,14 +93,7 @@ const monthOptions = $derived(months.map((month) => ({ value: month, label: mont
       <SelectItem value="all">All months</SelectItem>
       {#each months as month (month)}
         {@const relation = monthRelation(month)}
-        <SelectItem
-          value={month}
-          class={relation === 'future'
-            ? 'text-muted-foreground/60'
-            : relation === 'current'
-              ? 'text-primary font-medium'
-              : ''}
-        >
+        <SelectItem value={month} class={relationClass(relation)}>
           {month}
         </SelectItem>
       {/each}

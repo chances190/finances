@@ -8,18 +8,13 @@ import {
   amountClass,
   amountOf,
   detailOf,
+  isFutureMovement,
   kindLabelOf,
   paymentLabelOf,
 } from '@/components/transactions/movement-display'
 import { Badge } from '@/components/ui/badge'
-import {
-  categoryOf,
-  grossPurchaseAmount,
-  type Movement,
-  monthRelation,
-  movementMonth,
-  refundAmount,
-} from '@/domain/ledger'
+import { MONEY_EPSILON } from '@/domain/constants'
+import { categoryOf, type Movement, movementMonth, refundAmount } from '@/domain/ledger'
 import type { LedgerIndex } from '@/domain/ledger-indexes'
 import { formatCurrency } from '@/lib/currency'
 import { formatFullDate, formatMonthLabel } from '@/lib/dates'
@@ -64,12 +59,8 @@ const hasDebt = $derived(
       (posting) => posting.account === 'receivable' || posting.account === 'payable',
     ),
 )
-const amount = $derived(
-  movement.kind === 'purchase' ? grossPurchaseAmount(movement) : amountOf(movement),
-)
-const isFuture = $derived(
-  monthRelation(movementMonth(movement, ledgerSettings.cardCycleDay)) === 'future',
-)
+const amount = $derived(amountOf(movement))
+const isFuture = $derived(isFutureMovement(movement, ledgerSettings.cardCycleDay))
 </script>
 
 <div class={isFuture ? 'opacity-70' : undefined}>
@@ -128,14 +119,14 @@ const isFuture = $derived(
               {row.direction === 'receivable'
                 ? `${row.counterparty} owes you`
                 : `You owe ${row.counterparty}`}
-              {#if row.outstanding <= 0.004}
+              {#if row.outstanding <= MONEY_EPSILON}
                 <span class="text-muted-foreground/70">(settled)</span>
               {/if}
             </span>
             <strong class="shrink-0 font-mono font-medium tabular-nums">
-              {#if row.outstanding <= 0.004}
+              {#if row.outstanding <= MONEY_EPSILON}
                 {formatCurrency(row.total)}
-              {:else if row.settled > 0.004}
+              {:else if row.settled > MONEY_EPSILON}
                 {formatCurrency(row.outstanding)} left
               {:else}
                 {formatCurrency(row.total)}
@@ -185,7 +176,7 @@ const isFuture = $derived(
         <span>Edit entry</span>
       </button>
     {/if}
-    {#if refundable > 0.004}
+    {#if refundable > MONEY_EPSILON}
       <button
         type="button"
         class="flex min-h-[52px] w-full items-center gap-2.5 px-3.5 text-left text-[14px] font-medium transition-colors hover:bg-primary/8"

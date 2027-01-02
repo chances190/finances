@@ -341,18 +341,6 @@ export function mergeCategories(data: FinanceData, from: string, to: string): Fi
   if (isReservedCategory(source.name) || isReservedCategory(target.name)) return current
 
   const rewritten = rewriteReferences(current, source.name, target.name)
-  const budgetLimits = rewritten.budgets.map((budget) => {
-    const limits: Record<string, number> = {}
-    for (const [name, value] of Object.entries(budget.categoryLimits)) {
-      if (!(value > 0)) continue
-      if (categoryKey(name) === categoryKey(target.name)) {
-        limits[target.name] = (limits[target.name] ?? 0) + value
-      } else {
-        limits[name] = (limits[name] ?? 0) + value
-      }
-    }
-    return { ...budget, categoryLimits: limits }
-  })
   const icon = target.icon ?? source.icon
   const categories = current.categories
     .filter((category) => category !== source)
@@ -369,7 +357,7 @@ export function mergeCategories(data: FinanceData, from: string, to: string): Fi
 
   return normalizeCategoryData({
     movements: rewritten.movements,
-    budgets: budgetLimits,
+    budgets: rewritten.budgets,
     categories,
   })
 }

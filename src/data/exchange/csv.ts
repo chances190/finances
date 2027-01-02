@@ -12,7 +12,7 @@ import {
 import { parseCurrencyStrict } from '../../lib/currency'
 import { downloadBlob } from '../download'
 import { validateMovement } from '../ledgerValidation'
-import { csvHeaderFields, type TransactionImporter } from './types'
+import { csvHeaderFields, parseCsvTable, type TransactionImporter } from './types'
 
 const REQUIRED_FIELDS = ['ref', 'date', 'kind', 'description', 'account', 'amount']
 
@@ -80,21 +80,7 @@ export interface CSVImportResult {
 type CSVRow = Record<string, string>
 
 export function importCSV(csv: string): CSVImportResult {
-  const parsed = Papa.parse<CSVRow>(csv.trim(), {
-    header: true,
-    skipEmptyLines: true,
-  })
-
-  const headers = parsed.meta.fields ?? []
-  for (const field of REQUIRED_FIELDS) {
-    if (!headers.includes(field)) throw new Error(`Missing required column: ${field}`)
-  }
-
-  const malformedRows = new Set(
-    parsed.errors
-      .filter((error) => error.code === 'TooFewFields' || error.code === 'TooManyFields')
-      .map((error) => error.row ?? -1),
-  )
+  const { rows, malformedRows } = parseCsvTable(csv, REQUIRED_FIELDS)
 
   const skippedRows: SkippedRow[] = [...malformedRows].map((rowIndex) => ({
     line: rowIndex + 2,
@@ -102,9 +88,9 @@ export function importCSV(csv: string): CSVImportResult {
   }))
 
   const byRef = new Map<string, { firstIndex: number; rows: CSVRow[] }>()
-  for (let index = 0; index < parsed.data.length; index++) {
+  for (let index = 0; index < rows.length; index++) {
     if (malformedRows.has(index)) continue
-    const row = parsed.data[index]
+    const row = rows[index]
     const ref = row.ref?.trim()
     if (!ref) {
       skippedRows.push({ line: index + 2, reason: 'missing ref' })

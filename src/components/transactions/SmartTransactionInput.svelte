@@ -2,8 +2,7 @@
 import { PlusSignIcon } from '@hugeicons/core-free-icons'
 import HugeiconsIcon from '@/components/common/Icon.svelte'
 import { Button } from '@/components/ui/button'
-import { localYMD } from '@/domain/calculations'
-import type { PaymentMethod } from '@/domain/ledger'
+import { localYMD, type PaymentMethod } from '@/domain/ledger'
 import { formatCurrency } from '@/lib/currency'
 import { parseSmartInput } from '@/lib/parseSmartInput'
 
@@ -23,16 +22,18 @@ interface Props {
 
 let { onAdd, categories }: Props = $props()
 
+const HINTS = ['descrição', 'valor 34,90', '#Food', '@Debit', '@Credit 2x', 'hoje']
+
 let raw = $state('')
 
 const parsed = $derived(parseSmartInput(raw, categories))
 const canAdd = $derived(raw.trim() !== '' && !parsed.error && parsed.amount !== null)
 
 function attemptSubmit() {
-  if (!raw.trim() || parsed.error || parsed.amount === null) return
+  if (!canAdd) return
   onAdd({
     description: parsed.description || 'New transaction',
-    amount: parsed.amount,
+    amount: parsed.amount ?? 0,
     category: parsed.category,
     paymentMethod: parsed.paymentMethod,
     kind: parsed.kind,
@@ -88,24 +89,12 @@ function attemptSubmit() {
     </div>
   {:else}
     <div class="mt-3 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
-      <span class="inline-flex h-[30px] items-center rounded-[8px] bg-surface-container-high px-2.5"
-        >descrição</span
-      >
-      <span class="inline-flex h-[30px] items-center rounded-[8px] bg-surface-container-high px-2.5"
-        >valor 34,90</span
-      >
-      <span class="inline-flex h-[30px] items-center rounded-[8px] bg-surface-container-high px-2.5"
-        >#Food</span
-      >
-      <span class="inline-flex h-[30px] items-center rounded-[8px] bg-surface-container-high px-2.5"
-        >@Debit</span
-      >
-      <span class="inline-flex h-[30px] items-center rounded-[8px] bg-surface-container-high px-2.5"
-        >@Credit 2x</span
-      >
-      <span class="inline-flex h-[30px] items-center rounded-[8px] bg-surface-container-high px-2.5"
-        >hoje</span
-      >
+      {#each HINTS as hint (hint)}
+        <span
+          class="inline-flex h-[30px] items-center rounded-[8px] bg-surface-container-high px-2.5"
+          >{hint}</span
+        >
+      {/each}
     </div>
   {/if}
 </div>

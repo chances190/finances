@@ -5,6 +5,7 @@ import { MediaQuery } from 'svelte/reactivity'
 import ConfirmDialog from '@/components/common/ConfirmDialog.svelte'
 import HugeiconsIcon from '@/components/common/Icon.svelte'
 import ImportPlanControls from '@/components/common/ImportPlanControls.svelte'
+import { movementMeta } from '@/components/transactions/movement-display'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -34,7 +35,6 @@ import {
 } from '@/data/exchange/reconcile'
 import type { Budget, Category } from '@/domain/entities'
 import {
-  categoryOf,
   MOVEMENT_KIND_LABELS,
   type Movement,
   movementTotal,
@@ -43,9 +43,7 @@ import {
 import { formatCurrency } from '@/lib/currency'
 import { finance } from '@/lib/stores/finance.svelte'
 
-type SkippedInfo = {
-  entries: Array<{ label: string; reason: string }>
-}
+type SkippedEntry = { label: string; reason: string }
 
 type PreviewData = {
   movements: Movement[]
@@ -55,7 +53,7 @@ type PreviewData = {
   label: string
   fullBackup: boolean
   source?: string
-  skipped: SkippedInfo
+  skipped: SkippedEntry[]
 }
 
 type ImportTab = 'new' | 'existing' | 'skipped'
@@ -150,7 +148,7 @@ async function handleFiles(files: File[]) {
     const movements: Movement[] = []
     const budgets: Budget[] = []
     const categories: Category[] = []
-    const skipped: SkippedInfo['entries'] = []
+    const skipped: SkippedEntry[] = []
     let fullBackup = false
     let source: string | undefined
     const prefix = (file: File, label: string) =>
@@ -206,7 +204,7 @@ async function handleFiles(files: File[]) {
       label: files.length === 1 ? files[0].name : `${files.length} files`,
       fullBackup,
       source,
-      skipped: { entries: skipped },
+      skipped,
     }
     activeTab = plans.some((plan) => plan.candidates.length === 0)
       ? 'new'
@@ -299,7 +297,7 @@ const canReplace = $derived(matchedPlans.some((plan) => plan.movement.kind !== '
 const tabOptions = $derived([
   { value: 'new', label: `New ${newPlans.length}` },
   { value: 'existing', label: `Existing ${matched}` },
-  { value: 'skipped', label: `Skipped ${preview?.skipped.entries.length ?? 0}` },
+  { value: 'skipped', label: `Skipped ${preview?.skipped.length ?? 0}` },
 ])
 </script>
 
@@ -309,11 +307,7 @@ const tabOptions = $derived([
       <span class="min-w-0 truncate text-sm font-medium">{movement.description}</span>
       <span class="shrink-0 font-mono text-sm">{formatCurrency(movementTotal(movement))}</span>
     </div>
-    <p class="text-xs text-muted-foreground">
-      {movement.date} · {previewKind(movement)} · {previewPayment(movement)}{categoryOf(movement)
-        ? ` · ${categoryOf(movement)}`
-        : ''}
-    </p>
+    <p class="text-xs text-muted-foreground">{movementMeta(movement)}</p>
   </div>
 {/snippet}
 
@@ -425,16 +419,16 @@ const tabOptions = $derived([
               found{preview.fullBackup
                 ? ` and ${preview.budgets.length} budget${preview.budgets.length !== 1 ? 's' : ''}`
                 : ''}{preview.source ? ` · ${preview.source}` : ''}{preview.fullBackup &&
-              preview.skipped.entries.length > 0
-                ? ` · ${preview.skipped.entries.length} skipped`
+              preview.skipped.length > 0
+                ? ` · ${preview.skipped.length} skipped`
                 : ''}
             </p>
           </div>
 
           {#if preview.fullBackup}
-            {#if preview.skipped.entries.length > 0}
+            {#if preview.skipped.length > 0}
               <div class="list-panel max-h-24 overflow-y-auto text-xs">
-                {#each preview.skipped.entries as entry, index (index)}
+                {#each preview.skipped as entry, index (index)}
                   <div class="px-3.5 py-2 text-muted-foreground">
                     <span class="font-medium">{entry.label}:</span> {entry.reason}
                   </div>
@@ -547,10 +541,10 @@ const tabOptions = $derived([
               </div>
             {:else}
               <div class="list-panel max-h-[52svh] overflow-y-auto">
-                {#if preview.skipped.entries.length === 0}
+                {#if preview.skipped.length === 0}
                   <p class="p-6 text-center text-xs text-muted-foreground">Nothing skipped.</p>
                 {:else}
-                  {#each preview.skipped.entries as entry, index (index)}
+                  {#each preview.skipped as entry, index (index)}
                     <div class="space-y-1 px-3.5 py-3">
                       <p class="truncate text-sm font-medium">{entry.label}</p>
                       <p class="text-xs text-muted-foreground">{entry.reason}</p>

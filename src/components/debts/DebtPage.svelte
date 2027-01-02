@@ -1,5 +1,5 @@
 <script lang="ts">
-import { CheckmarkCircle02Icon, PercentIcon, Undo02Icon } from '@hugeicons/core-free-icons'
+import { CheckmarkCircle02Icon } from '@hugeicons/core-free-icons'
 import iconFilter from '@ktibow/iconset-material-symbols/filter-list'
 import iconGroup from '@ktibow/iconset-material-symbols/group'
 import iconReceipt from '@ktibow/iconset-material-symbols/receipt-long'
@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/ui/select'
+import { MONEY_EPSILON } from '@/domain/constants'
 import {
   buildSettlement,
   counterpartyOf,
@@ -37,16 +38,16 @@ import { finance } from '@/lib/stores/finance.svelte'
 import { toast } from '@/lib/stores/toast.svelte'
 import { toastUndo } from '@/lib/undo-toast'
 import { getParamList } from '@/lib/url'
+import DebtPersonAvatar from './DebtPersonAvatar.svelte'
 import DebtPersonTable from './DebtPersonTable.svelte'
 import DebtPurchaseTable from './DebtPurchaseTable.svelte'
+import DebtRowActions from './DebtRowActions.svelte'
 import {
   aggregate,
-  BADGE_GREEN,
   DEBT_STATUS_OPTIONS,
   type DebtSort,
   groupByPurchase,
   groupStatus,
-  initialsOf,
   type PersonData,
   type PurchaseGroup,
   type SettleTarget,
@@ -57,6 +58,7 @@ import {
   sumOutstanding,
   type ViewMode,
 } from './debt-helpers'
+import PersonStatus from './PersonStatus.svelte'
 import SettleDebtDialog from './SettleDebtDialog.svelte'
 
 interface SectionData {
@@ -93,7 +95,9 @@ const debts = $derived(outstandingIndex(financeState.movements))
 const payableTotal = $derived(sumOutstanding(debts.payable))
 const receivableTotal = $derived(sumOutstanding(debts.receivable))
 const openSummary = $derived.by(() => {
-  const rows = [...debts.receivable, ...debts.payable].filter((row) => row.outstanding > 0.004)
+  const rows = [...debts.receivable, ...debts.payable].filter(
+    (row) => row.outstanding > MONEY_EPSILON,
+  )
   if (rows.length === 0) return 'No open debts'
   const people = new Set(rows.map((row) => row.counterparty)).size
   return `${people} ${people === 1 ? 'person' : 'people'} · ${formatCurrency(sumOutstanding(rows))} open`
@@ -156,28 +160,18 @@ function sectionOf(rows: OutstandingMovement[]): SectionData {
   }
 }
 
-const payableOpenData = $derived(sectionOf(visiblePayable.filter((row) => row.outstanding > 0.004)))
+const payableOpenData = $derived(
+  sectionOf(visiblePayable.filter((row) => row.outstanding > MONEY_EPSILON)),
+)
 const payableSettledData = $derived(
-  sectionOf(visiblePayable.filter((row) => row.outstanding <= 0.004)),
+  sectionOf(visiblePayable.filter((row) => row.outstanding <= MONEY_EPSILON)),
 )
 const receivableOpenData = $derived(
-  sectionOf(visibleReceivable.filter((row) => row.outstanding > 0.004)),
+  sectionOf(visibleReceivable.filter((row) => row.outstanding > MONEY_EPSILON)),
 )
 const receivableSettledData = $derived(
-  sectionOf(visibleReceivable.filter((row) => row.outstanding <= 0.004)),
+  sectionOf(visibleReceivable.filter((row) => row.outstanding <= MONEY_EPSILON)),
 )
-
-function applyParams(next: URLSearchParams) {
-  replaceQuery(next)
-}
-
-function updateParam(key: string, value: string | string[] | null) {
-  setQueryParam(key, value)
-}
-
-function toggleListParam(key: string, selected: string[], value: string, on: boolean) {
-  toggleQueryParam(key, selected, value, on)
-}
 
 const activeFilterCount = $derived(
   (movementFilter ? 1 : 0) + personFilter.length + statusFilter.length,
@@ -185,7 +179,7 @@ const activeFilterCount = $derived(
 const hasFilters = $derived(activeFilterCount > 0 || search !== '')
 
 function clearFilters() {
-  applyParams(new URLSearchParams())
+  replaceQuery(new URLSearchParams())
 }
 
 function handleView(item: { counterparty: string; movementId?: string }) {
@@ -244,82 +238,16 @@ function revokeSettlement(row: OutstandingMovement) {
 
 function targetFor(person: PersonData, rows: OutstandingMovement[]): SettleTarget {
   return {
-    rows: rows.filter((row) => row.counterparty === person.counterparty && row.outstanding > 0.004),
+    rows: rows.filter(
+      (row) => row.counterparty === person.counterparty && row.outstanding > MONEY_EPSILON,
+    ),
   }
 }
 </script>
 
-{#snippet personStatus(person: PersonData)}
-  {#if person.allSettled}
-    <Badge variant="outline" class={BADGE_GREEN}>Paid</Badge>
-  {:else if person.anySettled}
-    <span title="Partially paid">
-      <HugeiconsIcon
-        icon={PercentIcon}
-        size={16}
-        class="size-3.5 text-tertiary"
-        aria-label="Partially paid"
-      />
-    </span>
-  {/if}
-{/snippet}
-
-{#snippet debtorControls(row: OutstandingMovement, size: string)}
-  {#if row.outstanding <= 0.004}
-    <Button
-      variant="ghost"
-      size="icon"
-      class="{size} shrink-0"
-      title={`Undo settlement for ${row.counterparty}`}
-      aria-label={`Undo settlement for ${row.counterparty}`}
-      onclick={(event) => {
-        event.stopPropagation()
-        revokeSettlement(row)
-      }}
-    >
-      <HugeiconsIcon icon={Undo02Icon} size={16} class="size-4" />
-    </Button>
-  {:else}
-    <Button
-      variant="ghost"
-      size="icon"
-      class="{size} shrink-0"
-      title={`Settle a different amount with ${row.counterparty}`}
-      aria-label={`Settle a different amount with ${row.counterparty}`}
-      onclick={(event) => {
-        event.stopPropagation()
-        target = { rows: [row] }
-      }}
-    >
-      <HugeiconsIcon icon={PercentIcon} size={16} class="size-4" />
-    </Button>
-    <Button
-      variant="ghost"
-      size="icon"
-      class="{size} shrink-0"
-      title={`Settle ${formatCurrency(row.outstanding)} from ${row.counterparty}`}
-      aria-label={`Settle ${formatCurrency(row.outstanding)} from ${row.counterparty}`}
-      onclick={(event) => {
-        event.stopPropagation()
-        recordSettlements([row])
-      }}
-    >
-      <HugeiconsIcon icon={CheckmarkCircle02Icon} size={16} class="size-4" />
-    </Button>
-  {/if}
-{/snippet}
-
 {#snippet debtorLine(row: OutstandingMovement)}
   <div class="flex min-w-0 items-center gap-2">
-    <span
-      class="grid size-8 shrink-0 place-items-center rounded-[9px] text-[12px] font-semibold {row.outstanding >
-      0.004
-        ? 'bg-secondary-container text-primary'
-        : 'bg-surface-container-high text-muted-foreground'}"
-      aria-hidden="true"
-    >
-      {initialsOf(row.counterparty)}
-    </span>
+    <DebtPersonAvatar name={row.counterparty} open={row.outstanding > MONEY_EPSILON} />
     <button
       type="button"
       class="flex min-w-0 flex-1 items-center gap-2 text-left"
@@ -328,7 +256,7 @@ function targetFor(person: PersonData, rows: OutstandingMovement[]): SettleTarge
       <span class="min-w-0 flex-1">
         <span
           class="block truncate text-[12px] leading-tight text-muted-foreground {row.outstanding >
-          0.004
+          MONEY_EPSILON
             ? ''
             : 'line-through'}"
         >
@@ -338,30 +266,39 @@ function targetFor(person: PersonData, rows: OutstandingMovement[]): SettleTarge
           <span class="block truncate text-[10.5px] leading-tight text-muted-foreground">
             {settlementHistory(row)}
           </span>
-        {:else if row.outstanding <= 0.004}
+        {:else if row.outstanding <= MONEY_EPSILON}
           <span class="block truncate text-[10.5px] leading-tight text-muted-foreground"
             >Settled</span
           >
         {/if}
       </span>
       <span
-        class="shrink-0 font-mono text-[12.5px] tabular-nums {row.outstanding > 0.004
+        class="shrink-0 font-mono text-[12.5px] tabular-nums {row.outstanding > MONEY_EPSILON
           ? ''
           : 'text-muted-foreground line-through'}"
       >
-        {formatCurrency(row.outstanding > 0.004 ? row.outstanding : row.total)}
+        {formatCurrency(row.outstanding > MONEY_EPSILON ? row.outstanding : row.total)}
       </span>
     </button>
-    {@render debtorControls(row, 'size-9')}
+    <DebtRowActions
+      counterparty={row.counterparty}
+      outstanding={row.outstanding}
+      sizeClass="size-9"
+      stopPropagation
+      onCustom={() => {
+        target = { rows: [row] }
+      }}
+      onSettle={() => recordSettlements([row])}
+      onUndo={() => revokeSettlement(row)}
+    />
   </div>
 {/snippet}
 
 {#snippet purchaseCards(groups: PurchaseGroup[])}
   <div class="space-y-2">
     {#each groups as group (group.movementId)}
-      {@const openRows = group.rows.filter((row) => row.outstanding > 0.004)}
-      {@const allSettled = openRows.length === 0}
-      {@const status = groupStatus(group, allSettled)}
+      {@const openRows = group.rows.filter((row) => row.outstanding > MONEY_EPSILON)}
+      {@const status = groupStatus(group)}
       <div class="panel px-3.5 py-2.5">
         <div class="flex items-start gap-2">
           <button
@@ -417,14 +354,7 @@ function targetFor(person: PersonData, rows: OutstandingMovement[]): SettleTarge
     <div class="list-panel">
       {#each people as person (person.counterparty)}
         <div class="flex items-center gap-2.5 px-3.5 py-2.5">
-          <span
-            class="grid size-8 shrink-0 place-items-center rounded-[9px] text-[12px] font-semibold {person.allSettled
-              ? 'bg-surface-container-high text-muted-foreground'
-              : 'bg-secondary-container text-primary'}"
-            aria-hidden="true"
-          >
-            {initialsOf(person.counterparty)}
-          </span>
+          <DebtPersonAvatar name={person.counterparty} open={!person.allSettled} />
           <button
             type="button"
             class="flex min-w-0 flex-1 items-center gap-2 text-left"
@@ -435,7 +365,7 @@ function targetFor(person: PersonData, rows: OutstandingMovement[]): SettleTarge
               <span
                 class="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10.5px] text-muted-foreground"
               >
-                {@render personStatus(person)}
+                <PersonStatus {person} />
                 <span>{person.count} purchase{person.count !== 1 ? 's' : ''}</span>
               </span>
             </span>
@@ -447,30 +377,17 @@ function targetFor(person: PersonData, rows: OutstandingMovement[]): SettleTarge
               {formatCurrency(person.allSettled ? person.total : person.outstanding)}
             </span>
           </button>
-          {#if person.outstanding > 0.004}
-            <Button
-              variant="ghost"
-              size="icon"
-              class="size-9 shrink-0"
-              title={`Settle a different amount with ${person.counterparty}`}
-              aria-label={`Settle a different amount with ${person.counterparty}`}
-              onclick={() => {
-                target = targetFor(person, rows)
-              }}
-            >
-              <HugeiconsIcon icon={PercentIcon} size={18} class="size-[18px]" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              class="size-9 shrink-0"
-              title={`Settle ${formatCurrency(person.outstanding)} with ${person.counterparty}`}
-              aria-label={`Settle ${formatCurrency(person.outstanding)} with ${person.counterparty}`}
-              onclick={() => recordSettlements(targetFor(person, rows).rows)}
-            >
-              <HugeiconsIcon icon={CheckmarkCircle02Icon} size={18} class="size-[18px]" />
-            </Button>
-          {/if}
+          <DebtRowActions
+            counterparty={person.counterparty}
+            outstanding={person.outstanding}
+            sizeClass="size-9"
+            iconSize={18}
+            preposition="with"
+            onCustom={() => {
+              target = targetFor(person, rows)
+            }}
+            onSettle={() => recordSettlements(targetFor(person, rows).rows)}
+          />
         </div>
       {/each}
     </div>
@@ -551,6 +468,57 @@ function targetFor(person: PersonData, rows: OutstandingMovement[]): SettleTarge
   </section>
 {/snippet}
 
+{#snippet sortSelect(wide: boolean)}
+  <Select
+    type="single"
+    value={sort}
+    onValueChange={(value) => setQueryParam('sort', value === 'due' ? null : value)}
+  >
+    <SelectTrigger
+      class={wide ? 'h-10 w-full text-[13px] sm:h-9' : 'h-9 w-24 text-xs'}
+      aria-label="Sort debts"
+    >
+      {SORT_LABELS[sort]}
+    </SelectTrigger>
+    <SelectContent>
+      <SelectItem value="due">Due</SelectItem>
+      <SelectItem value="amount">Amount</SelectItem>
+      <SelectItem value="name">Name</SelectItem>
+    </SelectContent>
+  </Select>
+{/snippet}
+
+{#snippet filterControls(wide: boolean)}
+  {#if wide}
+    <div class="w-full space-y-1.5">
+      <p class="text-[10.5px] font-medium tracking-[0.045em] text-muted-foreground uppercase">
+        Sort
+      </p>
+      {@render sortSelect(true)}
+    </div>
+  {:else}
+    {@render sortSelect(false)}
+  {/if}
+  <FilterGroup
+    idPrefix="debt-person"
+    label="Person"
+    options={allPeople.map((person) => ({ value: person, label: person }))}
+    selected={personFilter}
+    count={personFilter.length}
+    onToggle={(person, on) => toggleQueryParam('person', personFilter, person, on)}
+    {wide}
+  />
+  <FilterGroup
+    idPrefix={wide ? 'debt-status-mobile' : 'debt-status'}
+    label="Status"
+    options={DEBT_STATUS_OPTIONS}
+    selected={statusFilter}
+    count={statusFilter.length}
+    onToggle={(status, on) => toggleQueryParam('status', statusFilter, status, on)}
+    {wide}
+  />
+{/snippet}
+
 {#snippet purchaseViewIcon()}
   <MaterialIcon icon={iconReceipt} size={16} />
 {/snippet}
@@ -564,7 +532,7 @@ function targetFor(person: PersonData, rows: OutstandingMovement[]): SettleTarge
     aria-label="Debt view"
     class={extra}
     value={viewMode}
-    onValueChange={(value) => updateParam('view', value === 'person' ? 'person' : null)}
+    onValueChange={(value) => setQueryParam('view', value === 'person' ? 'person' : null)}
     options={[
       { value: 'purchase', label: 'By purchase', icon: purchaseViewIcon },
       { value: 'person', label: 'By person', icon: personViewIcon },
@@ -588,44 +556,13 @@ function targetFor(person: PersonData, rows: OutstandingMovement[]): SettleTarge
   >
     <DebouncedSearchInput
       value={search}
-      onCommit={(value) => updateParam('search', value || null)}
+      onCommit={(value) => setQueryParam('search', value || null)}
       placeholder="Search debts..."
       aria-label="Search debts"
       class="min-w-0 flex-1 sm:w-44 sm:flex-none"
     />
     {#if isDesktop.current}
-      <Select
-        type="single"
-        value={sort}
-        onValueChange={(value) => updateParam('sort', value === 'due' ? null : value)}
-      >
-        <SelectTrigger class="h-9 w-24 text-xs" aria-label="Sort debts">
-          {SORT_LABELS[sort]}
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="due">Due</SelectItem>
-          <SelectItem value="amount">Amount</SelectItem>
-          <SelectItem value="name">Name</SelectItem>
-        </SelectContent>
-      </Select>
-      <FilterGroup
-        idPrefix="debt-person"
-        label="Person"
-        options={allPeople.map((person) => ({ value: person, label: person }))}
-        selected={personFilter}
-        count={personFilter.length}
-        onToggle={(person, on) => toggleListParam('person', personFilter, person, on)}
-        wide={false}
-      />
-      <FilterGroup
-        idPrefix="debt-status"
-        label="Status"
-        options={DEBT_STATUS_OPTIONS}
-        selected={statusFilter}
-        count={statusFilter.length}
-        onToggle={(status, on) => toggleListParam('status', statusFilter, status, on)}
-        wide={false}
-      />
+      {@render filterControls(false)}
       {#if hasFilters}
         <button
           type="button"
@@ -715,43 +652,7 @@ function targetFor(person: PersonData, rows: OutstandingMovement[]): SettleTarge
         <DialogTitle>Filters</DialogTitle>
       </DialogHeader>
       <div class="flex flex-wrap gap-2 py-1">
-        <div class="w-full space-y-1.5">
-          <p class="text-[10.5px] font-medium tracking-[0.045em] text-muted-foreground uppercase">
-            Sort
-          </p>
-          <Select
-            type="single"
-            value={sort}
-            onValueChange={(value) => updateParam('sort', value === 'due' ? null : value)}
-          >
-            <SelectTrigger class="h-10 w-full text-[13px] sm:h-9" aria-label="Sort debts">
-              {SORT_LABELS[sort]}
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="due">Due</SelectItem>
-              <SelectItem value="amount">Amount</SelectItem>
-              <SelectItem value="name">Name</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-        <FilterGroup
-          idPrefix="debt-person"
-          label="Person"
-          options={allPeople.map((person) => ({ value: person, label: person }))}
-          selected={personFilter}
-          count={personFilter.length}
-          onToggle={(person, on) => toggleListParam('person', personFilter, person, on)}
-          wide
-        />
-        <FilterGroup
-          idPrefix="debt-status-mobile"
-          label="Status"
-          options={DEBT_STATUS_OPTIONS}
-          selected={statusFilter}
-          count={statusFilter.length}
-          onToggle={(status, on) => toggleListParam('status', statusFilter, status, on)}
-          wide
-        />
+        {@render filterControls(true)}
       </div>
       <Button variant="outline" class="mt-3 w-full" onclick={clearFilters}>
         Clear all filters

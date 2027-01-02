@@ -12,7 +12,6 @@ export const SEEDS = [
 ] as const
 
 export type Seed = (typeof SEEDS)[number]['value']
-export type SeedOption = (typeof SEEDS)[number]
 
 export const PAYMENT_COLORS = {
   '--pay-debit': { light: '#3f6494', dark: '#a9c6ec' },
@@ -22,4 +21,14 @@ export const PAYMENT_COLORS = {
   '--pay-salary': { light: '#4f6b45', dark: '#a9cc9b' },
   '--pay-transfer': { light: '#2c7b53', dark: '#86cfa3' },
   '--pay-other': { light: '#5d6a66', dark: '#a7b4af' },
+} as const
+
+export const PAYMENT_CSS_VARS = {
+  'Debit/PIX': '--pay-debit',
+  Credit: '--pay-credit',
+  Voucher: '--pay-voucher',
+  Cash: '--pay-cash',
+  Salary: '--pay-salary',
+  Transfer: '--pay-transfer',
+  'Someone else': '--pay-other',
 } as const

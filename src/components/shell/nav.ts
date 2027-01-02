@@ -3,7 +3,6 @@ export type NavIconName =
   | 'budgets'
   | 'debts'
   | 'dashboard'
-  | 'trends'
   | 'history'
   | 'settings'
 

@@ -9,13 +9,14 @@ import EmptyState from '@/components/common/EmptyState.svelte'
 import HugeiconsIcon from '@/components/common/Icon.svelte'
 import LazyChart from '@/components/common/LazyChart.svelte'
 import StatCard from '@/components/common/StatCard.svelte'
+import { findCategory } from '@/domain/categories'
+import { MONEY_EPSILON } from '@/domain/constants'
 import {
   budgetVsActualYear,
   categoryTimeSeries,
   futureCommitments,
   yearSummary,
-} from '@/domain/calculations'
-import { findCategory } from '@/domain/categories'
+} from '@/domain/ledger'
 import { addCurrency, formatCurrency } from '@/lib/currency'
 import { navigate } from '@/lib/router.svelte'
 import { finance } from '@/lib/stores/finance.svelte'
@@ -53,10 +54,7 @@ const timeSeriesMonths = $derived.by(() => {
 })
 
 const timeSeriesData = $derived(
-  categoryTimeSeries(financeState.movements, timeSeriesMonths, cardCycleDay) as {
-    month: string
-    [category: string]: number | string
-  }[],
+  categoryTimeSeries(financeState.movements, timeSeriesMonths, cardCycleDay),
 )
 
 const isCurrentYear = $derived(Number(year) === new Date().getFullYear())
@@ -119,7 +117,7 @@ const commitmentsChart = $derived(buildCommitmentsChart(commitmentsData, commitm
 {/snippet}
 
 {#snippet savingsIcon()}
-  <HugeiconsIcon icon={TrendingUpIcon} size={12} class="size-3 text-cyan-500" />
+  <HugeiconsIcon icon={TrendingUpIcon} size={12} class="size-3 text-primary" />
 {/snippet}
 
 {#if financeState.movements.length === 0 && financeState.budgets.length === 0}
@@ -146,9 +144,9 @@ const commitmentsChart = $derived(buildCommitmentsChart(commitmentsData, commitm
         label="Income − spending"
         icon={balanceIcon}
         value={formatCurrency(yearData.totalBalance)}
-        valueClass="font-mono {yearData.totalBalance > 0.004
+        valueClass="font-mono {yearData.totalBalance > MONEY_EPSILON
           ? 'text-positive'
-          : yearData.totalBalance < -0.004
+          : yearData.totalBalance < -MONEY_EPSILON
             ? 'text-negative'
             : 'text-foreground'}"
       />

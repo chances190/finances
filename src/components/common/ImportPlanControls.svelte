@@ -1,14 +1,9 @@
 <script lang="ts">
+import { movementMeta } from '@/components/transactions/movement-display'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/ui/select'
 import type { ImportPlan, MatchAction } from '@/data/exchange/reconcile'
-import {
-  categoryOf,
-  MOVEMENT_KIND_LABELS,
-  type Movement,
-  movementTotal,
-  paymentMethodOf,
-} from '@/domain/ledger'
+import { movementTotal } from '@/domain/ledger'
 import { formatCurrency } from '@/lib/currency'
 
 interface Props {
@@ -35,13 +30,6 @@ const targetLabel = $derived(
     ? `${selectedCandidate.description} · ${selectedCandidate.date} · ${formatCurrency(movementTotal(selectedCandidate))}`
     : 'Choose purchase…',
 )
-
-function movementMeta(movement: Movement): string {
-  const kind = MOVEMENT_KIND_LABELS[movement.kind]
-  const payment = paymentMethodOf(movement) ?? '—'
-  const category = categoryOf(movement)
-  return `${movement.date} · ${kind} · ${payment}${category ? ` · ${category}` : ''}`
-}
 
 function setSelection(incomingKept: boolean, existingKept: boolean) {
   if (!incomingKept && !existingKept) return

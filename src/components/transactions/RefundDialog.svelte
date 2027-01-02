@@ -14,6 +14,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { MoneyInput } from '@/components/ui/money-input'
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/ui/select'
+import { MONEY_EPSILON } from '@/domain/constants'
 import {
   accountForPaymentMethod,
   buildRefund,
@@ -51,7 +52,7 @@ const amountValue = $derived(parseCurrency(amount))
 const amountError = $derived(
   amountValue <= 0
     ? 'Enter a refund amount'
-    : amountValue > available + 0.004
+    : amountValue > available + MONEY_EPSILON
       ? `Cannot exceed ${formatCurrency(available)}`
       : null,
 )

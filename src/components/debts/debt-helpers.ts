@@ -1,3 +1,4 @@
+import { MONEY_EPSILON } from '@/domain/constants'
 import { daysSince, type OutstandingMovement } from '@/domain/ledger'
 import { addCurrency, formatCurrency } from '@/lib/currency'
 
@@ -11,8 +12,8 @@ export const DEBT_STATUS_OPTIONS: { value: DebtStatus; label: string }[] = [
 ]
 
 export function statusOf(row: OutstandingMovement): DebtStatus {
-  if (row.outstanding <= 0.004) return 'settled'
-  return row.settled > 0.004 ? 'partial' : 'open'
+  if (row.outstanding <= MONEY_EPSILON) return 'settled'
+  return row.settled > MONEY_EPSILON ? 'partial' : 'open'
 }
 export type ViewMode = 'purchase' | 'person'
 export type DebtSort = 'due' | 'amount' | 'name'
@@ -102,8 +103,8 @@ export function aggregate(rows: OutstandingMovement[]): PersonData[] {
     entry.total = addCurrency(entry.total, row.total)
     entry.count += 1
     if (row.date < entry.oldest) entry.oldest = row.date
-    entry.allSettled &&= row.outstanding <= 0.004
-    entry.anySettled ||= row.settled > 0.004
+    entry.allSettled &&= row.outstanding <= MONEY_EPSILON
+    entry.anySettled ||= row.settled > MONEY_EPSILON
   }
   return [...map.values()]
 }
@@ -133,16 +134,20 @@ export function initialsOf(name: string): string {
 }
 
 export function settlementHistory(row: OutstandingMovement): string {
-  if (row.outstanding <= 0.004) {
+  if (row.outstanding <= MONEY_EPSILON) {
     const dates = row.settlements.map((settlement) => formatDebtDate(settlement.date)).join(' · ')
     return dates ? `Settled · ${dates}` : ''
   }
   return row.settlements
     .map((settlement) =>
       [
-        settlement.paid > 0.004 ? `${formatCurrency(settlement.paid)} paid` : '',
-        settlement.forgiven > 0.004 ? `${formatCurrency(settlement.forgiven)} forgiven` : '',
-        settlement.overpaid > 0.004 ? `${formatCurrency(settlement.overpaid)} overpaid` : '',
+        settlement.paid > MONEY_EPSILON ? `${formatCurrency(settlement.paid)} paid` : '',
+        settlement.forgiven > MONEY_EPSILON
+          ? `${formatCurrency(settlement.forgiven)} forgiven`
+          : '',
+        settlement.overpaid > MONEY_EPSILON
+          ? `${formatCurrency(settlement.overpaid)} overpaid`
+          : '',
         formatDebtDate(settlement.date),
       ]
         .filter(Boolean)
@@ -157,6 +162,8 @@ export function urgencyOf(days: number): { label: string; color: string } {
   return { label: `Recent (${days}d)`, color: BADGE_GREEN }
 }
 
-export function groupStatus(group: PurchaseGroup, allSettled: boolean) {
-  return allSettled ? { label: 'Paid', color: BADGE_GREEN } : urgencyOf(daysSince(group.date))
+export function groupStatus(group: PurchaseGroup) {
+  return group.outstanding <= MONEY_EPSILON
+    ? { label: 'Paid', color: BADGE_GREEN }
+    : urgencyOf(daysSince(group.date))
 }

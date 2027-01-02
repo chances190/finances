@@ -1,7 +1,9 @@
 <script lang="ts">
+import { Search01Icon } from '@hugeicons/core-free-icons'
 import { onDestroy, untrack } from 'svelte'
 import type { HTMLInputAttributes } from 'svelte/elements'
-import SearchInput from './SearchInput.svelte'
+import HugeiconsIcon from '@/components/common/Icon.svelte'
+import { cn } from '@/lib/utils'
 
 type Props = Omit<HTMLInputAttributes, 'value' | 'oninput'> & {
   value: string
@@ -9,7 +11,7 @@ type Props = Omit<HTMLInputAttributes, 'value' | 'oninput'> & {
   delay?: number
 }
 
-let { value, onCommit, delay = 150, ...rest }: Props = $props()
+let { value, onCommit, delay = 150, class: className, ...rest }: Props = $props()
 
 let current = $state(untrack(() => value))
 let committed = untrack(() => value)
@@ -41,4 +43,17 @@ onDestroy(() => {
 })
 </script>
 
-<SearchInput {...rest} value={current} oninput={handleInput} />
+<div
+  class={cn(
+    'flex h-11 items-center gap-2.5 rounded-full bg-surface-container-high px-3.5 focus-within:ring-2 focus-within:ring-primary/35',
+    className,
+  )}
+>
+  <HugeiconsIcon icon={Search01Icon} size={18} class="size-[18px] shrink-0 text-muted-foreground" />
+  <input
+    class="min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-muted-foreground sm:text-[13px]"
+    {...rest}
+    value={current}
+    oninput={handleInput}
+  >
+</div>

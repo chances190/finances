@@ -1,5 +1,5 @@
 import { addCurrency, multiplyCurrency } from '../lib/currency'
-import { SES_ALPHA } from './constants'
+import { MONEY_EPSILON, SES_ALPHA } from './constants'
 import type { Budget, FinanceData } from './entities'
 
 export const ACCOUNTS = [
@@ -388,16 +388,6 @@ export function purchaseGroup(movement: Movement, movements: Movement[]): Moveme
   return group.sort((a, b) => a.date.localeCompare(b.date))
 }
 
-export function installmentInfo(movement: Movement, movements: Movement[]): InstallmentInfo | null {
-  if (movement.kind !== 'purchase') return null
-  const group = purchaseGroup(movement, movements)
-  if (group.length <= 1) return null
-  const index = group.findIndex((candidate) => candidate.id === movement.id)
-  return index >= 0
-    ? { index, total: group.length, rootId: purchaseRootId(movement, movements) }
-    : null
-}
-
 export function installmentInfoMap(movements: Movement[]): Map<string, InstallmentInfo> {
   const purchases: Movement[] = []
   const purchaseIds = new Set<string>()
@@ -442,62 +432,58 @@ export function installmentInfoMap(movements: Movement[]): Map<string, Installme
   return result
 }
 
+function postingsCents(
+  movement: Movement,
+  select: (posting: Posting) => number = (posting) => posting.amount,
+): number {
+  let total = 0
+  for (const posting of movement.postings) total += toCents(select(posting))
+  return total
+}
+
 export function expenseAmount(movement: Movement): number {
   return fromCents(
-    movement.postings
-      .filter((posting) => posting.account === 'expense')
-      .reduce((sum, posting) => sum + toCents(posting.amount), 0),
+    postingsCents(movement, (posting) => (posting.account === 'expense' ? posting.amount : 0)),
   )
 }
 
 export function incomeAmount(movement: Movement): number {
   return fromCents(
-    -movement.postings
-      .filter((posting) => posting.account === 'income')
-      .reduce((sum, posting) => sum + toCents(posting.amount), 0),
-  )
-}
-
-export function receivableTotal(movement: Movement): number {
-  return fromCents(
-    movement.postings
-      .filter((posting) => posting.account === 'receivable')
-      .reduce((sum, posting) => sum + toCents(posting.amount), 0),
-  )
-}
-
-export function payableTotal(movement: Movement): number {
-  return fromCents(
-    -movement.postings
-      .filter((posting) => posting.account === 'payable')
-      .reduce((sum, posting) => sum + toCents(posting.amount), 0),
+    -postingsCents(movement, (posting) => (posting.account === 'income' ? posting.amount : 0)),
   )
 }
 
 export function grossPurchaseAmount(movement: Movement): number {
   if (movement.kind !== 'purchase') return 0
   return fromCents(
-    movement.postings
-      .filter((posting) => posting.account === 'expense' || posting.account === 'receivable')
-      .reduce((sum, posting) => sum + Math.max(0, toCents(posting.amount)), 0),
+    postingsCents(movement, (posting) =>
+      posting.account === 'expense' || posting.account === 'receivable'
+        ? Math.max(0, posting.amount)
+        : 0,
+    ),
   )
 }
 
 export function refundAmount(movement: Movement): number {
   if (movement.kind !== 'refund') return 0
   return fromCents(
-    movement.postings
-      .filter((posting) => FUNDING_ACCOUNTS.includes(posting.account as FundingAccount))
-      .reduce((sum, posting) => sum + Math.max(0, toCents(posting.amount)), 0),
+    postingsCents(movement, (posting) =>
+      FUNDING_ACCOUNTS.includes(posting.account as FundingAccount)
+        ? Math.max(0, posting.amount)
+        : 0,
+    ),
   )
 }
 
 export function settlementTotal(movement: Movement): number {
   if (movement.kind !== 'settlement') return 0
-  const total = movement.postings
-    .filter((posting) => posting.account === 'receivable' || posting.account === 'payable')
-    .reduce((sum, posting) => sum + toCents(posting.amount), 0)
-  return Math.abs(fromCents(total))
+  return fromCents(
+    Math.abs(
+      postingsCents(movement, (posting) =>
+        posting.account === 'receivable' || posting.account === 'payable' ? posting.amount : 0,
+      ),
+    ),
+  )
 }
 
 export function movementTotal(movement: Movement): number {
@@ -511,9 +497,7 @@ export function movementTotal(movement: Movement): number {
     case 'settlement':
       return settlementTotal(movement)
     case 'transfer':
-      return fromCents(
-        movement.postings.reduce((sum, posting) => sum + Math.max(0, toCents(posting.amount)), 0),
-      )
+      return fromCents(postingsCents(movement, (posting) => Math.max(0, posting.amount)))
     case 'adjustment':
       return fromCents(
         Math.max(...movement.postings.map((posting) => Math.abs(toCents(posting.amount))), 0),
@@ -537,7 +521,8 @@ export function paymentMethodOf(movement: Movement): DisplayPaymentMethod | null
   if (movement.kind === 'settlement') {
     const cash = movement.postings.find(
       (posting) =>
-        CASH_ACCOUNTS.includes(posting.account as CashAccount) && Math.abs(posting.amount) > 0.004,
+        CASH_ACCOUNTS.includes(posting.account as CashAccount) &&
+        Math.abs(posting.amount) > MONEY_EPSILON,
     )
     if (cash) return cash.account === 'cash' ? 'Cash' : 'Transfer'
   }
@@ -600,15 +585,12 @@ export function linkedRefunds(purchase: Movement, movements: Movement[]): Moveme
     .sort((a, b) => a.date.localeCompare(b.date))
 }
 
-export function linkedPurchase(refund: Movement, movements: Movement[]): Movement | null {
-  if (refund.kind !== 'refund') return null
-  for (const id of refund.links ?? []) {
-    const movement = movements.find(
-      (candidate) => candidate.id === id && candidate.kind === 'purchase',
-    )
-    if (movement) return movement
-  }
-  return null
+function summarizeReimbursement(total: number, refunds: Movement[]): ReimbursementSummary {
+  const reimbursed = refunds.reduce((sum, refund) => addCurrency(sum, refundAmount(refund)), 0)
+  const remaining = Math.max(0, addCurrency(total, -reimbursed))
+  const status: ReimbursementSummary['status'] =
+    reimbursed <= MONEY_EPSILON ? 'none' : remaining <= MONEY_EPSILON ? 'full' : 'partial'
+  return { status, total, reimbursed, remaining, refunds }
 }
 
 export function reimbursementSummary(
@@ -616,12 +598,7 @@ export function reimbursementSummary(
   movements: Movement[],
 ): ReimbursementSummary {
   const total = purchase.kind === 'purchase' ? expenseAmount(purchase) : 0
-  const refunds = linkedRefunds(purchase, movements)
-  const reimbursed = refunds.reduce((sum, refund) => addCurrency(sum, refundAmount(refund)), 0)
-  const remaining = Math.max(0, addCurrency(total, -reimbursed))
-  const status: ReimbursementSummary['status'] =
-    reimbursed <= 0.004 ? 'none' : remaining <= 0.004 ? 'full' : 'partial'
-  return { status, total, reimbursed, remaining, refunds }
+  return summarizeReimbursement(total, linkedRefunds(purchase, movements))
 }
 
 export function reimbursementSummaryMap(movements: Movement[]): Map<string, ReimbursementSummary> {
@@ -646,15 +623,10 @@ export function reimbursementSummaryMap(movements: Movement[]): Map<string, Reim
 
   const result = new Map<string, ReimbursementSummary>()
   for (const purchase of purchases) {
-    const total = expenseAmount(purchase)
     const refunds = [...(refundsByPurchase.get(purchase.id) ?? [])].sort((a, b) =>
       a.date.localeCompare(b.date),
     )
-    const reimbursed = refunds.reduce((sum, refund) => addCurrency(sum, refundAmount(refund)), 0)
-    const remaining = Math.max(0, addCurrency(total, -reimbursed))
-    const status: ReimbursementSummary['status'] =
-      reimbursed <= 0.004 ? 'none' : remaining <= 0.004 ? 'full' : 'partial'
-    result.set(purchase.id, { status, total, reimbursed, remaining, refunds })
+    result.set(purchase.id, summarizeReimbursement(expenseAmount(purchase), refunds))
   }
   return result
 }
@@ -683,7 +655,7 @@ export function buildRefund(input: RefundInput): BuildResult<Movement> {
   if (input.purchase.kind !== 'purchase') return fail('refunds must link to a purchase')
 
   const available = refundableAmount(input.purchase, input.existing ?? [input.purchase])
-  if (addCurrency(input.amount, -available) > 0.004) {
+  if (addCurrency(input.amount, -available) > MONEY_EPSILON) {
     return fail(`refund cannot exceed ${available.toFixed(2)} on the linked purchase`)
   }
 
@@ -744,7 +716,7 @@ export function outstandingMovements(
       const counterparty = posting.counterparty?.trim()
       if (!counterparty) continue
       const amount = direction === 'receivable' ? posting.amount : -posting.amount
-      if (amount <= 0.004) continue
+      if (amount <= MONEY_EPSILON) continue
       sources.push({
         movementId: movement.id,
         counterparty,
@@ -777,7 +749,7 @@ export function outstandingMovements(
       const counterparty = posting.counterparty?.trim()
       if (!counterparty) return null
       const amount = direction === 'receivable' ? -posting.amount : posting.amount
-      if (amount <= 0.004) return null
+      if (amount <= MONEY_EPSILON) return null
       return {
         counterparty,
         amount: fromCents(toCents(amount)),
@@ -812,7 +784,7 @@ export function outstandingMovements(
     let remaining = settlement.amount
     const overpaid = addCurrency(settlement.paid, -settlement.amount)
     const candidates = (sourcesByCounterparty.get(settlement.counterparty) ?? []).filter(
-      (source) => source.outstanding > 0.004,
+      (source) => source.outstanding > MONEY_EPSILON,
     )
     const linked = settlement.links
       .map((id) => candidates.find((source) => source.movementId === id))
@@ -823,7 +795,7 @@ export function outstandingMovements(
     ]
     let last: DebtSettlement | null = null
     for (const source of ordered) {
-      if (remaining <= 0.004) break
+      if (remaining <= MONEY_EPSILON) break
       const applied = Math.min(source.outstanding, remaining)
       const paid = Math.min(settlement.paid, applied)
       const forgiven = applied - paid
@@ -836,7 +808,7 @@ export function outstandingMovements(
       remaining = addCurrency(remaining, -applied)
     }
     // Cash above the settled total has no debt to land on; attribute it to the last debt touched.
-    if (last && overpaid > 0.004) last.overpaid = overpaid
+    if (last && overpaid > MONEY_EPSILON) last.overpaid = overpaid
   }
 
   return sources.map(({ order: _order, ...row }) => row)
@@ -892,7 +864,7 @@ export function settledDebtTotals(
   const totals: SettledDebtTotals = { receivable: new Map(), payable: new Map() }
   for (const direction of ['receivable', 'payable'] as const) {
     for (const row of outstandingMovements(movements, direction)) {
-      if (!ids.has(row.movementId) || row.settled <= 0.004) continue
+      if (!ids.has(row.movementId) || row.settled <= MONEY_EPSILON) continue
       totals[direction].set(
         row.counterparty,
         addCurrency(totals[direction].get(row.counterparty) ?? 0, row.settled),
@@ -908,7 +880,7 @@ export function outstanding(
 ): Outstanding[] {
   const totals = new Map<string, number>()
   for (const row of outstandingMovements(movements, account)) {
-    if (row.outstanding <= 0.004) continue
+    if (row.outstanding <= MONEY_EPSILON) continue
     totals.set(row.counterparty, addCurrency(totals.get(row.counterparty) ?? 0, row.outstanding))
   }
 
@@ -945,10 +917,10 @@ export function buildSettlement(
   const owed = outstanding(movements, input.direction).find(
     (row) => row.counterparty === input.counterparty.trim(),
   )?.amount
-  if ((owed ?? 0) + 0.004 < input.cleared) {
+  if ((owed ?? 0) + MONEY_EPSILON < input.cleared) {
     return fail(`settlement cannot exceed the outstanding ${input.direction} amount`)
   }
-  if (Math.abs(forgiven) > 0.004) {
+  if (Math.abs(forgiven) > MONEY_EPSILON) {
     const applicable = input.links?.length
       ? outstandingMovements(movements, input.direction)
           .filter(
@@ -958,7 +930,7 @@ export function buildSettlement(
           )
           .reduce((sum, row) => addCurrency(sum, row.outstanding), 0)
       : (owed ?? 0)
-    if (Math.abs(applicable - input.cleared) > 0.004) {
+    if (Math.abs(applicable - input.cleared) > MONEY_EPSILON) {
       return fail('forgiveness and overpayment must settle the whole debt')
     }
   }
@@ -971,7 +943,7 @@ export function buildSettlement(
       counterparty: input.counterparty.trim(),
     })
     if (input.cash > 0) postings.push({ account: input.account, amount: input.cash })
-    if (Math.abs(forgiven) > 0.004) {
+    if (Math.abs(forgiven) > MONEY_EPSILON) {
       postings.push({ account: 'forgiveness', amount: forgiven })
     }
   } else {
@@ -981,7 +953,7 @@ export function buildSettlement(
       counterparty: input.counterparty.trim(),
     })
     if (input.cash > 0) postings.push({ account: input.account, amount: -input.cash })
-    if (Math.abs(forgiven) > 0.004) {
+    if (Math.abs(forgiven) > MONEY_EPSILON) {
       postings.push({ account: 'forgiveness', amount: -forgiven })
     }
   }
@@ -1034,9 +1006,7 @@ export function accountBalance(movements: Movement[], account: Account): number 
     movements.reduce(
       (sum, movement) =>
         sum +
-        movement.postings
-          .filter((posting) => posting.account === account)
-          .reduce((postingSum, posting) => postingSum + toCents(posting.amount), 0),
+        postingsCents(movement, (posting) => (posting.account === account ? posting.amount : 0)),
       0,
     ),
   )
@@ -1177,6 +1147,36 @@ export function monthRelation(referenceMonth: string): 'past' | 'current' | 'fut
   if (diff > 0) return 'past'
   if (diff < 0) return 'future'
   return 'current'
+}
+
+export function yearRelation(year: string): 'past' | 'current' | 'future' {
+  const currentYear = String(new Date().getFullYear())
+  if (year < currentYear) return 'past'
+  if (year > currentYear) return 'future'
+  return 'current'
+}
+
+export function splitEqualShares(totalAmount: number, participantCount: number): number[] {
+  if (participantCount <= 0) return []
+  return splitCents(toCents(totalAmount), participantCount).map(fromCents)
+}
+
+export function splitEvenlyAcrossParticipants(
+  totalAmount: number,
+  otherParticipantCount: number,
+): number[] {
+  return splitEqualShares(totalAmount, otherParticipantCount + 1).slice(0, otherParticipantCount)
+}
+
+export function splitAmounts(
+  mode: 'even' | 'for-them' | 'custom',
+  totalAmount: number,
+  count: number,
+  customAmounts: number[] = [],
+): number[] {
+  if (mode === 'even') return splitEvenlyAcrossParticipants(totalAmount, count)
+  if (mode === 'for-them') return splitEqualShares(totalAmount, count)
+  return customAmounts.slice(0, count)
 }
 
 export function daysSince(date: string): number {

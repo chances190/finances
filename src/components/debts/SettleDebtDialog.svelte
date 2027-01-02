@@ -15,6 +15,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { MoneyInput } from '@/components/ui/money-input'
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/ui/select'
+import { MONEY_EPSILON } from '@/domain/constants'
 import { buildSettlement, localYMD } from '@/domain/ledger'
 import { addCurrency, formatCurrency, formatPlainCurrency, parseCurrency } from '@/lib/currency'
 import { finance } from '@/lib/stores/finance.svelte'
@@ -46,7 +47,7 @@ const remainder = $derived(addCurrency(owed, -received))
 let touched = $state({ cash: false, date: false })
 
 const cashError = $derived(
-  received <= 0.004 && !forgiveRest
+  received <= MONEY_EPSILON && !forgiveRest
     ? direction === 'receivable'
       ? 'Enter the amount received'
       : 'Enter the amount paid'
@@ -57,7 +58,7 @@ const canSubmit = $derived(!cashError && !dateError && Boolean(direction && coun
 
 function handleSave() {
   if (!canSubmit) return
-  const cleared = forgiveRest || received > owed + 0.004 ? owed : received
+  const cleared = forgiveRest || received > owed + MONEY_EPSILON ? owed : received
   const settlement = buildSettlement(
     {
       id: crypto.randomUUID(),
@@ -117,9 +118,9 @@ function handleSave() {
           <FieldError id="settle-cash-error" message={cashError} />
         {/if}
         <p class="text-[11px] text-muted-foreground">
-          {#if remainder < -0.004}
+          {#if remainder < -MONEY_EPSILON}
             {formatCurrency(-remainder)} overpaid
-          {:else if remainder <= 0.004}
+          {:else if remainder <= MONEY_EPSILON}
             Settles the full amount
           {:else if forgiveRest}
             {formatCurrency(remainder)} forgiven
@@ -127,7 +128,7 @@ function handleSave() {
             {formatCurrency(remainder)} still owed
           {/if}
         </p>
-        {#if remainder > 0.004}
+        {#if remainder > MONEY_EPSILON}
           <label
             for="settle-forgive"
             class="flex min-h-10 cursor-pointer items-center gap-2 text-xs text-muted-foreground"

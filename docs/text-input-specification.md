@@ -33,19 +33,19 @@ Represents when the transaction occurred. Dates can be absolute, relative, or ex
 
 Represents a classification tag for the transaction.
 
-Matches any word prefixed with a hash symbol, which must resolve against a known registry of Categories.
+Matches a hash-prefixed span that resolves against a known registry of Categories, including multi-word names.
 
-* **Pattern**: `/#[\w-]+/`
-* *Example*: `#Food`, `#Transporte`
+* **Pattern**: `#` followed by a registry category name
+* *Example*: `#Food`, `#Transporte`, `#Meal Voucher`
 
 ### 2.4 Payment Method (Optional, At Most 1)
 
 Represents the instrument used to pay.
 
-Matches any word prefixed with an at sign, which must resolve against a known registry of Payment Methods.
+Matches an at-prefixed span that resolves against a known registry of Payment Methods, including multi-word aliases.
 
-* **Pattern**: `/@[\w-]+/`
-* *Example*: `@debit`, `@credit`
+* **Pattern**: `@` followed by a payment method name or alias
+* *Example*: `@Debit`, `@Credit`, `@Bank account`
 
 ### 2.5 Description (Mandatory, Exactly 1)
 
@@ -71,9 +71,9 @@ The parser reads **spans** — maximal contiguous character ranges — rather th
 | `hoje almoço 2,00` | `hoje` | committed — Date = hoje, Description = almoço |
 | `almoço hoje bar 2,00` | `hoje` | demoted — Description = "almoço hoje bar" |
 | `hoje 2,00` | `hoje` | demoted — Description = hoje |
-## 4. Autocomplete Behavior
+## 4. Autocomplete Behavior (not implemented)
 
-Suggestions are computed against the **active segment** — the characters following the last committed span. A provisional Date (§3) that has not yet committed remains inside the segment.
+The current smart input parses committed spans only. The following behavior is specified for a future autocomplete UI; suggestions are computed against the **active segment** — the characters following the last committed span. A provisional Date (§3) that has not yet committed remains inside the segment.
 
 **Explicit prefixes.** A trailing word beginning with `#` suggests categories, each prefixed with `#`, if Category is unfilled. A trailing word beginning with `@` suggests payment methods, each prefixed with `@`, if Payment is unfilled. If the corresponding slot is already filled, no suggestions appear.
 

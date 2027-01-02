@@ -13,12 +13,15 @@ import PageHeader from '@/components/common/PageHeader.svelte'
 import StatCard from '@/components/common/StatCard.svelte'
 import { Badge } from '@/components/ui/badge'
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/ui/select'
+import { MONEY_EPSILON } from '@/domain/constants'
 import {
   availableMonths,
   budgetVsActual,
   currentYM,
+  type DisplayPaymentMethod,
   daysInMonth,
   expensesByAccount,
+  expensesByPaymentMethod,
   incomeByAccount,
   incomeByMonth,
   monthRelation,
@@ -26,11 +29,10 @@ import {
   paceByMonth,
   spendingPace,
   yearRelation,
-} from '@/domain/calculations'
-import { type DisplayPaymentMethod, expensesByPaymentMethod } from '@/domain/ledger'
+} from '@/domain/ledger'
 import { DESKTOP_QUERY } from '@/lib/breakpoints'
 import { formatCurrency } from '@/lib/currency'
-import { formatMonthLabel } from '@/lib/dates'
+import { formatMonthLabel, relationClass } from '@/lib/dates'
 import { navigate, replaceQuery, router } from '@/lib/router.svelte'
 import { finance } from '@/lib/stores/finance.svelte'
 import { ledgerSettings } from '@/lib/stores/ledger-settings.svelte'
@@ -38,12 +40,7 @@ import BudgetActualList from './BudgetActualList.svelte'
 import CashflowBar from './CashflowBar.svelte'
 import ChartLegend from './ChartLegend.svelte'
 import ChartView from './ChartView.svelte'
-import {
-  buildPaceChart,
-  buildPaymentPie,
-  chartPalette,
-  paymentMethodChartColor,
-} from './chart-config'
+import { buildPaceChart, buildPaymentPie, chartPalette } from './chart-config'
 import DashboardViewSwitch from './DashboardViewSwitch.svelte'
 import TrendsPage from './TrendsPage.svelte'
 
@@ -59,10 +56,11 @@ const cardCycleDay = $derived(ledgerSettings.cardCycleDay)
 const isDesktop = new MediaQuery(DESKTOP_QUERY)
 const palette = $derived(chartPalette())
 
+const today = new Date()
+const currentMonth = currentYM(today)
 const months = $derived(availableMonths(financeState.movements, cardCycleDay))
-const monthOptions = $derived(months.length > 0 ? months : [currentYM()])
-const nowYM = currentYM()
-const defaultMonth = $derived(months.includes(nowYM) ? nowYM : monthOptions[0])
+const monthOptions = $derived(months.length > 0 ? months : [currentMonth])
+const defaultMonth = $derived(months.includes(currentMonth) ? currentMonth : monthOptions[0])
 
 const searchParams = $derived(new URLSearchParams(router.search))
 
@@ -127,13 +125,11 @@ const paymentMethodData = $derived.by(() => {
     .map(([method, value]) => ({
       name: method as DisplayPaymentMethod,
       value: value as number,
-      color: paymentMethodChartColor(method as DisplayPaymentMethod, palette),
+      color: palette.payment[method as DisplayPaymentMethod],
     }))
     .sort((a, b) => b.value - a.value)
 })
 
-const today = new Date()
-const currentMonth = currentYM(today)
 const monthDays = $derived(daysInMonth(selectedMonth || currentMonth))
 const currentDay = $derived(
   selectedMonth === currentMonth
@@ -167,7 +163,7 @@ const paymentPie = $derived(buildPaymentPie(paymentMethodData, palette))
 {/snippet}
 
 {#snippet voucherIcon()}
-  <HugeiconsIcon icon={Restaurant01Icon} size={12} class="size-3 text-pink-500" />
+  <HugeiconsIcon icon={Restaurant01Icon} size={12} class="size-3 text-tertiary" />
 {/snippet}
 
 {#snippet paceChart(props: {
@@ -210,14 +206,7 @@ const paymentPie = $derived(buildPaymentPie(paymentMethodData, palette))
         <SelectContent>
           {#each monthOptions as month (month)}
             {@const relation = monthRelation(month)}
-            <SelectItem
-              value={month}
-              class={relation === 'future'
-                ? 'text-muted-foreground/60'
-                : relation === 'current'
-                  ? 'font-medium text-primary'
-                  : ''}
-            >
+            <SelectItem value={month} class={relationClass(relation)}>
               {month}
             </SelectItem>
           {/each}
@@ -240,14 +229,7 @@ const paymentPie = $derived(buildPaymentPie(paymentMethodData, palette))
         <SelectContent>
           {#each years as year (year)}
             {@const relation = yearRelation(year)}
-            <SelectItem
-              value={year}
-              class={relation === 'future'
-                ? 'text-muted-foreground/60'
-                : relation === 'current'
-                  ? 'font-medium text-primary'
-                  : ''}
-            >
+            <SelectItem value={year} class={relationClass(relation)}>
               {year}
             </SelectItem>
           {/each}
@@ -299,9 +281,9 @@ const paymentPie = $derived(buildPaymentPie(paymentMethodData, palette))
         label="Net Spending"
         icon={balanceIcon}
         value={formatCurrency(monthData.balance)}
-        valueClass="font-mono {monthData.balance > 0.004
+        valueClass="font-mono {monthData.balance > MONEY_EPSILON
           ? 'text-positive'
-          : monthData.balance < -0.004
+          : monthData.balance < -MONEY_EPSILON
             ? 'text-negative'
             : 'text-foreground'}"
       />
@@ -309,9 +291,9 @@ const paymentPie = $derived(buildPaymentPie(paymentMethodData, palette))
         label="Net Voucher"
         icon={voucherIcon}
         value={formatCurrency(monthData.mealVoucher)}
-        valueClass="font-mono {monthData.mealVoucher > 0.004
+        valueClass="font-mono {monthData.mealVoucher > MONEY_EPSILON
           ? 'text-positive'
-          : monthData.mealVoucher < -0.004
+          : monthData.mealVoucher < -MONEY_EPSILON
             ? 'text-negative'
             : 'text-foreground'}"
       />

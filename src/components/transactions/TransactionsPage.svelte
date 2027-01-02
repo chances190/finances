@@ -1,33 +1,28 @@
 <script lang="ts">
 import iconAdd from '@ktibow/iconset-material-symbols/add'
 import iconAddNotes from '@ktibow/iconset-material-symbols/add-notes-rounded'
-import iconCallSplit from '@ktibow/iconset-material-symbols/call-split'
 import iconCategory from '@ktibow/iconset-material-symbols/category'
-import iconCheckCircle from '@ktibow/iconset-material-symbols/check-circle'
 import iconClose from '@ktibow/iconset-material-symbols/close'
-import iconDelete from '@ktibow/iconset-material-symbols/delete'
 import iconFilter from '@ktibow/iconset-material-symbols/filter-list'
 import iconMoreVert from '@ktibow/iconset-material-symbols/more-vert'
 import iconSelectAll from '@ktibow/iconset-material-symbols/select-all'
 import { MediaQuery } from 'svelte/reactivity'
 import DebouncedSearchInput from '@/components/common/DebouncedSearchInput.svelte'
-import FieldError from '@/components/common/FieldError.svelte'
+import FloatingActionButton from '@/components/common/FloatingActionButton.svelte'
 import MaterialIcon from '@/components/common/MaterialIcon.svelte'
 import PageHeader from '@/components/common/PageHeader.svelte'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { MoneyInput } from '@/components/ui/money-input'
-import { SegmentedControl } from '@/components/ui/segmented-control'
-import { currentYM, splitEqualShares, splitEvenlyAcrossParticipants } from '@/domain/calculations'
 import { activeCategoryNames, visibleCategoryNames } from '@/domain/categories'
+import { MONEY_EPSILON } from '@/domain/constants'
 import {
   accountForPaymentMethod,
+  availableMonths,
   buildIncome,
   buildPurchase,
   buildRefund,
   categoryOf,
+  currentYM,
   deletionPlan,
   fundingAccountOf,
   grossPurchaseAmount,
@@ -39,6 +34,7 @@ import {
   type PaymentMethod,
   type PurchaseShare,
   refundableAmount,
+  splitAmounts,
 } from '@/domain/ledger'
 import { ledgerIndex } from '@/domain/ledger-indexes'
 import { DESKTOP_QUERY } from '@/lib/breakpoints'
@@ -52,6 +48,8 @@ import { toast } from '@/lib/stores/toast.svelte'
 import { toastUndo } from '@/lib/undo-toast'
 import { getParamList } from '@/lib/url'
 import './transactions.css'
+import BulkActionsDialog from './BulkActionsDialog.svelte'
+import BulkSplitDialog from './BulkSplitDialog.svelte'
 import MovementDetail from './MovementDetail.svelte'
 import MovementLedger from './MovementLedger.svelte'
 import { paymentLabelOf } from './movement-display'
@@ -67,9 +65,8 @@ const desktop = new MediaQuery(DESKTOP_QUERY)
 const scrollVisibility = createScrollVisibility()
 const monthLabel = formatMonthLabel()
 
-let editingMovement = $state<Movement | null>(null)
-let showEditForm = $state(false)
-let showAddForm = $state(false)
+type FormState = { mode: 'add' } | { mode: 'edit'; movement: Movement }
+let formState = $state<FormState | null>(null)
 let refundPurchase = $state<Movement | null>(null)
 let showFilters = $state(false)
 let selectedId = $state<string | null>(null)
@@ -130,21 +127,11 @@ $effect(() => {
   deepLinked = true
 })
 
-function applyParams(next: URLSearchParams, replace = true) {
-  replaceQuery(next, replace)
-}
-
 function updateParam(key: string, value: string | string[] | null) {
   setQueryParam(key, value, { removeValues: ['all'] })
 }
 
-const months = $derived.by(() => {
-  const values = new Set<string>()
-  for (const movement of financeState.movements) {
-    values.add(movementMonth(movement, ledgerSettings.cardCycleDay))
-  }
-  return [...values].sort().reverse()
-})
+const months = $derived(availableMonths(financeState.movements, ledgerSettings.cardCycleDay))
 
 const allCategories = $derived(visibleCategoryNames(financeState.categories))
 const quickAddCategories = $derived(activeCategoryNames(financeState.categories))
@@ -261,7 +248,7 @@ const resultLabel = $derived(
 )
 
 function clearFilters() {
-  applyParams(new URLSearchParams())
+  replaceQuery(new URLSearchParams())
 }
 
 function selectMovement(movement: Movement) {
@@ -271,8 +258,11 @@ function selectMovement(movement: Movement) {
 
 function openEdit(movement: Movement) {
   detailOpen = false
-  editingMovement = movement
-  showEditForm = true
+  formState = { mode: 'edit', movement }
+}
+
+function openAdd() {
+  formState = { mode: 'add' }
 }
 
 function goToDebt(movement: Movement) {
@@ -430,16 +420,22 @@ function bulkApplySplit() {
     const gross = grossPurchaseAmount(movement)
     if (gross <= 0) continue
 
-    let shares: PurchaseShare[] = []
-    if (bulkSplitMode === 'even') {
-      const amounts = splitEvenlyAcrossParticipants(gross, people.length)
-      shares = people.map((counterparty, index) => ({ counterparty, amount: amounts[index] ?? 0 }))
-    } else if (bulkSplitMode === 'for-them') {
-      const amounts = splitEqualShares(gross, people.length)
-      shares = people.map((counterparty, index) => ({ counterparty, amount: amounts[index] ?? 0 }))
-    } else if (bulkSplitMode === 'custom') {
-      shares = people.map((counterparty) => ({ counterparty, amount: customShare }))
-    }
+    const amounts =
+      bulkSplitMode === 'none'
+        ? []
+        : splitAmounts(
+            bulkSplitMode,
+            gross,
+            people.length,
+            people.map(() => customShare),
+          )
+    const shares: PurchaseShare[] =
+      bulkSplitMode === 'none'
+        ? []
+        : people.map((counterparty, index) => ({
+            counterparty,
+            amount: amounts[index] ?? 0,
+          }))
     const shareTotal = shares.reduce((sum, share) => sum + Math.round(share.amount * 100), 0)
     if (shareTotal > Math.round(gross * 100)) {
       toast(`Shares exceed ${movement.description}`, 'error')
@@ -490,7 +486,7 @@ function bulkReimburse() {
   for (const movement of selectedMovements) {
     if (movement.kind !== 'purchase') continue
     const available = refundableAmount(movement, existing)
-    if (available <= 0.004) continue
+    if (available <= MONEY_EPSILON) continue
     const result = buildRefund({
       id: crypto.randomUUID(),
       date: localYMD(),
@@ -562,13 +558,7 @@ function handleDelete(id: string) {
   {#if selectionCount === 0}
     <PageHeader title="Transactions" description={monthLabel}>
       {#snippet actions()}
-        <Button
-          class="hidden lg:inline-flex"
-          variant="secondary"
-          onclick={() => {
-            showAddForm = true
-          }}
-        >
+        <Button class="hidden lg:inline-flex" variant="secondary" onclick={openAdd}>
           <MaterialIcon icon={iconAdd} size={18} /> Add transaction
         </Button>
       {/snippet}
@@ -701,36 +691,30 @@ function handleDelete(id: string) {
   </div>
 
   {#if selectionCount === 0}
-    <div
-      class="fixed right-4 bottom-[calc(5.625rem+env(safe-area-inset-bottom))] z-30 flex origin-bottom-right flex-col items-center gap-2.5 transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none lg:bottom-6 {scrollVisibility.hidden
-        ? 'translate-y-4 scale-90 pointer-events-none opacity-0'
-        : ''}"
-    >
-      <button
-        type="button"
-        aria-label="Quick add"
-        title="Quick add"
-        class="flex size-14 items-center justify-center rounded-[16px] bg-primary-container text-on-primary-container shadow-[var(--m3-elevation-2)] transition-[transform,background-color] hover:bg-primary-container/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-95"
-        onclick={() => {
-          quickAddOpen = true
-        }}
-      >
-        <MaterialIcon icon={iconAddNotes} size={24} />
-      </button>
-      <button
-        type="button"
-        aria-label="Add transaction"
-        title="Add transaction"
-        class="fab-accent flex size-[68px] items-center justify-center rounded-[20px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-95"
-        onclick={() => {
-          showAddForm = true
-        }}
-      >
-        <MaterialIcon icon={iconAdd} size={30} />
-      </button>
-    </div>
+    <FloatingActionButton
+      hidden={scrollVisibility.hidden}
+      actions={[
+        {
+          label: 'Quick add',
+          variant: 'tonal',
+          onclick: () => {
+            quickAddOpen = true
+          },
+          content: quickAddFabIcon,
+        },
+        { label: 'Add transaction', onclick: openAdd, content: addFabIcon },
+      ]}
+    />
   {/if}
 </div>
+
+{#snippet quickAddFabIcon()}
+  <MaterialIcon icon={iconAddNotes} size={24} />
+{/snippet}
+
+{#snippet addFabIcon()}
+  <MaterialIcon icon={iconAdd} size={30} />
+{/snippet}
 
 {#if selected && detailOpen}
   <Dialog bind:open={detailOpen}>
@@ -768,24 +752,14 @@ function handleDelete(id: string) {
   </Dialog>
 {/if}
 
-{#if showEditForm}
+{#if formState}
   <TransactionForm
     open
     onOpenChange={(open) => {
-      showEditForm = open
-      if (!open) editingMovement = null
+      if (!open) formState = null
     }}
-    editMovement={editingMovement}
+    editMovement={formState.mode === 'edit' ? formState.movement : null}
     onDelete={handleDelete}
-  />
-{/if}
-
-{#if showAddForm}
-  <TransactionForm
-    open
-    onOpenChange={(open) => {
-      showAddForm = open
-    }}
   />
 {/if}
 
@@ -807,53 +781,23 @@ function handleDelete(id: string) {
 {/if}
 
 {#if bulkActionsOpen}
-  <Dialog bind:open={bulkActionsOpen}>
-    <DialogContent variant="sheet">
-      <DialogHeader>
-        <DialogTitle>{selectionCount} selected</DialogTitle>
-      </DialogHeader>
-      <div class="panel mt-1 flex flex-col divide-y divide-border overflow-hidden">
-        <button
-          type="button"
-          class="flex min-h-[52px] items-center gap-2.5 px-3.5 text-left text-[14px] font-medium transition-colors hover:bg-primary/8"
-          onclick={() => {
-            bulkActionsOpen = false
-            bulkCategoryOpen = true
-          }}
-        >
-          <MaterialIcon icon={iconCategory} size={20} class="text-muted-foreground" />
-          <span>Edit category</span>
-        </button>
-        <button
-          type="button"
-          class="flex min-h-[52px] items-center gap-2.5 px-3.5 text-left text-[14px] font-medium transition-colors hover:bg-primary/8"
-          onclick={() => {
-            bulkActionsOpen = false
-            bulkSplitOpen = true
-          }}
-        >
-          <MaterialIcon icon={iconCallSplit} size={20} class="text-muted-foreground" />
-          <span>Edit split / debt</span>
-        </button>
-        <button
-          type="button"
-          class="flex min-h-[52px] items-center gap-2.5 px-3.5 text-left text-[14px] font-medium transition-colors hover:bg-primary/8"
-          onclick={bulkReimburse}
-        >
-          <MaterialIcon icon={iconCheckCircle} size={20} class="text-muted-foreground" />
-          <span>Reimburse purchases</span>
-        </button>
-        <button
-          type="button"
-          class="flex min-h-[52px] items-center gap-2.5 px-3.5 text-left text-[14px] font-medium text-destructive transition-colors hover:bg-destructive/10"
-          onclick={bulkDelete}
-        >
-          <MaterialIcon icon={iconDelete} size={20} />
-          <span>Delete selected</span>
-        </button>
-      </div>
-    </DialogContent>
-  </Dialog>
+  <BulkActionsDialog
+    open={bulkActionsOpen}
+    onOpenChange={(open) => {
+      bulkActionsOpen = open
+    }}
+    count={selectionCount}
+    onEditCategory={() => {
+      bulkActionsOpen = false
+      bulkCategoryOpen = true
+    }}
+    onEditSplit={() => {
+      bulkActionsOpen = false
+      bulkSplitOpen = true
+    }}
+    onReimburse={bulkReimburse}
+    onDelete={bulkDelete}
+  />
 {/if}
 
 {#if bulkCategoryOpen}
@@ -879,64 +823,16 @@ function handleDelete(id: string) {
 {/if}
 
 {#if bulkSplitOpen}
-  <Dialog bind:open={bulkSplitOpen}>
-    <DialogContent variant="sheet">
-      <DialogHeader>
-        <DialogTitle>Edit split / debt</DialogTitle>
-      </DialogHeader>
-      <form
-        class="space-y-4"
-        onsubmit={(event) => {
-          event.preventDefault()
-          bulkApplySplit()
-        }}
-      >
-        <SegmentedControl
-          aria-label="Bulk split mode"
-          class="w-full"
-          value={bulkSplitMode}
-          onValueChange={(value) => {
-            bulkSplitMode = value as SplitMode
-          }}
-          options={[
-            { value: 'none', label: 'Only me' },
-            { value: 'even', label: 'Evenly' },
-            { value: 'for-them', label: 'For them' },
-            { value: 'custom', label: 'Custom' },
-          ]}
-        />
-        {#if bulkSplitMode !== 'none'}
-          <div class="space-y-1">
-            <Label for="bulk-split-people">Person name(s)</Label>
-            <Input
-              id="bulk-split-people"
-              placeholder="Pai, Carol, Marcos"
-              value={bulkSplitPeople}
-              oninput={(event) => {
-                bulkSplitPeople = event.currentTarget.value
-              }}
-            />
-          </div>
-          {#if bulkSplitMode === 'custom'}
-            <div class="space-y-1">
-              <Label for="bulk-split-custom">Custom share per person (R$)</Label>
-              <MoneyInput
-                id="bulk-split-custom"
-                value={bulkSplitCustom}
-                onValueChange={(value) => {
-                  bulkSplitCustom = value
-                }}
-              />
-            </div>
-          {/if}
-          {#if bulkSplitPeople.trim() === ''}
-            <FieldError message="Enter at least one person" />
-          {/if}
-        {/if}
-        <Button type="submit" class="w-full">Apply split</Button>
-      </form>
-    </DialogContent>
-  </Dialog>
+  <BulkSplitDialog
+    open={bulkSplitOpen}
+    onOpenChange={(open) => {
+      bulkSplitOpen = open
+    }}
+    bind:mode={bulkSplitMode}
+    bind:people={bulkSplitPeople}
+    bind:custom={bulkSplitCustom}
+    onSubmit={bulkApplySplit}
+  />
 {/if}
 
 {#if refundPurchase}

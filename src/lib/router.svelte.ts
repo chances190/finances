@@ -15,9 +15,6 @@ export const router = {
   get search() {
     return search
   },
-  query() {
-    return new URLSearchParams(search)
-  },
 }
 
 export function navigate(to: string, options: { replace?: boolean } = {}) {

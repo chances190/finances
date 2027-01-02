@@ -263,6 +263,14 @@ export function formatMonthShort(referenceMonth: string): string {
   })
 }
 
+export function relationClass(relation: 'past' | 'current' | 'future'): string {
+  return relation === 'future'
+    ? 'text-muted-foreground/60'
+    : relation === 'current'
+      ? 'font-medium text-primary'
+      : ''
+}
+
 export function formatFullDate(date: string): string {
   return new Date(`${date}T00:00:00`).toLocaleDateString('en-GB', {
     weekday: 'short',

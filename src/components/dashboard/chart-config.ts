@@ -15,13 +15,13 @@ import {
   Tooltip,
 } from 'chart.js'
 import annotationPlugin from 'chartjs-plugin-annotation'
-import type { FutureCommitment, SpendingPaceResult } from '@/domain/calculations'
 import { resolveCategoryHue } from '@/domain/category-colors'
 import { CHART_COLORS } from '@/domain/constants'
-import type { DisplayPaymentMethod } from '@/domain/ledger'
+import type { DisplayPaymentMethod, FutureCommitment, SpendingPaceResult } from '@/domain/ledger'
 import { formatAxisCurrency, formatCurrency } from '@/lib/currency'
 import { formatMonthShort } from '@/lib/dates'
 import { appearance } from '@/lib/stores/appearance.svelte'
+import { PAYMENT_CSS_VARS } from '@/lib/theme'
 
 ChartJS.register(
   CategoryScale,
@@ -71,23 +71,6 @@ const SERIES_DARK: typeof CHART_COLORS = {
   actual: '#8bc9c0',
 }
 
-const PAYMENT_METHOD_VARS: Record<DisplayPaymentMethod, string> = {
-  'Debit/PIX': '--pay-debit',
-  Credit: '--pay-credit',
-  Voucher: '--pay-voucher',
-  Cash: '--pay-cash',
-  Salary: '--pay-salary',
-  Transfer: '--pay-transfer',
-  'Someone else': '--pay-other',
-}
-
-export function paymentMethodChartColor(
-  method: DisplayPaymentMethod,
-  palette: ChartPalette,
-): string {
-  return palette.payment[method]
-}
-
 function readVar(style: CSSStyleDeclaration, name: string, fallback: string): string {
   return style.getPropertyValue(name).trim() || fallback
 }
@@ -122,7 +105,7 @@ export function chartPalette(): ChartPalette {
   const series = dark ? SERIES_DARK : CHART_COLORS
   const payment = {} as Record<DisplayPaymentMethod, string>
   const paymentFallback = read('--m3c-on-surface-variant', dark ? '#a7b4af' : '#5d6a66')
-  for (const [method, variable] of Object.entries(PAYMENT_METHOD_VARS) as [
+  for (const [method, variable] of Object.entries(PAYMENT_CSS_VARS) as [
     DisplayPaymentMethod,
     string,
   ][]) {

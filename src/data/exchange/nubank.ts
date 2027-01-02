@@ -1,6 +1,6 @@
 import { parseSync } from 'ofx-js'
 import { buildIncome, buildPurchase, type Movement } from '../../domain/ledger'
-import type { TransactionImporter } from './types'
+import { seenImportIds, type TransactionImporter } from './types'
 
 interface RawTransaction {
   TRNTYPE?: string
@@ -60,9 +60,7 @@ export function importNubank(content: string, existing: Movement[]): OFXImportRe
     asArray<RawTransaction>(statement?.BANKTRANLIST?.STMTTRN),
   )
 
-  const seen = new Set(
-    existing.map((movement) => movement.importId).filter((id): id is string => Boolean(id)),
-  )
+  const seen = seenImportIds(existing)
   const movements: Movement[] = []
   const skipped: { label: string; reason: string }[] = []
 

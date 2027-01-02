@@ -1,8 +1,5 @@
 <script lang="ts">
-import { CheckmarkCircle02Icon, PercentIcon, Undo02Icon } from '@hugeicons/core-free-icons'
-import HugeiconsIcon from '@/components/common/Icon.svelte'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
 import {
   Table,
   TableBody,
@@ -11,9 +8,12 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { MONEY_EPSILON } from '@/domain/constants'
 import type { OutstandingMovement } from '@/domain/ledger'
 import { formatCurrency } from '@/lib/currency'
-import { groupStatus, initialsOf, type PurchaseGroup, settlementHistory } from './debt-helpers'
+import DebtPersonAvatar from './DebtPersonAvatar.svelte'
+import DebtRowActions from './DebtRowActions.svelte'
+import { groupStatus, type PurchaseGroup, settlementHistory } from './debt-helpers'
 
 interface Props {
   groups: PurchaseGroup[]
@@ -28,14 +28,7 @@ let { groups, onOpenPurchase, onSettleRows, onSettleCustom, onUndoSettlement }: 
 
 {#snippet info(row: OutstandingMovement, open: boolean)}
   <div class="flex items-center gap-2">
-    <span
-      class="grid size-7 shrink-0 place-items-center rounded-[8px] text-[11px] font-semibold {open
-        ? 'bg-secondary-container text-primary'
-        : 'bg-surface-container-high text-muted-foreground'}"
-      aria-hidden="true"
-    >
-      {initialsOf(row.counterparty)}
-    </span>
+    <DebtPersonAvatar name={row.counterparty} {open} small />
     <div class="min-w-0">
       <p class="text-sm leading-normal text-muted-foreground {open ? '' : 'line-through'}">
         <span class="font-medium text-foreground">{row.counterparty}</span>:
@@ -46,42 +39,6 @@ let { groups, onOpenPurchase, onSettleRows, onSettleCustom, onUndoSettlement }: 
       {/if}
     </div>
   </div>
-{/snippet}
-
-{#snippet controls(row: OutstandingMovement)}
-  {#if row.outstanding <= 0.004}
-    <Button
-      variant="ghost"
-      size="icon"
-      class="size-7 shrink-0"
-      title={`Undo settlement for ${row.counterparty}`}
-      aria-label={`Undo settlement for ${row.counterparty}`}
-      onclick={() => onUndoSettlement(row)}
-    >
-      <HugeiconsIcon icon={Undo02Icon} size={16} class="size-4" />
-    </Button>
-  {:else}
-    <Button
-      variant="ghost"
-      size="icon"
-      class="size-7 shrink-0"
-      title={`Settle a different amount with ${row.counterparty}`}
-      aria-label={`Settle a different amount with ${row.counterparty}`}
-      onclick={() => onSettleCustom(row)}
-    >
-      <HugeiconsIcon icon={PercentIcon} size={16} class="size-4" />
-    </Button>
-    <Button
-      variant="ghost"
-      size="icon"
-      class="size-7 shrink-0"
-      title={`Settle ${formatCurrency(row.outstanding)} from ${row.counterparty}`}
-      aria-label={`Settle ${formatCurrency(row.outstanding)} from ${row.counterparty}`}
-      onclick={() => onSettleRows([row])}
-    >
-      <HugeiconsIcon icon={CheckmarkCircle02Icon} size={16} class="size-4" />
-    </Button>
-  {/if}
 {/snippet}
 
 <div class="panel overflow-hidden">
@@ -97,8 +54,7 @@ let { groups, onOpenPurchase, onSettleRows, onSettleCustom, onUndoSettlement }: 
     </TableHeader>
     <TableBody>
       {#each groups as group (group.movementId)}
-        {@const allSettled = group.rows.every((row) => row.outstanding <= 0.004)}
-        {@const status = groupStatus(group, allSettled)}
+        {@const status = groupStatus(group)}
         {#each group.rows as row, index (row.counterparty)}
           <TableRow>
             {#if index === 0}
@@ -119,11 +75,18 @@ let { groups, onOpenPurchase, onSettleRows, onSettleCustom, onUndoSettlement }: 
               </TableCell>
             {/if}
             <TableCell class="align-middle">
-              {@render info(row, row.outstanding > 0.004)}
+              {@render info(row, row.outstanding > MONEY_EPSILON)}
             </TableCell>
             <TableCell class="text-right align-middle">
               <div class="flex justify-end">
-                {@render controls(row)}
+                <DebtRowActions
+                  counterparty={row.counterparty}
+                  outstanding={row.outstanding}
+                  sizeClass="size-7"
+                  onCustom={() => onSettleCustom(row)}
+                  onSettle={() => onSettleRows([row])}
+                  onUndo={() => onUndoSettlement(row)}
+                />
               </div>
             </TableCell>
           </TableRow>

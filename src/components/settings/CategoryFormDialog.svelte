@@ -21,7 +21,6 @@ import {
   CATEGORY_ICON_OPTIONS,
   type CategoryIconName,
   categoryHueColor,
-  resolveCategoryColor,
   resolveCategoryHue,
   resolveCategoryIcon,
   resolveCategoryIconName,
@@ -78,9 +77,7 @@ const nameError = $derived.by(() => {
 
 const selectedHue = $derived(resolveCategoryHue(originalName ?? name, color))
 const resolvedIcon = $derived(resolveCategoryIcon(originalName ?? name, icon))
-const resolvedColor = $derived(
-  color ? resolveCategoryColor(originalName ?? name, color) : categoryHueColor(selectedHue),
-)
+const resolvedColor = $derived(categoryHueColor(selectedHue))
 const canSave = $derived(!nameError)
 
 function handleSave() {

@@ -1,6 +1,9 @@
+import { MONEY_EPSILON } from '@/domain/constants'
 import {
   ACCOUNT_LABELS,
   CASH_ACCOUNTS,
+  categoryOf,
+  DEFAULT_CARD_CYCLE_DAY,
   type DisplayPaymentMethod,
   expenseAmount,
   type FundingAccount,
@@ -9,6 +12,8 @@ import {
   incomeAmount,
   MOVEMENT_KIND_LABELS,
   type Movement,
+  monthRelation,
+  movementMonth,
   movementTotal,
   type OutstandingMovement,
   paymentMethodOf,
@@ -17,19 +22,10 @@ import {
   transferAccounts,
 } from '@/domain/ledger'
 import { formatCurrency } from '@/lib/currency'
-
-const PAYMENT_COLOR_VARS: Record<DisplayPaymentMethod, string> = {
-  'Debit/PIX': '--pay-debit',
-  Credit: '--pay-credit',
-  Voucher: '--pay-voucher',
-  Cash: '--pay-cash',
-  Salary: '--pay-salary',
-  Transfer: '--pay-transfer',
-  'Someone else': '--pay-other',
-}
+import { PAYMENT_CSS_VARS } from '@/lib/theme'
 
 export function paymentColorVar(method: DisplayPaymentMethod | null): string | undefined {
-  return method ? `var(${PAYMENT_COLOR_VARS[method]})` : undefined
+  return method ? `var(${PAYMENT_CSS_VARS[method]})` : undefined
 }
 
 export function paymentColorForMovement(movement: Movement): string | undefined {
@@ -82,6 +78,20 @@ export function paymentLabelOf(movement: Movement): string {
   return account ? ACCOUNT_LABELS[account] : '—'
 }
 
+export function movementMeta(movement: Movement): string {
+  const kind = MOVEMENT_KIND_LABELS[movement.kind]
+  const payment = paymentMethodOf(movement) ?? '—'
+  const category = categoryOf(movement)
+  return `${movement.date} · ${kind} · ${payment}${category ? ` · ${category}` : ''}`
+}
+
+export function isFutureMovement(
+  movement: Movement,
+  cardCycleDay = DEFAULT_CARD_CYCLE_DAY,
+): boolean {
+  return monthRelation(movementMonth(movement, cardCycleDay)) === 'future'
+}
+
 export function formatMovementDate(date: string, now = new Date()): string {
   const hasYear = Number(date.slice(0, 4)) !== now.getFullYear()
   return new Date(`${date}T00:00:00`).toLocaleDateString('en-GB', {
@@ -105,8 +115,8 @@ export function kindLabelOf(movement: Movement): string | null {
 
 export function debtStatusOf(rows: OutstandingMovement[]): 'Paid' | 'Partial' | null {
   if (rows.length === 0) return null
-  if (rows.every((row) => row.outstanding <= 0.004)) return 'Paid'
-  if (rows.some((row) => row.settled > 0.004)) return 'Partial'
+  if (rows.every((row) => row.outstanding <= MONEY_EPSILON)) return 'Paid'
+  if (rows.some((row) => row.settled > MONEY_EPSILON)) return 'Partial'
   return null
 }
 
@@ -134,16 +144,16 @@ export function detailOf(movement: Movement, debtRows: OutstandingMovement[]): s
       const people = shares
         .map((row) => {
           const amount = formatCurrency(
-            row.outstanding > 0.004 ? row.outstanding : row.total,
+            row.outstanding > MONEY_EPSILON ? row.outstanding : row.total,
           ).replace(/ /g, '\u00A0')
-          return `${row.counterparty} ${amount}${row.outstanding <= 0.004 ? '\u00A0(paid)' : ''}`
+          return `${row.counterparty} ${amount}${row.outstanding <= MONEY_EPSILON ? '\u00A0(paid)' : ''}`
         })
         .join(' · ')
       return `You ${formatCurrency(expenseAmount(movement))} · ${people}`
     }
     const payable = debtRows.find((row) => row.direction === 'payable')
     if (payable) {
-      return `Paid by ${payable.counterparty}${payable.outstanding <= 0.004 ? '\u00A0(paid)' : ''}`
+      return `Paid by ${payable.counterparty}${payable.outstanding <= MONEY_EPSILON ? '\u00A0(paid)' : ''}`
     }
   }
   return ''

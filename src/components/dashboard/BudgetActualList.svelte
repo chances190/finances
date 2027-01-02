@@ -1,9 +1,10 @@
 <script lang="ts">
 import HugeiconsIcon from '@/components/common/Icon.svelte'
-import { findCategory } from '@/domain/categories'
+import { MONEY_EPSILON } from '@/domain/constants'
 import type { Category } from '@/domain/entities'
-import { resolveCategoryColor, resolveCategoryIcon } from '@/lib/category-icons'
+import { categoryColorOf, categoryIconOf } from '@/lib/category-icons'
 import { formatCurrency } from '@/lib/currency'
+import BudgetProgressBar from './BudgetProgressBar.svelte'
 
 interface Row {
   category: string
@@ -29,15 +30,10 @@ function differenceLabel(value: number): string {
 
 <ul class="divide-y divide-border">
   {#each rows as row (row.category)}
-    {@const category = findCategory(categories, row.category)}
-    {@const icon = resolveCategoryIcon(row.category, category?.icon)}
-    {@const color = resolveCategoryColor(row.category, category?.color)}
-    {@const over = row.budgeted > 0 && row.actual > row.budgeted + 0.004}
+    {@const icon = categoryIconOf(categories, row.category)}
+    {@const color = categoryColorOf(categories, row.category)}
+    {@const over = row.budgeted > 0 && row.actual > row.budgeted + MONEY_EPSILON}
     {@const pct = row.budgeted > 0 ? Math.round((row.actual / row.budgeted) * 100) : null}
-    {@const spentWidth = (row.actual / scaleMax) * 100}
-    {@const budgetWidth = row.budgeted > 0 ? (row.budgeted / scaleMax) * 100 : 0}
-    {@const withinWidth = Math.min(spentWidth, budgetWidth)}
-    {@const overWidth = Math.max(0, spentWidth - budgetWidth)}
 
     <li class="flex items-center gap-3 px-1 py-2.5">
       <span
@@ -60,27 +56,7 @@ function differenceLabel(value: number): string {
             </span>
           </span>
         </div>
-        <div class="relative mt-1.5">
-          <div class="h-2.5 overflow-hidden rounded bg-muted">
-            {#if row.budgeted > 0}
-              <div class="absolute inset-y-0 left-0 bg-brand" style="width: {withinWidth}%"></div>
-              {#if overWidth > 0}
-                <div
-                  class="absolute inset-y-0 bg-negative"
-                  style="left: {budgetWidth}%; width: {overWidth}%"
-                ></div>
-              {/if}
-            {:else}
-              <div class="absolute inset-y-0 left-0 bg-brand" style="width: {spentWidth}%"></div>
-            {/if}
-          </div>
-          {#if row.budgeted > 0}
-            <div
-              class="pointer-events-none absolute -top-1 -bottom-1 w-[2px] rounded bg-foreground/80"
-              style="left: {budgetWidth}%"
-            ></div>
-          {/if}
-        </div>
+        <BudgetProgressBar class="mt-1.5" spent={row.actual} budget={row.budgeted} {scaleMax} />
         <div
           class="mt-1 flex items-baseline justify-between gap-3 text-[11px] text-muted-foreground"
         >

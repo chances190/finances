@@ -1,14 +1,16 @@
 <script lang="ts">
+import BudgetProgressBar from '@/components/dashboard/BudgetProgressBar.svelte'
 import { aggregate, sortPeople } from '@/components/debts/debt-helpers'
+import { MONEY_EPSILON } from '@/domain/constants'
+import type { Budget } from '@/domain/entities'
 import {
   currentYM,
   daysInMonth,
   incomeByMonth,
+  type Movement,
   paceByMonth,
   spendingPace,
-} from '@/domain/calculations'
-import type { Budget } from '@/domain/entities'
-import type { Movement } from '@/domain/ledger'
+} from '@/domain/ledger'
 import type { LedgerIndex } from '@/domain/ledger-indexes'
 import { formatCurrency } from '@/lib/currency'
 import { formatMonthName } from '@/lib/dates'
@@ -47,8 +49,10 @@ const budget = $derived(budgets.find((candidate) => candidate.referenceMonth ===
 const income = $derived(incomeByMonth(movements, month, cardCycleDay))
 const spent = $derived(paceByMonth(movements, month, cardCycleDay))
 const net = $derived(income - spent)
-const netTone = $derived(net > 0.004 ? 'is-positive' : net < -0.004 ? 'is-negative' : '')
-const netSign = $derived(net > 0.004 ? '+' : net < -0.004 ? '−' : '')
+const netTone = $derived(
+  net > MONEY_EPSILON ? 'is-positive' : net < -MONEY_EPSILON ? 'is-negative' : '',
+)
+const netSign = $derived(net > MONEY_EPSILON ? '+' : net < -MONEY_EPSILON ? '−' : '')
 const monthDays = $derived(daysInMonth(month))
 const today = new Date()
 const todayMonth = currentYM(today)
@@ -58,10 +62,8 @@ const currentDay = $derived(
 const pace = $derived(spendingPace(movements, budget, currentDay, cardCycleDay))
 const used = $derived(pace.limit > 0 ? Math.min(100, (pace.spentSoFar / pace.limit) * 100) : 0)
 const meterScale = $derived(Math.max(pace.limit, pace.spentSoFar, 1))
-const budgetPct = $derived((pace.limit / meterScale) * 100)
-const spentPct = $derived((pace.spentSoFar / meterScale) * 100)
 const openPeople = (rows: typeof index.receivable) =>
-  sortPeople(aggregate(rows.filter((row) => row.outstanding > 0.004)), 'due')
+  sortPeople(aggregate(rows.filter((row) => row.outstanding > MONEY_EPSILON)), 'due')
 
 const receivablePeople = $derived(openPeople(index.receivable))
 const payablePeople = $derived(openPeople(index.payable))
@@ -95,29 +97,18 @@ const debtCount = $derived(receivablePeople.length + payablePeople.length)
 
     {#if budget && currentDay > 0}
       <div class="tx-rail-pace">
-        <div class="relative">
-          <div class="h-2.5 overflow-hidden rounded bg-muted">
-            <div
-              class="absolute inset-y-0 left-0 bg-brand"
-              style="width: {Math.min(spentPct, budgetPct)}%"
-            ></div>
-            {#if spentPct > budgetPct}
-              <div
-                class="absolute inset-y-0 bg-negative"
-                style="left: {budgetPct}%; width: {spentPct - budgetPct}%"
-              ></div>
-            {/if}
-          </div>
-          <div
-            class="pointer-events-none absolute -top-1 -bottom-1 w-[2px] rounded bg-foreground/80"
-            style="left: {budgetPct}%"
-          ></div>
-        </div>
+        <BudgetProgressBar
+          spent={pace.spentSoFar}
+          budget={pace.limit}
+          scaleMax={meterScale}
+          overflow
+          showMarker
+        />
         <div class="flex items-baseline justify-between gap-2 text-[10px] text-muted-foreground">
           <span class="font-mono">{Math.round(used)}%</span>
           <span>
             {formatCurrency(Math.abs(pace.remainingBudget))}
-            {pace.remainingBudget < -0.004 ? 'over' : 'left'}
+            {pace.remainingBudget < -MONEY_EPSILON ? 'over' : 'left'}
           </span>
         </div>
       </div>

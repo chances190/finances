@@ -5,7 +5,6 @@ import ConfirmDialog from '@/components/common/ConfirmDialog.svelte'
 import FieldError from '@/components/common/FieldError.svelte'
 import HugeiconsIcon from '@/components/common/Icon.svelte'
 import { Button } from '@/components/ui/button'
-// month controls reuse the shared Button / Select primitives
 import {
   Dialog,
   DialogContent,
@@ -18,8 +17,8 @@ import { Label } from '@/components/ui/label'
 import { MoneyInput } from '@/components/ui/money-input'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/ui/select'
-import { splitEqualShares, splitEvenlyAcrossParticipants } from '@/domain/calculations'
 import { activeCategoryNames, findCategory } from '@/domain/categories'
+import { MONEY_EPSILON } from '@/domain/constants'
 import {
   accountForPaymentMethod,
   addMonths,
@@ -42,6 +41,9 @@ import {
   paymentMethodOf,
   purchaseGroup,
   settledDebtTotals,
+  splitAmounts,
+  splitEqualShares,
+  splitEvenlyAcrossParticipants,
 } from '@/domain/ledger'
 import { addCurrency, formatCurrency, formatPlainCurrency, parseCurrency } from '@/lib/currency'
 import { formatMonthLabel } from '@/lib/dates'
@@ -194,24 +196,22 @@ const categories = $derived.by(() => {
 })
 
 const amount = $derived(parseCurrency(form.amount))
-const evenShares = $derived(splitEvenlyAcrossParticipants(amount, splitPeople.length))
-const coverShares = $derived(splitEqualShares(amount, splitPeople.length))
 const splitActive = $derived(
   form.type === 'Expense' && form.account !== 'payable' && splitMode !== 'none',
 )
-const activeSplit = $derived(
-  !splitActive
-    ? []
-    : splitPeople.map((person, index) => ({
-        ...person,
-        amount:
-          splitMode === 'even'
-            ? (evenShares[index] ?? 0)
-            : splitMode === 'for-them'
-              ? (coverShares[index] ?? 0)
-              : person.amount,
-      })),
-)
+const activeSplit = $derived.by(() => {
+  if (!splitActive) return []
+  const amounts = splitAmounts(
+    splitMode === 'none' ? 'custom' : splitMode,
+    amount,
+    splitPeople.length,
+    splitPeople.map((person) => person.amount),
+  )
+  return splitPeople.map((person, index) => ({
+    ...person,
+    amount: amounts[index] ?? 0,
+  }))
+})
 const shareTotal = $derived(activeSplit.reduce((sum, share) => addCurrency(sum, share.amount), 0))
 const userShare = $derived(Math.max(0, addCurrency(amount, -shareTotal)))
 const overBy = $derived(Math.max(0, addCurrency(shareTotal, -amount)))
@@ -280,10 +280,9 @@ const canSubmit = $derived(
 
 const INSTALLMENT_CHOICES = [1, 2, 3, 4, 5, 6, 10, 12]
 const installmentOptions = $derived.by(() => {
-  const current = Math.max(1, Number.parseInt(form.installmentTotal, 10) || 1)
-  return INSTALLMENT_CHOICES.includes(current)
+  return INSTALLMENT_CHOICES.includes(installmentCount)
     ? INSTALLMENT_CHOICES
-    : [...INSTALLMENT_CHOICES, current].sort((a, b) => a - b)
+    : [...INSTALLMENT_CHOICES, installmentCount].sort((a, b) => a - b)
 })
 
 function detectSplitMode(shares: PurchaseShare[], total: number): SplitMode {
@@ -410,12 +409,14 @@ function handleSave() {
     }
     for (const [person, settledAmount] of settled.receivable) {
       const nextAmount = shareTotals.get(person) ?? 0
-      if (addCurrency(nextAmount, -settledAmount) < -0.004) {
+      if (addCurrency(nextAmount, -settledAmount) < -MONEY_EPSILON) {
         error = `${person} already settled ${formatCurrency(settledAmount)}; cannot reduce this split below that amount.`
         return
       }
     }
-    const settledPayable = [...settled.payable.entries()].filter(([, value]) => value > 0.004)
+    const settledPayable = [...settled.payable.entries()].filter(
+      ([, value]) => value > MONEY_EPSILON,
+    )
     if (settledPayable.length > 0 && form.account !== 'payable') {
       error = 'This purchase has a settled debt to the payer; keep it as paid by someone else.'
       return
@@ -425,7 +426,7 @@ function handleSave() {
         error = `${person} already settled this debt; keep them as the payer.`
         return
       }
-      if (addCurrency(amount, -settledAmount) < -0.004) {
+      if (addCurrency(amount, -settledAmount) < -MONEY_EPSILON) {
         error = `${person} already settled ${formatCurrency(settledAmount)}; cannot reduce this debt below that amount.`
         return
       }
@@ -709,10 +710,7 @@ function commit(movements: Movement[]) {
                 }}
               >
                 <SelectTrigger aria-label="Installments" class="w-full min-w-0">
-                  {form.installmentTotal}x ·
-                  {formatCurrency(
-                    amount / Math.max(1, Number.parseInt(form.installmentTotal, 10) || 1),
-                  )}
+                  {form.installmentTotal}x · {formatCurrency(amount / installmentCount)}
                 </SelectTrigger>
                 <SelectContent>
                   {#each installmentOptions as count (count)}

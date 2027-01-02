@@ -1,5 +1,7 @@
 export const SES_ALPHA = 0.3
 
+export const MONEY_EPSILON = 0.004
+
 export const DEFAULT_INVESTMENT_RATE = 0.2
 
 export const CHART_COLORS = {

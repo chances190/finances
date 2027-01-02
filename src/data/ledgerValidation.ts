@@ -1,4 +1,5 @@
 import { normalizeCategoryData } from '../domain/categories'
+import { MONEY_EPSILON } from '../domain/constants'
 import type { Budget, Category } from '../domain/entities'
 import {
   ACCOUNTS,
@@ -20,7 +21,6 @@ import {
 import { parseBudget } from './validation'
 
 const TRANSFER_ACCOUNTS: Account[] = ['checking', 'card', 'voucher', 'cash']
-const EPSILON = 0.004
 
 export interface LedgerValidationResult {
   data: LedgerData
@@ -254,7 +254,7 @@ function validateRelations(movements: Movement[]): Set<string> {
     }
     const amount = refundAmount(movement)
     const used = refunded.get(link.id) ?? 0
-    if (used + amount - expenseAmount(link) > EPSILON) {
+    if (used + amount - expenseAmount(link) > MONEY_EPSILON) {
       skipped.add(movement.id)
       continue
     }

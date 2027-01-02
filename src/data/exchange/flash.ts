@@ -1,16 +1,15 @@
-import Papa from 'papaparse'
 import { buildIncome, buildPurchase, isIsoDate, type Movement } from '../../domain/ledger'
 import { parseCurrencyStrict } from '../../lib/currency'
 import {
   csvHeaderFields,
   type ImportFileResult,
   type ImportSkipped,
+  parseCsvTable,
+  seenImportIds,
   type TransactionImporter,
 } from './types'
 
 const REQUIRED_FIELDS = ['Data', 'Hora', 'Movimentação', 'Valor', 'Meio de Pagamento']
-
-type FlashRow = Record<string, string>
 
 function parseDateBR(raw: string): string | null {
   const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(raw.trim())
@@ -28,34 +27,18 @@ function parseAmount(raw: string): number | null {
 }
 
 export function importFlash(content: string, existing: Movement[]): ImportFileResult {
-  const parsed = Papa.parse<FlashRow>(content.trim(), {
-    header: true,
-    skipEmptyLines: true,
-  })
-
-  const headers = parsed.meta.fields ?? []
-  for (const field of REQUIRED_FIELDS) {
-    if (!headers.includes(field)) throw new Error(`Missing required column: ${field}`)
-  }
-
-  const malformedRows = new Set(
-    parsed.errors
-      .filter((error) => error.code === 'TooFewFields' || error.code === 'TooManyFields')
-      .map((error) => error.row ?? -1),
-  )
+  const { rows, malformedRows } = parseCsvTable(content, REQUIRED_FIELDS)
   const skipped: ImportSkipped[] = [...malformedRows].map((rowIndex) => ({
     label: `line ${rowIndex + 2}`,
     reason: 'wrong number of columns',
   }))
 
-  const seen = new Set(
-    existing.map((movement) => movement.importId).filter((id): id is string => Boolean(id)),
-  )
+  const seen = seenImportIds(existing)
   const movements: Movement[] = []
 
-  for (let index = 0; index < parsed.data.length; index++) {
+  for (let index = 0; index < rows.length; index++) {
     if (malformedRows.has(index)) continue
-    const row = parsed.data[index]
+    const row = rows[index]
     const description = (row.Movimentação ?? '').trim()
     const label = description || 'transaction'
 

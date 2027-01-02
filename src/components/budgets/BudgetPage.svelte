@@ -3,6 +3,7 @@ import iconAdd from '@ktibow/iconset-material-symbols/add'
 import { MediaQuery } from 'svelte/reactivity'
 import ConfirmDialog from '@/components/common/ConfirmDialog.svelte'
 import EmptyState from '@/components/common/EmptyState.svelte'
+import FloatingActionButton from '@/components/common/FloatingActionButton.svelte'
 import HugeiconsIcon from '@/components/common/Icon.svelte'
 import MaterialIcon from '@/components/common/MaterialIcon.svelte'
 import PageHeader from '@/components/common/PageHeader.svelte'
@@ -181,6 +182,10 @@ function openNewBudget() {
   </button>
 {/snippet}
 
+{#snippet budgetFabIcon()}
+  <MaterialIcon icon={iconAdd} size={30} />
+{/snippet}
+
 <div class="space-y-4">
   {#snippet planningViewSwitch(extra: string)}
     <SegmentedControl
@@ -313,21 +318,10 @@ function openNewBudget() {
       </div>
     {/if}
 
-    <div
-      class="fixed right-4 bottom-[calc(5.625rem+env(safe-area-inset-bottom))] z-30 origin-bottom-right transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none lg:bottom-6 {scrollVisibility.hidden
-        ? 'translate-y-4 scale-90 pointer-events-none opacity-0'
-        : ''}"
-    >
-      <button
-        type="button"
-        aria-label="New budget"
-        title="New budget"
-        class="fab-accent flex size-[68px] items-center justify-center rounded-[20px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-95"
-        onclick={openNewBudget}
-      >
-        <MaterialIcon icon={iconAdd} size={30} />
-      </button>
-    </div>
+    <FloatingActionButton
+      hidden={scrollVisibility.hidden}
+      actions={[{ label: 'New budget', onclick: openNewBudget, content: budgetFabIcon }]}
+    />
   {:else}
     <CategoriesSettings />
   {/if}

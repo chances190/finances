@@ -1,3 +1,4 @@
+import { MONEY_EPSILON } from '../../domain/constants'
 import {
   fundingAccountOf,
   grossPurchaseAmount,
@@ -6,8 +7,6 @@ import {
   refundAmount,
   refundableAmount,
 } from '../../domain/ledger'
-
-const EPSILON = 0.004
 
 const DESCRIPTION_STOP_WORDS = new Set([
   'estorno',
@@ -150,9 +149,9 @@ function refundCandidates(
     if (purchase.kind !== 'purchase') return false
     if (purchase.date > refund.date) return false
     const available = refundableAmount(purchase, existing)
-    if (available + EPSILON < amount) return false
+    if (available + MONEY_EPSILON < amount) return false
     return (
-      Math.abs(available - amount) <= EPSILON ||
+      Math.abs(available - amount) <= MONEY_EPSILON ||
       descriptionsMatch(purchase.description, refund.description)
     )
   })
@@ -162,8 +161,7 @@ function refundCandidates(
 export function planImport(incoming: Movement[], existing: Movement[]): ImportPlan[] {
   const existingPurchases = existing.filter((movement) => movement.kind === 'purchase')
   const existingIncomes = existing.filter((movement) => movement.kind === 'income')
-  const purchasePlans = new Map<number, ImportPlan>()
-  const incomePlans = new Map<number, ImportPlan>()
+  const plans = new Array<ImportPlan>(incoming.length)
   const keptPurchases: Movement[] = []
   const claimed = new Set<string>()
 
@@ -174,7 +172,7 @@ export function planImport(incoming: Movement[], existing: Movement[]): ImportPl
         (candidate) => !claimed.has(candidate.id),
       )
       const plan = planFromCandidates(movement, candidates)
-      purchasePlans.set(index, plan)
+      plans[index] = plan
       if (plan.action === 'link' && plan.targetId) claimed.add(plan.targetId)
       if (plan.action === 'keep') keptPurchases.push(movement)
     } else if (movement.kind === 'income') {
@@ -182,28 +180,19 @@ export function planImport(incoming: Movement[], existing: Movement[]): ImportPl
         (candidate) => !claimed.has(candidate.id),
       )
       const plan = planFromCandidates(movement, candidates)
-      incomePlans.set(index, plan)
+      plans[index] = plan
       if (plan.action === 'link' && plan.targetId) claimed.add(plan.targetId)
     }
   }
 
   const refundPool = [...existingPurchases, ...keptPurchases]
-  const plans: ImportPlan[] = []
   for (let index = 0; index < incoming.length; index++) {
+    if (plans[index]) continue
     const movement = incoming[index]
-    if (movement.kind === 'purchase') {
-      plans.push(purchasePlans.get(index) as ImportPlan)
-      continue
-    }
-    if (movement.kind === 'income') {
-      plans.push(incomePlans.get(index) as ImportPlan)
-      continue
-    }
-    if (movement.kind === 'refund') {
-      plans.push(planFromCandidates(movement, refundCandidates(movement, refundPool, existing)))
-      continue
-    }
-    plans.push({ movement, candidates: [], action: 'keep', targetId: null })
+    plans[index] =
+      movement.kind === 'refund'
+        ? planFromCandidates(movement, refundCandidates(movement, refundPool, existing))
+        : { movement, candidates: [], action: 'keep', targetId: null }
   }
 
   return plans
@@ -215,16 +204,12 @@ export function isBlocked(plan: ImportPlan): boolean {
 
 export function buildImportCommit(plans: ImportPlan[], existing: Movement[]): ImportCommit {
   const byId = new Map(existing.map((movement) => [movement.id, movement]))
-  const additions: Movement[] = []
-  const additionById = new Map<string, Movement>()
+  const additions = new Map<string, Movement>()
   const updates: Movement[] = []
   let unresolved = 0
 
   function upsertAddition(movement: Movement): void {
-    const index = additions.findIndex((addition) => addition.id === movement.id)
-    if (index >= 0) additions[index] = movement
-    else additions.push(movement)
-    additionById.set(movement.id, movement)
+    additions.set(movement.id, movement)
   }
 
   function applyPlan(plan: ImportPlan): void {
@@ -238,7 +223,7 @@ export function buildImportCommit(plans: ImportPlan[], existing: Movement[]): Im
           unresolved += 1
           return
         }
-        if (!byId.has(plan.targetId) && !additionById.has(plan.targetId)) {
+        if (!byId.has(plan.targetId) && !additions.has(plan.targetId)) {
           unresolved += 1
           return
         }
@@ -259,7 +244,7 @@ export function buildImportCommit(plans: ImportPlan[], existing: Movement[]): Im
     }
 
     const existingTarget = byId.get(plan.targetId)
-    const additionTarget = existingTarget ? undefined : additionById.get(plan.targetId)
+    const additionTarget = existingTarget ? undefined : additions.get(plan.targetId)
     if (!existingTarget && !additionTarget) {
       upsertAddition(plan.movement)
       return
@@ -288,5 +273,5 @@ export function buildImportCommit(plans: ImportPlan[], existing: Movement[]): Im
     if (plan.movement.kind === 'refund') applyPlan(plan)
   }
 
-  return { additions, updates, unresolved }
+  return { additions: [...additions.values()], updates, unresolved }
 }

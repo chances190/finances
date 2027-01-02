@@ -19,10 +19,8 @@ import {
   futureCommitments,
   groupBudgetsByRange,
   incomeByMonth,
-  installmentInfo,
   installmentInfoMap,
   isBalanced,
-  linkedPurchase,
   linkedRefunds,
   type Movement,
   movementMonth,
@@ -111,16 +109,6 @@ describe('buildPurchase', () => {
     expect(movements.every(isBalanced)).toBe(true)
     expect(paceByMonth(movements, '2026-02')).toBe(33.34)
     expect(movements.map((movement) => movement.description)).toEqual(['TV', 'TV', 'TV'])
-    expect(installmentInfo(movements[0], movements)).toEqual({
-      index: 0,
-      total: 3,
-      rootId: 'p1',
-    })
-    expect(installmentInfo(movements[2], movements)).toEqual({
-      index: 2,
-      total: 3,
-      rootId: 'p1',
-    })
     expect(installmentInfoMap(movements).get('p1')).toEqual({
       index: 0,
       total: 3,
@@ -455,7 +443,6 @@ describe('buildRefund', () => {
       remaining: 0,
     })
     expect(linkedRefunds(dinner, [dinner, partial, unlinked])).toEqual([partial])
-    expect(linkedPurchase(partial, [dinner, partial])).toBe(dinner)
     const summaries = reimbursementSummaryMap([dinner, partial, rest, unlinked])
     expect(summaries.get(dinner.id)).toMatchObject({
       status: 'full',

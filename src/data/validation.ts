@@ -1,5 +1,6 @@
 import { DEFAULT_INVESTMENT_RATE } from '../domain/constants'
 import type { Budget } from '../domain/entities'
+import { isIsoDate, isYearMonth } from '../domain/ledger'
 
 // Legacy snapshot shape, kept only to read old localStorage/JSON/Drive data.
 export const LEGACY_TRANSACTION_TYPES = ['Income', 'Expense'] as const
@@ -46,23 +47,6 @@ export interface LegacyFinanceData {
 }
 
 export type SkipReason = string
-
-function isIsoDate(value: string): boolean {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
-  if (!match) return false
-  const year = Number(match[1])
-  const month = Number(match[2])
-  const day = Number(match[3])
-  const date = new Date(year, month - 1, day)
-  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day
-}
-
-function isYearMonth(value: string): boolean {
-  const match = /^(\d{4})-(\d{2})$/.exec(value)
-  if (!match) return false
-  const month = Number(match[2])
-  return month >= 1 && month <= 12
-}
 
 function isNonNegativeFinite(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0

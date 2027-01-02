@@ -26,7 +26,6 @@ const icons = {
   budgets: { default: iconPlanning, active: iconPlanningActive },
   debts: { default: iconDebts, active: iconDebtsActive },
   dashboard: { default: iconDashboard, active: iconDashboardActive },
-  trends: { default: iconDashboard, active: iconDashboardActive },
   history: { default: iconHistory, active: iconHistory },
   settings: { default: iconSettings, active: iconSettingsActive },
 }

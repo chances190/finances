@@ -7,7 +7,6 @@ import EmptyState from '@/components/common/EmptyState.svelte'
 import HugeiconsIcon from '@/components/common/Icon.svelte'
 import MaterialIcon from '@/components/common/MaterialIcon.svelte'
 import { Badge } from '@/components/ui/badge'
-import { findCategory } from '@/domain/categories'
 import type { Category } from '@/domain/entities'
 import type {
   InstallmentInfo,
@@ -15,8 +14,8 @@ import type {
   OutstandingMovement,
   ReimbursementSummary,
 } from '@/domain/ledger'
-import { categoryOf, grossPurchaseAmount, monthRelation, movementMonth } from '@/domain/ledger'
-import { resolveCategoryColor, resolveCategoryIcon } from '@/lib/category-icons'
+import { categoryOf } from '@/domain/ledger'
+import { categoryColorOf, categoryIconOf } from '@/lib/category-icons'
 import { addCurrency, formatCurrency } from '@/lib/currency'
 import { ledgerSettings } from '@/lib/stores/ledger-settings.svelte'
 import { cn } from '@/lib/utils'
@@ -27,6 +26,7 @@ import {
   debtSummaryOf,
   detailOf,
   formatMovementDate,
+  isFutureMovement,
   kindLabelOf,
   paymentColorForMovement,
   paymentLabelOf,
@@ -66,21 +66,15 @@ interface Group {
 }
 
 function iconFor(category: string | undefined): IconSvgElement {
-  return resolveCategoryIcon(category ?? '', findCategory(categories, category ?? '')?.icon)
+  return categoryIconOf(categories, category ?? '')
 }
 
 function colorFor(category: string | undefined): string | undefined {
-  return category
-    ? resolveCategoryColor(category, findCategory(categories, category)?.color)
-    : undefined
-}
-
-function isFuture(movement: Movement): boolean {
-  return monthRelation(movementMonth(movement, ledgerSettings.cardCycleDay)) === 'future'
+  return category ? categoryColorOf(categories, category) : undefined
 }
 
 function displayAmount(movement: Movement): number {
-  return movement.kind === 'purchase' ? grossPurchaseAmount(movement) : amountOf(movement)
+  return amountOf(movement)
 }
 
 function signedAmount(movement: Movement): number {
@@ -258,7 +252,7 @@ function openMovement(movement: Movement) {
                 class={cn(
                   'ledger-entry relative flex items-center transition-colors',
                   selected ? 'bg-secondary-container/60' : 'hover:bg-primary/5',
-                  isFuture(movement) && 'opacity-50',
+                  isFutureMovement(movement, ledgerSettings.cardCycleDay) && 'opacity-50',
                   selectedId === movement.id && !selectionMode && 'bg-secondary-container/40',
                 )}
               >
