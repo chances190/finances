@@ -28,6 +28,7 @@ import {
   buildPurchase,
   buildRefund,
   categoryOf,
+  deletionPlan,
   fundingAccountOf,
   grossPurchaseAmount,
   type IncomePaymentMethod,
@@ -37,7 +38,6 @@ import {
   PAYMENT_METHODS,
   type PaymentMethod,
   type PurchaseShare,
-  purchaseGroup,
   refundableAmount,
 } from '@/domain/ledger'
 import { ledgerIndex } from '@/domain/ledger-indexes'
@@ -47,6 +47,7 @@ import { formatMonthLabel } from '@/lib/dates'
 import { navigate, replaceQuery, router, setQueryParam } from '@/lib/router.svelte'
 import { createScrollVisibility } from '@/lib/scroll.svelte'
 import { finance } from '@/lib/stores/finance.svelte'
+import { ledgerSettings } from '@/lib/stores/ledger-settings.svelte'
 import { toast } from '@/lib/stores/toast.svelte'
 import { toastUndo } from '@/lib/undo-toast'
 import { getParamList } from '@/lib/url'
@@ -139,7 +140,9 @@ function updateParam(key: string, value: string | string[] | null) {
 
 const months = $derived.by(() => {
   const values = new Set<string>()
-  for (const movement of financeState.movements) values.add(movementMonth(movement))
+  for (const movement of financeState.movements) {
+    values.add(movementMonth(movement, ledgerSettings.cardCycleDay))
+  }
   return [...values].sort().reverse()
 })
 
@@ -198,7 +201,9 @@ const filtered = $derived.by(() => {
     return showSettlements
   })
   if (filterMonth !== 'all') {
-    movements = movements.filter((movement) => movementMonth(movement) === filterMonth)
+    movements = movements.filter(
+      (movement) => movementMonth(movement, ledgerSettings.cardCycleDay) === filterMonth,
+    )
   }
   if (filterSearch) {
     const needle = filterSearch.toLowerCase()
@@ -293,7 +298,7 @@ function handleSmartAdd(row: {
 
   if (row.kind === 'income') {
     const incomeMethod: IncomePaymentMethod =
-      method === 'Salary' || method === 'Voucher Income' ? method : 'Transfer'
+      method === 'Salary' || method === 'Voucher' ? method : 'Transfer'
     const incomeAccount = accountForPaymentMethod(incomeMethod)
     const result = buildIncome({
       id: crypto.randomUUID(),
@@ -348,17 +353,22 @@ function toggleSelectAll() {
   selectedMovementIds = new Set(filtered.map((movement) => movement.id))
 }
 
-function expandDeleteIds(seedIds: Iterable<string>): Set<string> {
-  const ids = new Set(seedIds)
-  for (const id of [...ids]) {
-    const target = financeState.movements.find((movement) => movement.id === id)
-    if (target?.kind !== 'purchase') continue
-    for (const movement of purchaseGroup(target, financeState.movements)) ids.add(movement.id)
+function commitDeletion(seedIds: Iterable<string>, message: string): boolean {
+  const plan = deletionPlan(financeState.movements, seedIds)
+  if (plan.blocked) {
+    toast(
+      'This transaction shares a settlement with other debts. Undo that settlement first.',
+      'error',
+    )
+    return false
   }
-  for (const movement of financeState.movements) {
-    if (movement.links?.some((linkedId) => ids.has(linkedId))) ids.add(movement.id)
-  }
-  return ids
+  const auditId = finance.dispatchUndoable({ type: 'DELETE_MOVEMENTS', payload: [...plan.ids] })
+  toastUndo(
+    plan.ids.size > 1 ? `${message} and linked activity deleted` : 'Transaction deleted',
+    auditId,
+    'info',
+  )
+  return true
 }
 
 function withCategory(movement: Movement, category: string): Movement {
@@ -512,29 +522,17 @@ function bulkReimburse() {
 }
 
 function bulkDelete() {
-  const ids = expandDeleteIds(selectedMovementIds)
-  const auditId = finance.dispatchUndoable({ type: 'DELETE_MOVEMENTS', payload: [...ids] })
+  if (!commitDeletion(selectedMovementIds, 'Selected entries')) return
   bulkActionsOpen = false
   clearSelection()
   detailOpen = false
-  toastUndo(
-    ids.size > 1 ? 'Selected entries and linked activity deleted' : 'Transaction deleted',
-    auditId,
-    'info',
-  )
 }
 
 function handleDelete(id: string) {
   const target = financeState.movements.find((movement) => movement.id === id)
   if (!target) return
 
-  const ids = expandDeleteIds([id])
-  const auditId = finance.dispatchUndoable({ type: 'DELETE_MOVEMENTS', payload: [...ids] })
-  toastUndo(
-    ids.size > 1 ? 'Purchase and linked activity deleted' : 'Transaction deleted',
-    auditId,
-    'info',
-  )
+  if (!commitDeletion([id], 'Purchase')) return
   detailOpen = false
 }
 </script>

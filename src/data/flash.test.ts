@@ -21,7 +21,7 @@ describe('importFlash', () => {
       description: 'CAFETERIA FRIDDA JABOAT JABOATAO DOS BRA',
     })
     expect(fundingAccountOf(movements[0])).toBe('voucher')
-    expect(paymentMethodOf(movements[0])).toBe('Voucher Debit')
+    expect(paymentMethodOf(movements[0])).toBe('Voucher')
     expect(movementTotal(movements[0])).toBe(106.59)
 
     expect(movements[1].kind).toBe('income')
@@ -29,7 +29,7 @@ describe('importFlash', () => {
     expect(movements[1].description).toBe('Depósito transferido')
     expect(incomeAmount(movements[1])).toBe(924)
     expect(fundingAccountOf(movements[1])).toBe('voucher')
-    expect(paymentMethodOf(movements[1])).toBe('Voucher Income')
+    expect(paymentMethodOf(movements[1])).toBe('Voucher')
 
     expect(movementTotal(movements[2])).toBe(1003.65)
     expect(skipped.map((entry) => entry.reason)).toEqual(['invalid amount: "-R$ 0,00"'])

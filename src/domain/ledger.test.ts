@@ -13,6 +13,7 @@ import {
   buildTransfer,
   categoryTotals,
   currentYM,
+  deletionPlan,
   expensesByAccount,
   expensesByPaymentMethod,
   futureCommitments,
@@ -24,6 +25,7 @@ import {
   linkedPurchase,
   linkedRefunds,
   type Movement,
+  movementMonth,
   movementTotal,
   outstanding,
   outstandingMovements,
@@ -31,6 +33,7 @@ import {
   paymentMethodOf,
   reimbursementSummary,
   reimbursementSummaryMap,
+  settledDebtTotals,
   spendingPace,
   voucherBalance,
   yearSummary,
@@ -106,7 +109,7 @@ describe('buildPurchase', () => {
     expect(movements.map((movement) => movementTotal(movement))).toEqual([33.34, 33.33, 33.33])
     expect(movements[1].links).toEqual(['p1'])
     expect(movements.every(isBalanced)).toBe(true)
-    expect(paceByMonth(movements, '2026-02')).toBe(33.33)
+    expect(paceByMonth(movements, '2026-02')).toBe(33.34)
     expect(movements.map((movement) => movement.description)).toEqual(['TV', 'TV', 'TV'])
     expect(installmentInfo(movements[0], movements)).toEqual({
       index: 0,
@@ -572,7 +575,7 @@ describe('selectors', () => {
     expect(expensesByAccount(movements, '2026-11')).toEqual({ card: 30, voucher: 40 })
     expect(expensesByPaymentMethod(movements, '2026-11')).toEqual({
       Credit: 30,
-      'Voucher Debit': 40,
+      Voucher: 40,
     })
     expect(availableMonths(movements)).toEqual(['2026-11'])
     expect(yearSummary(movements, 2026).totalExpenses).toBe(70)
@@ -779,6 +782,42 @@ describe('selectors', () => {
     ])
   })
 
+  test('keeps a shared settlement on the same debts when a purchase date moves', () => {
+    const first = purchase({
+      id: 'p1',
+      date: '2026-11-01',
+      description: 'First',
+      shares: [{ counterparty: 'Ana', amount: 50 }],
+    })
+    const second = purchase({
+      id: 'p2',
+      date: '2026-11-02',
+      description: 'Second',
+      shares: [{ counterparty: 'Ana', amount: 50 }],
+    })
+    const settlement = must(
+      buildSettlement(
+        {
+          id: 's1',
+          date: '2026-11-03',
+          description: 'Ana paid both',
+          direction: 'receivable',
+          counterparty: 'Ana',
+          cash: 120,
+          cleared: 100,
+          account: 'checking',
+          links: ['p1', 'p2'],
+        },
+        [first, second],
+      ),
+    )
+    const moved = { ...first, date: '2026-11-25' }
+
+    const rows = outstandingMovements([moved, second, settlement], 'receivable')
+    expect(rows.find((row) => row.movementId === 'p1')?.settlements[0].overpaid).toBe(0)
+    expect(rows.find((row) => row.movementId === 'p2')?.settlements[0].overpaid).toBe(20)
+  })
+
   test('attributes cash above the debt to overpaid', () => {
     const dinner = purchase({
       id: 'p1',
@@ -802,6 +841,175 @@ describe('selectors', () => {
 
     expect(outstandingMovements([dinner, settlement], 'receivable')[0].settlements).toEqual([
       { date: '2026-11-10', paid: 50, forgiven: 0, overpaid: 10 },
+    ])
+  })
+})
+
+describe('debt maintenance', () => {
+  test('summarizes settled amounts for the edited purchase', () => {
+    const dinner = purchase({
+      id: 'p1',
+      shares: [{ counterparty: 'Ana', amount: 50 }],
+    })
+    const settlement = must(
+      buildSettlement(
+        {
+          id: 's1',
+          date: '2026-11-10',
+          description: 'Ana paid part',
+          direction: 'receivable',
+          counterparty: 'Ana',
+          cash: 40,
+          cleared: 50,
+          account: 'checking',
+          links: ['p1'],
+        },
+        [dinner],
+      ),
+    )
+
+    expect(settledDebtTotals([dinner, settlement], ['p1']).receivable.get('Ana')).toBe(50)
+  })
+
+  test('blocks deleting a purchase when its settlement also covers another debt', () => {
+    const first = purchase({
+      id: 'p1',
+      date: '2026-11-01',
+      description: 'First',
+      shares: [{ counterparty: 'Ana', amount: 50 }],
+    })
+    const second = purchase({
+      id: 'p2',
+      date: '2026-11-02',
+      description: 'Second',
+      shares: [{ counterparty: 'Ana', amount: 50 }],
+    })
+    const settlement = must(
+      buildSettlement(
+        {
+          id: 's1',
+          date: '2026-11-03',
+          description: 'Ana paid both',
+          direction: 'receivable',
+          counterparty: 'Ana',
+          cash: 100,
+          cleared: 100,
+          account: 'checking',
+          links: ['p1', 'p2'],
+        },
+        [first, second],
+      ),
+    )
+
+    const one = deletionPlan([first, second, settlement], ['p1'])
+    expect(one.blocked).toBe(true)
+    expect(one.ids.has('p1')).toBe(true)
+    expect(one.ids.has('s1')).toBe(false)
+
+    const both = deletionPlan([first, second, settlement], ['p1', 'p2'])
+    expect(both.blocked).toBe(false)
+    expect(both.ids.has('s1')).toBe(true)
+  })
+
+  test('cascades deletion through refunds and exclusive settlements', () => {
+    const dinner = purchase({
+      id: 'p1',
+      shares: [{ counterparty: 'Ana', amount: 50 }],
+    })
+    const refund = must(
+      buildRefund({
+        id: 'r1',
+        date: '2026-11-05',
+        description: 'Refund',
+        amount: 20,
+        account: 'card',
+        purchase: dinner,
+      }),
+    )
+    const settlement = must(
+      buildSettlement(
+        {
+          id: 's1',
+          date: '2026-11-10',
+          description: 'Ana paid',
+          direction: 'receivable',
+          counterparty: 'Ana',
+          cash: 50,
+          cleared: 50,
+          account: 'checking',
+          links: ['p1'],
+        },
+        [dinner],
+      ),
+    )
+
+    const plan = deletionPlan([dinner, refund, settlement], ['p1'])
+    expect(plan.blocked).toBe(false)
+    expect(plan.ids).toEqual(new Set(['p1', 'r1', 's1']))
+  })
+})
+
+describe('movementMonth', () => {
+  test('bills card movements on the last day of the month into the next fatura', () => {
+    const card = purchase({ date: '2026-08-31' })
+    const cardMidMonth = purchase({ date: '2026-08-30' })
+    const shortMonth = purchase({ date: '2026-06-30' })
+    const checking = purchase({ date: '2026-06-30', account: 'checking' })
+
+    expect(movementMonth(card)).toBe('2026-09')
+    expect(movementMonth(cardMidMonth)).toBe('2026-08')
+    expect(movementMonth(shortMonth)).toBe('2026-07')
+    expect(movementMonth(checking)).toBe('2026-06')
+  })
+
+  test('uses a configured card cycle day', () => {
+    const before = purchase({ date: '2026-08-15' })
+    const onCycle = purchase({ date: '2026-08-16' })
+
+    expect(movementMonth(before, 16)).toBe('2026-08')
+    expect(movementMonth(onCycle, 16)).toBe('2026-09')
+  })
+
+  test('honors an explicit month override', () => {
+    const overridden = purchase({ date: '2026-08-15', month: '2026-12' })
+    const salary = must(
+      buildIncome({
+        id: 'i1',
+        date: '2026-08-05',
+        description: 'Salary',
+        amount: 1000,
+        account: 'checking',
+        method: 'Salary',
+        month: '2026-09',
+      }),
+    )
+
+    expect(movementMonth(overridden)).toBe('2026-12')
+    expect(movementMonth(salary)).toBe('2026-09')
+  })
+
+  test('dates card installments on each month end', () => {
+    const installments = must(
+      buildPurchase({
+        id: 'p1',
+        date: '2026-01-15',
+        description: 'TV',
+        amount: 300,
+        category: 'Electronics',
+        account: 'card',
+        installments: 3,
+      }),
+    )
+
+    expect(installments.map((movement) => movement.date)).toEqual([
+      '2026-01-15',
+      '2026-01-31',
+      '2026-02-28',
+    ])
+    expect(installments.map((movement) => movementMonth(movement))).toEqual([
+      '2026-01',
+      '2026-02',
+      '2026-03',
     ])
   })
 })

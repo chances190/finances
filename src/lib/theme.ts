@@ -21,6 +21,5 @@ export const PAYMENT_COLORS = {
   '--pay-cash': { light: '#3f6c68', dark: '#8bc9c0' },
   '--pay-salary': { light: '#4f6b45', dark: '#a9cc9b' },
   '--pay-transfer': { light: '#2c7b53', dark: '#86cfa3' },
-  '--pay-voucher-income': { light: '#8a5a3c', dark: '#e3b294' },
   '--pay-other': { light: '#5d6a66', dark: '#a7b4af' },
 } as const

@@ -74,11 +74,10 @@ const SERIES_DARK: typeof CHART_COLORS = {
 const PAYMENT_METHOD_VARS: Record<DisplayPaymentMethod, string> = {
   'Debit/PIX': '--pay-debit',
   Credit: '--pay-credit',
-  'Voucher Debit': '--pay-voucher',
+  Voucher: '--pay-voucher',
   Cash: '--pay-cash',
   Salary: '--pay-salary',
   Transfer: '--pay-transfer',
-  'Voucher Income': '--pay-voucher-income',
   'Someone else': '--pay-other',
 }
 

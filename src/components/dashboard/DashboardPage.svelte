@@ -33,6 +33,7 @@ import { formatCurrency } from '@/lib/currency'
 import { formatMonthLabel } from '@/lib/dates'
 import { navigate, replaceQuery, router } from '@/lib/router.svelte'
 import { finance } from '@/lib/stores/finance.svelte'
+import { ledgerSettings } from '@/lib/stores/ledger-settings.svelte'
 import BudgetActualList from './BudgetActualList.svelte'
 import CashflowBar from './CashflowBar.svelte'
 import ChartLegend from './ChartLegend.svelte'
@@ -54,10 +55,11 @@ const PACE_STATUS: Record<PaceStatus, { label: string; color: string }> = {
 }
 
 const financeState = $derived(finance.state)
+const cardCycleDay = $derived(ledgerSettings.cardCycleDay)
 const isDesktop = new MediaQuery(DESKTOP_QUERY)
 const palette = $derived(chartPalette())
 
-const months = $derived(availableMonths(financeState.movements))
+const months = $derived(availableMonths(financeState.movements, cardCycleDay))
 const monthOptions = $derived(months.length > 0 ? months : [currentYM()])
 const nowYM = currentYM()
 const defaultMonth = $derived(months.includes(nowYM) ? nowYM : monthOptions[0])
@@ -102,10 +104,12 @@ const budget = $derived(
 )
 
 const monthData = $derived.by(() => {
-  const income = incomeByMonth(financeState.movements, selectedMonth)
-  const expenses = paceByMonth(financeState.movements, selectedMonth)
-  const voucherIncome = incomeByAccount(financeState.movements, selectedMonth).voucher ?? 0
-  const voucherSpent = expensesByAccount(financeState.movements, selectedMonth).voucher ?? 0
+  const income = incomeByMonth(financeState.movements, selectedMonth, cardCycleDay)
+  const expenses = paceByMonth(financeState.movements, selectedMonth, cardCycleDay)
+  const voucherIncome =
+    incomeByAccount(financeState.movements, selectedMonth, cardCycleDay).voucher ?? 0
+  const voucherSpent =
+    expensesByAccount(financeState.movements, selectedMonth, cardCycleDay).voucher ?? 0
   return {
     income,
     expenses,
@@ -114,10 +118,10 @@ const monthData = $derived.by(() => {
   }
 })
 
-const budgetVsActualData = $derived(budgetVsActual(financeState.movements, budget))
+const budgetVsActualData = $derived(budgetVsActual(financeState.movements, budget, cardCycleDay))
 
 const paymentMethodData = $derived.by(() => {
-  const grouped = expensesByPaymentMethod(financeState.movements, selectedMonth)
+  const grouped = expensesByPaymentMethod(financeState.movements, selectedMonth, cardCycleDay)
   return Object.entries(grouped)
     .filter(([, value]) => value > 0)
     .map(([method, value]) => ({
@@ -139,7 +143,7 @@ const currentDay = $derived(
       : 0,
 )
 
-const pace = $derived(spendingPace(financeState.movements, budget, currentDay))
+const pace = $derived(spendingPace(financeState.movements, budget, currentDay, cardCycleDay))
 const dailyQuota = $derived(monthDays > 0 ? pace.limit / monthDays : 0)
 const dailyAvg = $derived(currentDay > 0 ? pace.spentSoFar / currentDay : 0)
 

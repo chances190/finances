@@ -19,6 +19,7 @@ import { findCategory } from '@/domain/categories'
 import { addCurrency, formatCurrency } from '@/lib/currency'
 import { navigate } from '@/lib/router.svelte'
 import { finance } from '@/lib/stores/finance.svelte'
+import { ledgerSettings } from '@/lib/stores/ledger-settings.svelte'
 import BudgetActualList from './BudgetActualList.svelte'
 import ChartLegend from './ChartLegend.svelte'
 import ChartView from './ChartView.svelte'
@@ -37,9 +38,10 @@ interface Props {
 let { year }: Props = $props()
 
 const financeState = $derived(finance.state)
+const cardCycleDay = $derived(ledgerSettings.cardCycleDay)
 const palette = $derived(chartPalette())
 
-const yearData = $derived(yearSummary(financeState.movements, Number(year)))
+const yearData = $derived(yearSummary(financeState.movements, Number(year), cardCycleDay))
 
 const timeSeriesMonths = $derived.by(() => {
   const yearNumber = Number(year)
@@ -51,14 +53,14 @@ const timeSeriesMonths = $derived.by(() => {
 })
 
 const timeSeriesData = $derived(
-  categoryTimeSeries(financeState.movements, timeSeriesMonths) as {
+  categoryTimeSeries(financeState.movements, timeSeriesMonths, cardCycleDay) as {
     month: string
     [category: string]: number | string
   }[],
 )
 
 const isCurrentYear = $derived(Number(year) === new Date().getFullYear())
-const commitmentsData = $derived(futureCommitments(financeState.movements, 12))
+const commitmentsData = $derived(futureCommitments(financeState.movements, 12, cardCycleDay))
 
 const commitmentsMax = $derived.by(() => {
   const sorted = [...financeState.budgets].sort((a, b) =>
@@ -74,7 +76,7 @@ const commitmentsMax = $derived.by(() => {
 })
 
 const yearlyBudgetVsActual = $derived(
-  budgetVsActualYear(financeState.movements, financeState.budgets, Number(year)),
+  budgetVsActualYear(financeState.movements, financeState.budgets, Number(year), cardCycleDay),
 )
 
 const topCategorySeries = $derived.by(() => {

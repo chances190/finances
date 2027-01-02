@@ -22,7 +22,8 @@ import {
 } from '@/domain/ledger'
 import type { LedgerIndex } from '@/domain/ledger-indexes'
 import { formatCurrency } from '@/lib/currency'
-import { formatFullDate } from '@/lib/dates'
+import { formatFullDate, formatMonthLabel } from '@/lib/dates'
+import { ledgerSettings } from '@/lib/stores/ledger-settings.svelte'
 
 interface Props {
   movement: Movement
@@ -66,7 +67,9 @@ const hasDebt = $derived(
 const amount = $derived(
   movement.kind === 'purchase' ? grossPurchaseAmount(movement) : amountOf(movement),
 )
-const isFuture = $derived(monthRelation(movementMonth(movement)) === 'future')
+const isFuture = $derived(
+  monthRelation(movementMonth(movement, ledgerSettings.cardCycleDay)) === 'future',
+)
 </script>
 
 <div class={isFuture ? 'opacity-70' : undefined}>
@@ -91,6 +94,14 @@ const isFuture = $derived(monthRelation(movementMonth(movement)) === 'future')
 
   <div class="tx-entry-kv">
     <div><span>Date</span><strong>{formatFullDate(movement.date)}</strong></div>
+    <div>
+      <span>Counts in</span>
+      <strong>
+        {formatMonthLabel(movementMonth(movement, ledgerSettings.cardCycleDay))}{movement.month
+          ? '(manual)'
+          : ''}
+      </strong>
+    </div>
     <div><span>Payment</span><strong>{paymentLabelOf(movement)}</strong></div>
     <div><span>Category</span><strong>{category ?? '—'}</strong></div>
     {#if installment}

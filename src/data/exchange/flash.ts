@@ -86,7 +86,7 @@ export function importFlash(content: string, existing: Movement[]): ImportFileRe
         description: description || 'Imported income',
         amount: magnitude,
         account: 'voucher',
-        method: 'Voucher Income',
+        method: 'Voucher',
         category: 'Income',
         importId,
       })

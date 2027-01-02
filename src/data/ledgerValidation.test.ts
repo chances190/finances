@@ -36,6 +36,28 @@ describe('validateMovement', () => {
     expect(result.ok).toBe(false)
   })
 
+  test('preserves a valid month override and normalizes legacy voucher income', () => {
+    const withMonth = validateMovement(purchase({ month: '2026-12' }))
+    expect(withMonth.ok && withMonth.movement.month).toBe('2026-12')
+
+    const legacyIncome = validateMovement({
+      id: 'i1',
+      date: '2026-11-01',
+      kind: 'income',
+      description: 'Voucher',
+      method: 'Voucher Income',
+      postings: [
+        { account: 'voucher', amount: 100 },
+        { account: 'income', amount: -100, category: 'Income' },
+      ],
+    })
+    expect(legacyIncome.ok && legacyIncome.movement.method).toBe('Voucher')
+  })
+
+  test('rejects an invalid month override', () => {
+    expect(validateMovement({ ...purchase(), month: '2026-13' }).ok).toBe(false)
+  })
+
   test('rejects unknown accounts and zero postings', () => {
     expect(
       validateMovement({

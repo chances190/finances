@@ -157,19 +157,15 @@ describe('§2.4 payment method', () => {
     expect(result.description).toBe('Almoço')
   })
 
-  test('voucher resolves by direction', () => {
-    const income = parse('23,50 Almoço @Voucher')
-    expect(income.paymentMethod).toBe('Voucher Income')
-    expect(income.kind).toBe('income')
-
-    const expense = parse('23,50 Almoço @Voucher Debit')
-    expect(expense.paymentMethod).toBe('Voucher Debit')
+  test('voucher resolves to the shared method', () => {
+    const expense = parse('23,50 Almoço @Voucher')
+    expect(expense.paymentMethod).toBe('Voucher')
     expect(expense.kind).toBe('expense')
   })
 
   test('multi-word payment method is a single span', () => {
-    const result = parse('23,50 Almoço @Voucher Debit')
-    expect(result.paymentMethod).toBe('Voucher Debit')
+    const result = parse('23,50 Almoço @Credit card')
+    expect(result.paymentMethod).toBe('Credit')
     expect(result.description).toBe('Almoço')
   })
 

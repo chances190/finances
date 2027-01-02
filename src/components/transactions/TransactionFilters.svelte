@@ -41,49 +41,71 @@ let {
   updateParam,
   wide = false,
 }: Props = $props()
+
+const typeOptions = $derived([
+  { value: 'Expense', label: 'Expense' },
+  { value: 'Income', label: 'Income' },
+  ...(showOtherType ? [{ value: 'Other', label: 'Transfers & payments' }] : []),
+])
+const monthOptions = $derived(months.map((month) => ({ value: month, label: month })))
 </script>
 
-<Select type="single" value={filterType} onValueChange={(value) => updateParam('type', value)}>
-  <SelectTrigger
-    class={wide ? 'h-10 w-full text-[13px] sm:h-9' : 'h-9 w-24 text-xs'}
-    aria-label="Filter by type"
-  >
-    {filterType === 'all' ? 'All types' : filterType}
-  </SelectTrigger>
-  <SelectContent>
-    <SelectItem value="all">All types</SelectItem>
-    <SelectItem value="Expense">Expense</SelectItem>
-    <SelectItem value="Income">Income</SelectItem>
-    {#if showOtherType}
-      <SelectItem value="Other">Transfers & payments</SelectItem>
-    {/if}
-  </SelectContent>
-</Select>
+{#if wide}
+  <FilterGroup
+    idPrefix="type-filter"
+    label="Type"
+    options={typeOptions}
+    selected={filterType === 'all' ? [] : [filterType]}
+    count={filterType === 'all' ? 0 : 1}
+    onToggle={(value, on) => updateParam('type', on ? value : null)}
+    {wide}
+  />
+  <FilterGroup
+    idPrefix="month-filter"
+    label="Month"
+    options={monthOptions}
+    selected={filterMonth === 'all' ? [] : [filterMonth]}
+    count={filterMonth === 'all' ? 0 : 1}
+    onToggle={(value, on) => updateParam('month', on ? value : null)}
+    {wide}
+  />
+{:else}
+  <Select type="single" value={filterType} onValueChange={(value) => updateParam('type', value)}>
+    <SelectTrigger class="h-9 w-24 text-xs" aria-label="Filter by type">
+      {filterType === 'all' ? 'All types' : filterType}
+    </SelectTrigger>
+    <SelectContent>
+      <SelectItem value="all">All types</SelectItem>
+      <SelectItem value="Expense">Expense</SelectItem>
+      <SelectItem value="Income">Income</SelectItem>
+      {#if showOtherType}
+        <SelectItem value="Other">Transfers & payments</SelectItem>
+      {/if}
+    </SelectContent>
+  </Select>
 
-<Select type="single" value={filterMonth} onValueChange={(value) => updateParam('month', value)}>
-  <SelectTrigger
-    class={wide ? 'h-10 w-full text-[13px] sm:h-9' : 'h-9 w-28 text-xs'}
-    aria-label="Filter by month"
-  >
-    {filterMonth === 'all' ? 'All months' : filterMonth}
-  </SelectTrigger>
-  <SelectContent>
-    <SelectItem value="all">All months</SelectItem>
-    {#each months as month (month)}
-      {@const relation = monthRelation(month)}
-      <SelectItem
-        value={month}
-        class={relation === 'future'
-          ? 'text-muted-foreground/60'
-          : relation === 'current'
-            ? 'text-primary font-medium'
-            : ''}
-      >
-        {month}
-      </SelectItem>
-    {/each}
-  </SelectContent>
-</Select>
+  <Select type="single" value={filterMonth} onValueChange={(value) => updateParam('month', value)}>
+    <SelectTrigger class="h-9 w-28 text-xs" aria-label="Filter by month">
+      {filterMonth === 'all' ? 'All months' : filterMonth}
+    </SelectTrigger>
+    <SelectContent>
+      <SelectItem value="all">All months</SelectItem>
+      {#each months as month (month)}
+        {@const relation = monthRelation(month)}
+        <SelectItem
+          value={month}
+          class={relation === 'future'
+            ? 'text-muted-foreground/60'
+            : relation === 'current'
+              ? 'text-primary font-medium'
+              : ''}
+        >
+          {month}
+        </SelectItem>
+      {/each}
+    </SelectContent>
+  </Select>
+{/if}
 
 <FilterGroup
   idPrefix="payment-filter"

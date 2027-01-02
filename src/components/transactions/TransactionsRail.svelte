@@ -12,6 +12,7 @@ import type { Movement } from '@/domain/ledger'
 import type { LedgerIndex } from '@/domain/ledger-indexes'
 import { formatCurrency } from '@/lib/currency'
 import { formatMonthName } from '@/lib/dates'
+import { ledgerSettings } from '@/lib/stores/ledger-settings.svelte'
 import MovementDetail from './MovementDetail.svelte'
 
 interface Props {
@@ -40,10 +41,11 @@ let {
   onOpenDebt,
 }: Props = $props()
 
+const cardCycleDay = $derived(ledgerSettings.cardCycleDay)
 const monthName = $derived(formatMonthName(month))
 const budget = $derived(budgets.find((candidate) => candidate.referenceMonth === month))
-const income = $derived(incomeByMonth(movements, month))
-const spent = $derived(paceByMonth(movements, month))
+const income = $derived(incomeByMonth(movements, month, cardCycleDay))
+const spent = $derived(paceByMonth(movements, month, cardCycleDay))
 const net = $derived(income - spent)
 const netTone = $derived(net > 0.004 ? 'is-positive' : net < -0.004 ? 'is-negative' : '')
 const netSign = $derived(net > 0.004 ? '+' : net < -0.004 ? '−' : '')
@@ -53,7 +55,7 @@ const todayMonth = currentYM(today)
 const currentDay = $derived(
   month < todayMonth ? monthDays : month === todayMonth ? Math.min(today.getDate(), monthDays) : 0,
 )
-const pace = $derived(spendingPace(movements, budget, currentDay))
+const pace = $derived(spendingPace(movements, budget, currentDay, cardCycleDay))
 const used = $derived(pace.limit > 0 ? Math.min(100, (pace.spentSoFar / pace.limit) * 100) : 0)
 const meterScale = $derived(Math.max(pace.limit, pace.spentSoFar, 1))
 const budgetPct = $derived((pace.limit / meterScale) * 100)

@@ -125,8 +125,8 @@ describe('CSV round-trip', () => {
     expect(movements).toHaveLength(3)
     expect(movements.map((movement) => movement.date)).toEqual([
       '2026-07-01',
-      '2026-08-01',
-      '2026-09-01',
+      '2026-07-31',
+      '2026-08-31',
     ])
     expect(movements.map(movementTotal)).toEqual([400, 400, 400])
     expect(movements[1].links).toEqual([movements[0].id])
@@ -138,6 +138,7 @@ describe('CSV round-trip', () => {
       buildPurchase({
         id: 'p1',
         date: '2026-07-10',
+        month: '2026-08',
         description: 'Dinner',
         amount: 100,
         category: 'Food',
@@ -225,6 +226,7 @@ describe('CSV round-trip', () => {
       expect(copy).toMatchObject({ date: movement.date, kind: movement.kind })
       expect(copy?.postings).toEqual(movement.postings)
       expect(copy?.method).toBe(movement.method)
+      expect(copy?.month).toBe(movement.month)
       expect(movementTotal(copy as NonNullable<typeof copy>)).toBe(movementTotal(movement))
     }
     const dinner = byDescription.get('Dinner')

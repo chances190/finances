@@ -1,12 +1,47 @@
 import {
   fundingAccountOf,
   grossPurchaseAmount,
+  incomeAmount,
   type Movement,
   refundAmount,
   refundableAmount,
 } from '../../domain/ledger'
 
 const EPSILON = 0.004
+
+const DESCRIPTION_STOP_WORDS = new Set([
+  'estorno',
+  'refund',
+  'reembolso',
+  'reembolsada',
+  'reembolsado',
+  'compra',
+  'pagamento',
+  'recebido',
+  'recebida',
+  'enviada',
+  'transferencia',
+  'pix',
+  'the',
+  'and',
+  'for',
+  'from',
+  'via',
+  'open',
+  'banking',
+  'conta',
+  'agencia',
+  'banco',
+  'ltda',
+  'dos',
+  'das',
+  'uma',
+  'com',
+  'para',
+  'por',
+  'pelo',
+  'pela',
+])
 
 export type MatchAction = 'link' | 'overwrite' | 'keep'
 
@@ -23,16 +58,86 @@ export interface ImportCommit {
   unresolved: number
 }
 
-function matchKey(movement: Movement): string {
-  const account = fundingAccountOf(movement) ?? ''
-  return `${account}|${movement.date}|${grossPurchaseAmount(movement).toFixed(2)}`
+function cents(value: number): number {
+  return Math.round(value * 100)
+}
+
+function dayNumber(date: string): number {
+  const [year, month, day] = date.split('-').map(Number)
+  return Math.round(Date.UTC(year, month - 1, day) / 86400000)
+}
+
+function daysApart(left: string, right: string): number {
+  return Math.abs(dayNumber(left) - dayNumber(right))
+}
+
+function descriptionTokens(text: string): string[] {
+  return text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((token) => token.length >= 3 && !DESCRIPTION_STOP_WORDS.has(token))
 }
 
 function descriptionsMatch(left: string, right: string): boolean {
-  const a = left.trim().toLowerCase()
-  const b = right.trim().toLowerCase()
-  if (!a || !b) return false
-  return a === b || a.includes(b) || b.includes(a)
+  const a = descriptionTokens(left)
+  const b = descriptionTokens(right)
+  if (a.length === 0 || b.length === 0) return false
+  if (a.some((token) => b.includes(token))) return true
+  return a.some((leftToken) =>
+    b.some(
+      (rightToken) =>
+        leftToken.length >= 5 &&
+        rightToken.length >= 5 &&
+        (leftToken.includes(rightToken) || rightToken.includes(leftToken)),
+    ),
+  )
+}
+
+function preferAccount(matches: Movement[], incoming: Movement): Movement[] {
+  const account = fundingAccountOf(incoming)
+  if (!account) return matches
+  const sameAccount = matches.filter((candidate) => fundingAccountOf(candidate) === account)
+  return sameAccount.length > 0 ? sameAccount : matches
+}
+
+function preferDescription(matches: Movement[], description: string): Movement[] {
+  if (matches.length <= 1) return matches
+  const similar = matches.filter((candidate) =>
+    descriptionsMatch(candidate.description, description),
+  )
+  return similar.length > 0 ? similar : matches
+}
+
+function planFromCandidates(movement: Movement, candidates: Movement[]): ImportPlan {
+  if (candidates.length === 0) {
+    return { movement, candidates, action: 'keep', targetId: null }
+  }
+  if (candidates.length === 1) {
+    return { movement, candidates, action: 'link', targetId: candidates[0].id }
+  }
+  return { movement, candidates, action: 'keep', targetId: null }
+}
+
+function purchaseCandidates(incoming: Movement, existing: Movement[]): Movement[] {
+  const amount = cents(grossPurchaseAmount(incoming))
+  const tolerance = fundingAccountOf(incoming) === 'card' ? 2 : 0
+  const matches = existing.filter(
+    (candidate) =>
+      cents(grossPurchaseAmount(candidate)) === amount &&
+      daysApart(candidate.date, incoming.date) <= tolerance,
+  )
+  return preferDescription(preferAccount(matches, incoming), incoming.description)
+}
+
+function incomeCandidates(incoming: Movement, existing: Movement[]): Movement[] {
+  const amount = cents(incomeAmount(incoming))
+  const matches = existing.filter(
+    (candidate) =>
+      cents(incomeAmount(candidate)) === amount && daysApart(candidate.date, incoming.date) <= 1,
+  )
+  return preferDescription(preferAccount(matches, incoming), incoming.description)
 }
 
 function refundCandidates(
@@ -40,12 +145,10 @@ function refundCandidates(
   purchases: Movement[],
   existing: Movement[],
 ): Movement[] {
-  const account = fundingAccountOf(refund)
   const amount = refundAmount(refund)
-  return purchases.filter((purchase) => {
+  const eligible = purchases.filter((purchase) => {
     if (purchase.kind !== 'purchase') return false
     if (purchase.date > refund.date) return false
-    if (fundingAccountOf(purchase) !== account) return false
     const available = refundableAmount(purchase, existing)
     if (available + EPSILON < amount) return false
     return (
@@ -53,48 +156,38 @@ function refundCandidates(
       descriptionsMatch(purchase.description, refund.description)
     )
   })
+  return preferDescription(preferAccount(eligible, refund), refund.description)
 }
 
 export function planImport(incoming: Movement[], existing: Movement[]): ImportPlan[] {
-  const byKey = new Map<string, Movement[]>()
-  const purchases: Movement[] = []
-  for (const movement of existing) {
-    if (movement.kind !== 'purchase') continue
-    purchases.push(movement)
-    const key = matchKey(movement)
-    const list = byKey.get(key)
-    if (list) list.push(movement)
-    else byKey.set(key, [movement])
-  }
-
+  const existingPurchases = existing.filter((movement) => movement.kind === 'purchase')
+  const existingIncomes = existing.filter((movement) => movement.kind === 'income')
   const purchasePlans = new Map<number, ImportPlan>()
+  const incomePlans = new Map<number, ImportPlan>()
   const keptPurchases: Movement[] = []
+  const claimed = new Set<string>()
+
   for (let index = 0; index < incoming.length; index++) {
     const movement = incoming[index]
-    if (movement.kind !== 'purchase') continue
-    const candidates = byKey.get(matchKey(movement)) ?? []
-    if (candidates.length === 0) {
-      purchasePlans.set(index, { movement, candidates, action: 'keep', targetId: null })
-      const key = matchKey(movement)
-      const list = byKey.get(key)
-      if (list) list.push(movement)
-      else byKey.set(key, [movement])
-      keptPurchases.push(movement)
-      continue
+    if (movement.kind === 'purchase') {
+      const candidates = purchaseCandidates(movement, existingPurchases).filter(
+        (candidate) => !claimed.has(candidate.id),
+      )
+      const plan = planFromCandidates(movement, candidates)
+      purchasePlans.set(index, plan)
+      if (plan.action === 'link' && plan.targetId) claimed.add(plan.targetId)
+      if (plan.action === 'keep') keptPurchases.push(movement)
+    } else if (movement.kind === 'income') {
+      const candidates = incomeCandidates(movement, existingIncomes).filter(
+        (candidate) => !claimed.has(candidate.id),
+      )
+      const plan = planFromCandidates(movement, candidates)
+      incomePlans.set(index, plan)
+      if (plan.action === 'link' && plan.targetId) claimed.add(plan.targetId)
     }
-    if (candidates.length === 1) {
-      purchasePlans.set(index, {
-        movement,
-        candidates,
-        action: 'link',
-        targetId: candidates[0].id,
-      })
-      continue
-    }
-    purchasePlans.set(index, { movement, candidates, action: 'keep', targetId: null })
   }
 
-  const refundPool = [...purchases, ...keptPurchases]
+  const refundPool = [...existingPurchases, ...keptPurchases]
   const plans: ImportPlan[] = []
   for (let index = 0; index < incoming.length; index++) {
     const movement = incoming[index]
@@ -102,15 +195,12 @@ export function planImport(incoming: Movement[], existing: Movement[]): ImportPl
       plans.push(purchasePlans.get(index) as ImportPlan)
       continue
     }
+    if (movement.kind === 'income') {
+      plans.push(incomePlans.get(index) as ImportPlan)
+      continue
+    }
     if (movement.kind === 'refund') {
-      const candidates = refundCandidates(movement, refundPool, existing)
-      if (candidates.length === 0) {
-        plans.push({ movement, candidates, action: 'keep', targetId: null })
-      } else if (candidates.length === 1) {
-        plans.push({ movement, candidates, action: 'link', targetId: candidates[0].id })
-      } else {
-        plans.push({ movement, candidates, action: 'keep', targetId: null })
-      }
+      plans.push(planFromCandidates(movement, refundCandidates(movement, refundPool, existing)))
       continue
     }
     plans.push({ movement, candidates: [], action: 'keep', targetId: null })

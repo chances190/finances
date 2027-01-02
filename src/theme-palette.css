@@ -6,7 +6,6 @@
   --pay-cash: #3f6c68;
   --pay-salary: #4f6b45;
   --pay-transfer: #2c7b53;
-  --pay-voucher-income: #8a5a3c;
   --pay-other: #5d6a66;
 }
 :root.dark {
@@ -16,7 +15,6 @@
   --pay-cash: #8bc9c0;
   --pay-salary: #a9cc9b;
   --pay-transfer: #86cfa3;
-  --pay-voucher-income: #e3b294;
   --pay-other: #a7b4af;
 }
 :root,

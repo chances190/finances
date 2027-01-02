@@ -22,19 +22,27 @@ export type FundingAccount = (typeof FUNDING_ACCOUNTS)[number]
 export const CASH_ACCOUNTS = ['checking', 'voucher', 'cash'] as const
 export type CashAccount = (typeof CASH_ACCOUNTS)[number]
 
-export const EXPENSE_PAYMENT_METHODS = ['Debit/PIX', 'Credit', 'Voucher Debit', 'Cash'] as const
-export const INCOME_PAYMENT_METHODS = ['Salary', 'Transfer', 'Voucher Income'] as const
+export const EXPENSE_PAYMENT_METHODS = ['Debit/PIX', 'Credit', 'Voucher', 'Cash'] as const
+export const INCOME_PAYMENT_METHODS = ['Salary', 'Transfer', 'Voucher'] as const
 export type ExpensePaymentMethod = (typeof EXPENSE_PAYMENT_METHODS)[number]
 export type IncomePaymentMethod = (typeof INCOME_PAYMENT_METHODS)[number]
 export type PaymentMethod = ExpensePaymentMethod | IncomePaymentMethod
 export type DisplayPaymentMethod = PaymentMethod | 'Someone else'
-export const PAYMENT_METHODS = [...EXPENSE_PAYMENT_METHODS, ...INCOME_PAYMENT_METHODS] as const
+export const PAYMENT_METHODS = [
+  'Debit/PIX',
+  'Credit',
+  'Voucher',
+  'Cash',
+  'Salary',
+  'Transfer',
+] as const
+export const DEFAULT_CARD_CYCLE_DAY = 31
 
 export function accountForPaymentMethod(
   method: PaymentMethod,
 ): 'checking' | 'card' | 'voucher' | 'cash' {
   if (method === 'Credit') return 'card'
-  if (method === 'Voucher Debit' || method === 'Voucher Income') return 'voucher'
+  if (method === 'Voucher') return 'voucher'
   if (method === 'Cash') return 'cash'
   return 'checking'
 }
@@ -87,6 +95,7 @@ export interface Movement {
   postings: Posting[]
   /** Income only: the funding account cannot tell Salary from Transfer. */
   method?: IncomePaymentMethod
+  month?: string
   importId?: string
   links?: string[]
 }
@@ -121,6 +130,13 @@ export function isIsoDate(value: string): boolean {
   return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day
 }
 
+export function isYearMonth(value: string): boolean {
+  const match = /^(\d{4})-(\d{2})$/.exec(value)
+  if (!match) return false
+  const month = Number(match[2])
+  return month >= 1 && month <= 12
+}
+
 export function addMonthsToDate(date: string, months: number): string {
   const [year, month, day] = date.split('-').map(Number)
   const total = year * 12 + (month - 1) + months
@@ -130,8 +146,26 @@ export function addMonthsToDate(date: string, months: number): string {
   return `${nextYear}-${pad2(nextMonth)}-${pad2(Math.min(day, lastDay))}`
 }
 
-export function movementMonth(movement: Movement): string {
-  return movement.date.slice(0, 7)
+function endOfMonthDate(date: string, offset: number): string {
+  const month = addMonths(date.slice(0, 7), offset)
+  return `${month}-${pad2(daysInMonth(month))}`
+}
+
+export function billingMonth(
+  date: string,
+  account: FundingAccount | null,
+  cardCycleDay = DEFAULT_CARD_CYCLE_DAY,
+): string {
+  const month = date.slice(0, 7)
+  if (account === 'card') {
+    const day = Number(date.slice(8, 10))
+    if (day >= Math.min(cardCycleDay, daysInMonth(month))) return addMonths(month, 1)
+  }
+  return month
+}
+
+export function movementMonth(movement: Movement, cardCycleDay = DEFAULT_CARD_CYCLE_DAY): string {
+  return movement.month ?? billingMonth(movement.date, fundingAccountOf(movement), cardCycleDay)
 }
 
 export function isBalanced(movement: Pick<Movement, 'postings'>): boolean {
@@ -162,6 +196,7 @@ export interface PurchaseInput {
   description: string
   amount: number
   category?: string
+  month?: string
   account: FundingAccount
   counterparty?: string
   shares?: PurchaseShare[]
@@ -172,6 +207,7 @@ export interface PurchaseInput {
 export function buildPurchase(input: PurchaseInput): BuildResult<Movement[]> {
   const header = validateHeader(input)
   if (header) return fail(header)
+  if (input.month !== undefined && !isYearMonth(input.month)) return fail('month must be YYYY-MM')
   if (!(input.amount > 0)) return fail('amount must be positive')
   if (!FUNDING_ACCOUNTS.includes(input.account)) return fail('invalid funding account')
 
@@ -232,12 +268,19 @@ export function buildPurchase(input: PurchaseInput): BuildResult<Movement[]> {
       ...(input.account === 'payable' ? { counterparty: input.counterparty?.trim() } : {}),
     })
 
+    const cardMonthEnd = input.date === endOfMonthDate(input.date, 0)
+    const date =
+      input.account === 'card' && installments > 1 && index > 0
+        ? endOfMonthDate(input.date, cardMonthEnd ? index : index - 1)
+        : addMonthsToDate(input.date, index)
+    const month = input.month ? addMonths(input.month, index) : undefined
     movements.push({
       id: index === 0 ? input.id : `${input.id}-${index + 1}`,
-      date: addMonthsToDate(input.date, index),
+      date,
       kind: 'purchase',
       description: input.description.trim(),
       postings,
+      ...(month ? { month } : {}),
       ...(input.importId
         ? { importId: index === 0 ? input.importId : `${input.importId}:${index + 1}` }
         : {}),
@@ -255,6 +298,7 @@ export interface IncomeInput {
   amount: number
   account: CashAccount
   method?: IncomePaymentMethod
+  month?: string
   category?: string
   importId?: string
 }
@@ -262,6 +306,7 @@ export interface IncomeInput {
 export function buildIncome(input: IncomeInput): BuildResult<Movement> {
   const header = validateHeader(input)
   if (header) return fail(header)
+  if (input.month !== undefined && !isYearMonth(input.month)) return fail('month must be YYYY-MM')
   if (!(input.amount > 0)) return fail('amount must be positive')
   if (!CASH_ACCOUNTS.includes(input.account)) return fail('invalid income account')
 
@@ -273,6 +318,7 @@ export function buildIncome(input: IncomeInput): BuildResult<Movement> {
       kind: 'income',
       description: input.description.trim(),
       ...(input.method ? { method: input.method } : {}),
+      ...(input.month ? { month: input.month } : {}),
       postings: [
         { account: input.account, amount: input.amount },
         {
@@ -478,12 +524,12 @@ export function movementTotal(movement: Movement): number {
 export function paymentMethodOf(movement: Movement): DisplayPaymentMethod | null {
   if (movement.kind === 'income') {
     if (movement.method) return movement.method
-    return fundingAccountOf(movement) === 'voucher' ? 'Voucher Income' : 'Transfer'
+    return fundingAccountOf(movement) === 'voucher' ? 'Voucher' : 'Transfer'
   }
   if (movement.kind === 'purchase' || movement.kind === 'refund') {
     const account = fundingAccountOf(movement)
     if (account === 'card') return 'Credit'
-    if (account === 'voucher') return 'Voucher Debit'
+    if (account === 'voucher') return 'Voucher'
     if (account === 'cash') return 'Cash'
     if (account === 'checking') return 'Debit/PIX'
     if (account === 'payable') return 'Someone else'
@@ -755,7 +801,7 @@ export function outstandingMovements(
                 .reduce((sum, candidate) => sum + candidate.amount, 0),
           ),
         ),
-        links: new Set(movement.links ?? []),
+        links: [...new Set(movement.links ?? [])],
         order,
       }
     })
@@ -768,9 +814,12 @@ export function outstandingMovements(
     const candidates = (sourcesByCounterparty.get(settlement.counterparty) ?? []).filter(
       (source) => source.outstanding > 0.004,
     )
+    const linked = settlement.links
+      .map((id) => candidates.find((source) => source.movementId === id))
+      .filter((source): source is (typeof candidates)[number] => source !== undefined)
     const ordered = [
-      ...candidates.filter((source) => settlement.links.has(source.movementId)),
-      ...candidates.filter((source) => !settlement.links.has(source.movementId)),
+      ...linked,
+      ...candidates.filter((source) => !settlement.links.includes(source.movementId)),
     ]
     let last: DebtSettlement | null = null
     for (const source of ordered) {
@@ -791,6 +840,66 @@ export function outstandingMovements(
   }
 
   return sources.map(({ order: _order, ...row }) => row)
+}
+
+export interface SettledDebtTotals {
+  receivable: Map<string, number>
+  payable: Map<string, number>
+}
+
+export function deletionPlan(
+  movements: Movement[],
+  seedIds: Iterable<string>,
+): { ids: Set<string>; blocked: boolean } {
+  const ids = new Set(seedIds)
+  let changed = true
+  while (changed) {
+    changed = false
+    for (const id of [...ids]) {
+      const target = movements.find((movement) => movement.id === id)
+      if (target?.kind !== 'purchase') continue
+      for (const movement of purchaseGroup(target, movements)) {
+        if (ids.has(movement.id)) continue
+        ids.add(movement.id)
+        changed = true
+      }
+    }
+    for (const movement of movements) {
+      if (movement.kind === 'settlement' || ids.has(movement.id)) continue
+      if (movement.links?.some((linkedId) => ids.has(linkedId))) {
+        ids.add(movement.id)
+        changed = true
+      }
+    }
+  }
+
+  let blocked = false
+  for (const movement of movements) {
+    if (movement.kind !== 'settlement') continue
+    const links = movement.links ?? []
+    if (!links.some((id) => ids.has(id))) continue
+    if (links.every((id) => ids.has(id))) ids.add(movement.id)
+    else blocked = true
+  }
+  return { ids, blocked }
+}
+
+export function settledDebtTotals(
+  movements: Movement[],
+  movementIds: Iterable<string>,
+): SettledDebtTotals {
+  const ids = new Set(movementIds)
+  const totals: SettledDebtTotals = { receivable: new Map(), payable: new Map() }
+  for (const direction of ['receivable', 'payable'] as const) {
+    for (const row of outstandingMovements(movements, direction)) {
+      if (!ids.has(row.movementId) || row.settled <= 0.004) continue
+      totals[direction].set(
+        row.counterparty,
+        addCurrency(totals[direction].get(row.counterparty) ?? 0, row.settled),
+      )
+    }
+  }
+  return totals
 }
 
 export function outstanding(
@@ -937,18 +1046,26 @@ export function voucherBalance(movements: Movement[]): number {
   return accountBalance(movements, 'voucher')
 }
 
-export function paceByMonth(movements: Movement[], referenceMonth: string): number {
+export function paceByMonth(
+  movements: Movement[],
+  referenceMonth: string,
+  cardCycleDay = DEFAULT_CARD_CYCLE_DAY,
+): number {
   return fromCents(
     movements
-      .filter((movement) => movementMonth(movement) === referenceMonth)
+      .filter((movement) => movementMonth(movement, cardCycleDay) === referenceMonth)
       .reduce((sum, movement) => sum + toCents(expenseAmount(movement)), 0),
   )
 }
 
-export function incomeByMonth(movements: Movement[], referenceMonth: string): number {
+export function incomeByMonth(
+  movements: Movement[],
+  referenceMonth: string,
+  cardCycleDay = DEFAULT_CARD_CYCLE_DAY,
+): number {
   return fromCents(
     movements
-      .filter((movement) => movementMonth(movement) === referenceMonth)
+      .filter((movement) => movementMonth(movement, cardCycleDay) === referenceMonth)
       .reduce((sum, movement) => sum + toCents(incomeAmount(movement)), 0),
   )
 }
@@ -956,10 +1073,11 @@ export function incomeByMonth(movements: Movement[], referenceMonth: string): nu
 export function categoryTotals(
   movements: Movement[],
   referenceMonth: string,
+  cardCycleDay = DEFAULT_CARD_CYCLE_DAY,
 ): Record<string, number> {
   const totals: Record<string, number> = {}
   for (const movement of movements) {
-    if (movementMonth(movement) !== referenceMonth) continue
+    if (movementMonth(movement, cardCycleDay) !== referenceMonth) continue
     for (const posting of movement.postings) {
       if (posting.account !== 'expense' || !posting.category) continue
       totals[posting.category] = addCurrency(
@@ -974,10 +1092,11 @@ export function categoryTotals(
 export function expensesByAccount(
   movements: Movement[],
   referenceMonth: string,
+  cardCycleDay = DEFAULT_CARD_CYCLE_DAY,
 ): Partial<Record<FundingAccount, number>> {
   const totals: Partial<Record<FundingAccount, number>> = {}
   for (const movement of movements) {
-    if (movementMonth(movement) !== referenceMonth) continue
+    if (movementMonth(movement, cardCycleDay) !== referenceMonth) continue
     const amount = expenseAmount(movement)
     if (amount === 0) continue
     const account = fundingAccountOf(movement)
@@ -990,10 +1109,11 @@ export function expensesByAccount(
 export function expensesByPaymentMethod(
   movements: Movement[],
   referenceMonth: string,
+  cardCycleDay = DEFAULT_CARD_CYCLE_DAY,
 ): Partial<Record<DisplayPaymentMethod, number>> {
   const totals: Partial<Record<DisplayPaymentMethod, number>> = {}
   for (const movement of movements) {
-    if (movementMonth(movement) !== referenceMonth) continue
+    if (movementMonth(movement, cardCycleDay) !== referenceMonth) continue
     const amount = expenseAmount(movement)
     if (amount === 0) continue
     const method = paymentMethodOf(movement)
@@ -1006,10 +1126,13 @@ export function expensesByPaymentMethod(
 export function incomeByAccount(
   movements: Movement[],
   referenceMonth: string,
+  cardCycleDay = DEFAULT_CARD_CYCLE_DAY,
 ): Partial<Record<CashAccount, number>> {
   const totals: Partial<Record<CashAccount, number>> = {}
   for (const movement of movements) {
-    if (movementMonth(movement) !== referenceMonth || movement.kind !== 'income') continue
+    if (movementMonth(movement, cardCycleDay) !== referenceMonth || movement.kind !== 'income') {
+      continue
+    }
     const account = fundingAccountOf(movement)
     if (!account || !CASH_ACCOUNTS.includes(account as CashAccount)) continue
     totals[account as CashAccount] = addCurrency(
@@ -1020,8 +1143,11 @@ export function incomeByAccount(
   return totals
 }
 
-export function availableMonths(movements: Movement[]): string[] {
-  return Array.from(new Set(movements.map((movement) => movementMonth(movement))))
+export function availableMonths(
+  movements: Movement[],
+  cardCycleDay = DEFAULT_CARD_CYCLE_DAY,
+): string[] {
+  return Array.from(new Set(movements.map((movement) => movementMonth(movement, cardCycleDay))))
     .sort()
     .reverse()
 }
@@ -1099,6 +1225,7 @@ export function spendingPace(
   movements: Movement[],
   budget: Budget | undefined,
   currentDay: number,
+  cardCycleDay = DEFAULT_CARD_CYCLE_DAY,
 ): SpendingPaceResult {
   const plannedIncome = budget?.plannedIncome ?? 0
   const plannedMealVoucher = budget?.plannedMealVoucher ?? 0
@@ -1111,7 +1238,7 @@ export function spendingPace(
   const dailyActual = Array.from({ length: monthDays }, () => 0)
   if (budget) {
     for (const movement of movements) {
-      if (movementMonth(movement) !== referenceMonth) continue
+      if (movementMonth(movement, cardCycleDay) !== referenceMonth) continue
       const amount = expenseAmount(movement)
       if (amount === 0) continue
       const purchaseDay = Number(movement.date.slice(8, 10)) || 1
@@ -1196,10 +1323,11 @@ export function spendingPace(
 export function budgetVsActual(
   movements: Movement[],
   budget: Budget | undefined,
+  cardCycleDay = DEFAULT_CARD_CYCLE_DAY,
 ): { category: string; budgeted: number; actual: number }[] {
   const referenceMonth = budget?.referenceMonth
   if (!referenceMonth || !budget) return []
-  const actuals = categoryTotals(movements, referenceMonth)
+  const actuals = categoryTotals(movements, referenceMonth, cardCycleDay)
   const categories = new Set([...Object.keys(budget.categoryLimits), ...Object.keys(actuals)])
   return Array.from(categories)
     .sort()
@@ -1217,7 +1345,11 @@ export interface FutureCommitment {
   movements: Movement[]
 }
 
-export function futureCommitments(movements: Movement[], months = 12): FutureCommitment[] {
+export function futureCommitments(
+  movements: Movement[],
+  months = 12,
+  cardCycleDay = DEFAULT_CARD_CYCLE_DAY,
+): FutureCommitment[] {
   const start = currentYM()
   const commitments: Record<string, FutureCommitment> = {}
   for (let index = 0; index < months; index++) {
@@ -1226,7 +1358,7 @@ export function futureCommitments(movements: Movement[], months = 12): FutureCom
   }
 
   for (const movement of movements) {
-    const referenceMonth = movementMonth(movement)
+    const referenceMonth = movementMonth(movement, cardCycleDay)
     if (!(referenceMonth in commitments)) continue
     const amount = expenseAmount(movement)
     if (amount === 0) continue
@@ -1240,6 +1372,7 @@ export function futureCommitments(movements: Movement[], months = 12): FutureCom
 export function yearSummary(
   movements: Movement[],
   year: number,
+  cardCycleDay = DEFAULT_CARD_CYCLE_DAY,
 ): {
   months: { referenceMonth: string; income: number; expenses: number; balance: number }[]
   totalIncome: number
@@ -1252,8 +1385,8 @@ export function yearSummary(
 
   for (let month = 1; month <= 12; month++) {
     const referenceMonth = `${year}-${pad2(month)}`
-    const income = incomeByMonth(movements, referenceMonth)
-    const expenses = paceByMonth(movements, referenceMonth)
+    const income = incomeByMonth(movements, referenceMonth, cardCycleDay)
+    const expenses = paceByMonth(movements, referenceMonth, cardCycleDay)
     totalIncome = addCurrency(totalIncome, income)
     totalExpenses = addCurrency(totalExpenses, expenses)
     months.push({ referenceMonth, income, expenses, balance: income - expenses })
@@ -1270,12 +1403,13 @@ export function yearSummary(
 export function categoryTimeSeries(
   movements: Movement[],
   months: string[],
+  cardCycleDay = DEFAULT_CARD_CYCLE_DAY,
 ): { month: string; [category: string]: number | string }[] {
   const allCategories = new Set<string>()
   const monthlyData: { month: string; [category: string]: number | string }[] = []
 
   for (const referenceMonth of months) {
-    const categories = categoryTotals(movements, referenceMonth)
+    const categories = categoryTotals(movements, referenceMonth, cardCycleDay)
     for (const category of Object.keys(categories)) allCategories.add(category)
     monthlyData.push({ month: referenceMonth, ...categories })
   }
@@ -1293,6 +1427,7 @@ export function budgetVsActualYear(
   movements: Movement[],
   budgets: Budget[],
   year: number,
+  cardCycleDay = DEFAULT_CARD_CYCLE_DAY,
 ): { category: string; budgeted: number; actual: number }[] {
   const yearBudgets = budgets.filter((budget) => budget.referenceMonth.startsWith(`${year}-`))
   const totals: Record<string, { budgeted: number; actual: number }> = {}
@@ -1300,7 +1435,7 @@ export function budgetVsActualYear(
   for (let month = 1; month <= 12; month++) {
     const referenceMonth = `${year}-${pad2(month)}`
     const budget = yearBudgets.find((candidate) => candidate.referenceMonth === referenceMonth)
-    const actuals = categoryTotals(movements, referenceMonth)
+    const actuals = categoryTotals(movements, referenceMonth, cardCycleDay)
 
     if (budget) {
       for (const [category, value] of Object.entries(budget.categoryLimits)) {

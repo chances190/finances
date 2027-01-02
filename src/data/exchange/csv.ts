@@ -19,6 +19,7 @@ const REQUIRED_FIELDS = ['ref', 'date', 'kind', 'description', 'account', 'amoun
 const HEADERS = [
   'ref',
   'date',
+  'month',
   'kind',
   'description',
   'links',
@@ -45,6 +46,7 @@ export function serializeCSV(movements: Movement[]): string {
       rows.push([
         ref,
         movement.date,
+        movement.month ?? '',
         movement.kind,
         movement.description,
         links,
@@ -173,6 +175,7 @@ export function importCSV(csv: string): CSVImportResult {
     }
 
     const method = first.method?.trim()
+    const month = first.month?.trim()
     const candidate: Movement = {
       id: idByRef.get(ref) as string,
       date: (first.date ?? '').trim(),
@@ -180,6 +183,7 @@ export function importCSV(csv: string): CSVImportResult {
       description: (first.description ?? '').trim(),
       postings,
       ...(kind === 'income' && method ? { method: method as IncomePaymentMethod } : {}),
+      ...(month ? { month } : {}),
       ...(links.length > 0 ? { links } : {}),
     }
 

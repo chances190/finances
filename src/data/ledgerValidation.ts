@@ -10,6 +10,7 @@ import {
   type IncomePaymentMethod,
   isBalanced,
   isIsoDate,
+  isYearMonth,
   type LedgerData,
   MOVEMENT_KINDS,
   type Movement,
@@ -160,16 +161,24 @@ export function validateMovement(value: unknown): LoadedMovement {
   if (typeof value.description !== 'string' || value.description.trim() === '') {
     return { ok: false, reason: 'description must be a non-empty string' }
   }
+  if (value.month != null && (typeof value.month !== 'string' || !isYearMonth(value.month))) {
+    return { ok: false, reason: 'month must be YYYY-MM' }
+  }
   if (value.importId != null && typeof value.importId !== 'string') {
     return { ok: false, reason: 'importId must be a string' }
   }
+  const method =
+    value.kind === 'income' && typeof value.method === 'string'
+      ? value.method === 'Voucher Income'
+        ? 'Voucher'
+        : value.method
+      : undefined
   if (
     value.kind === 'income' &&
-    value.method != null &&
-    (typeof value.method !== 'string' ||
-      !INCOME_PAYMENT_METHODS.includes(value.method as IncomePaymentMethod))
+    method != null &&
+    !INCOME_PAYMENT_METHODS.includes(method as IncomePaymentMethod)
   ) {
-    return { ok: false, reason: `invalid payment method: "${String(value.method)}"` }
+    return { ok: false, reason: `invalid payment method: "${method}"` }
   }
   if (value.links != null) {
     if (!Array.isArray(value.links) || value.links.some((link) => typeof link !== 'string')) {
@@ -212,9 +221,8 @@ export function validateMovement(value: unknown): LoadedMovement {
     kind: value.kind as MovementKind,
     description: value.description.trim(),
     postings,
-    ...(value.kind === 'income' && value.method
-      ? { method: value.method as IncomePaymentMethod }
-      : {}),
+    ...(value.kind === 'income' && method ? { method: method as IncomePaymentMethod } : {}),
+    ...(typeof value.month === 'string' ? { month: value.month } : {}),
     ...(value.importId ? { importId: value.importId } : {}),
     ...(Array.isArray(value.links) && value.links.length > 0 ? { links: value.links } : {}),
   }

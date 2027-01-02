@@ -71,9 +71,10 @@ describe('normalizeFinanceData', () => {
 
     expect(result.skippedMovements).toEqual([])
     expect(result.data.movements).toHaveLength(4)
-    expect(paceByMonth(result.data.movements, '2026-01')).toBe(70)
+    expect(paceByMonth(result.data.movements, '2026-01')).toBe(0)
     expect(paceByMonth(result.data.movements, '2026-02')).toBe(70)
     expect(paceByMonth(result.data.movements, '2026-03')).toBe(70)
+    expect(paceByMonth(result.data.movements, '2026-04')).toBe(70)
     expect(outstanding(result.data.movements, 'receivable')).toEqual([])
   })
 
@@ -89,7 +90,7 @@ describe('normalizeFinanceData', () => {
     const result = normalizeFinanceData({ transactions: [voucherIncome], budgets: [] })
 
     expect(voucherBalance(result.data.movements)).toBe(800)
-    expect(result.data.movements[0].method).toBe('Voucher Income')
+    expect(result.data.movements[0].method).toBe('Voucher')
   })
 
   test('skips invalid legacy transactions and keeps valid ones', () => {

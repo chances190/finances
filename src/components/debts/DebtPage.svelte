@@ -128,7 +128,7 @@ function matchesFilters(rows: OutstandingMovement[]): OutstandingMovement[] {
   const byPerson = personFilter.length
     ? rows.filter((row) => personFilter.includes(row.counterparty))
     : rows
-  if (statusFilter.length === 0) return byPerson
+  if (statusFilter.length === 0) return byPerson.filter((row) => statusOf(row) !== 'settled')
   return byPerson.filter((row) => statusFilter.includes(statusOf(row)))
 }
 

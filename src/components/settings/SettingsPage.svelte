@@ -1,10 +1,18 @@
 <script lang="ts">
 import DataSettings from '@/components/common/DataSettings.svelte'
 import PageHeader from '@/components/common/PageHeader.svelte'
+import { Label } from '@/components/ui/label'
 import { SegmentedControl } from '@/components/ui/segmented-control'
+import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/ui/select'
 import { appearance } from '@/lib/stores/appearance.svelte'
+import { ledgerSettings } from '@/lib/stores/ledger-settings.svelte'
 import { SEEDS, type ThemePreference } from '@/lib/theme'
 import { cn } from '@/lib/utils'
+
+const cycleDays = Array.from({ length: 31 }, (_, index) => index + 1)
+const cardCycleLabel = $derived(
+  ledgerSettings.cardCycleDay === 31 ? 'Last day of month' : `Day ${ledgerSettings.cardCycleDay}`,
+)
 
 function setTheme(value: string) {
   appearance.setTheme(value as ThemePreference)
@@ -12,7 +20,7 @@ function setTheme(value: string) {
 </script>
 
 <div class="space-y-4">
-  <PageHeader title="Settings" description="Appearance and data" />
+  <PageHeader title="Settings" description="Appearance, card cycle and data" />
 
   <section class="panel space-y-5 p-4 sm:p-5">
     <div class="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
@@ -68,6 +76,42 @@ function setTheme(value: string) {
           </button>
         {/each}
       </div>
+    </div>
+  </section>
+
+  <section class="panel space-y-4 p-4 sm:p-5">
+    <div>
+      <h2 class="text-[15px] leading-tight font-medium tracking-[-0.01em] text-foreground">
+        Card cycle
+      </h2>
+      <p class="mt-1 text-[11.5px] text-muted-foreground">
+        Card purchases dated on or after this day count toward the next month’s card bill. Short
+        months use their last day.
+      </p>
+    </div>
+    <div class="space-y-1 sm:max-w-xs">
+      <Label for="card-cycle-day" class="text-xs">Cycle starts on</Label>
+      <Select
+        type="single"
+        value={String(ledgerSettings.cardCycleDay)}
+        onValueChange={(value) => {
+          ledgerSettings.setCardCycleDay(Number(value ?? ledgerSettings.cardCycleDay))
+        }}
+      >
+        <SelectTrigger id="card-cycle-day" class="w-full">
+          {cardCycleLabel}
+        </SelectTrigger>
+        <SelectContent>
+          {#each cycleDays as day (day)}
+            <SelectItem value={String(day)}>
+              {day === 31 ? 'Last day of month' : `Day ${day}`}
+            </SelectItem>
+          {/each}
+        </SelectContent>
+      </Select>
+      <p class="text-[11px] text-muted-foreground">
+        Changes automatic card months; entries with a manual month stay put.
+      </p>
     </div>
   </section>
 

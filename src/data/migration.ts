@@ -14,15 +14,13 @@ function migrateTransaction(
   skipped: { index: number; reason: string }[],
 ): void {
   if (transaction.type === 'Income') {
-    // Legacy snapshots used plain "Voucher" for voucher income.
-    const method =
-      transaction.paymentMethod === 'Voucher' ? 'Voucher Income' : transaction.paymentMethod
+    const method = transaction.paymentMethod === 'Voucher' ? 'Voucher' : transaction.paymentMethod
     const result = buildIncome({
       id: transaction.id,
       date: transaction.date,
       description: transaction.description,
       amount: transaction.amount,
-      account: method === 'Voucher Income' ? 'voucher' : 'checking',
+      account: method === 'Voucher' ? 'voucher' : 'checking',
       method,
       category: transaction.category,
       ...(transaction.importId ? { importId: transaction.importId } : {}),

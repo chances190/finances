@@ -18,6 +18,7 @@ import type {
 import { categoryOf, grossPurchaseAmount, monthRelation, movementMonth } from '@/domain/ledger'
 import { resolveCategoryColor, resolveCategoryIcon } from '@/lib/category-icons'
 import { addCurrency, formatCurrency } from '@/lib/currency'
+import { ledgerSettings } from '@/lib/stores/ledger-settings.svelte'
 import { cn } from '@/lib/utils'
 import DebtStatusBadge from './DebtStatusBadge.svelte'
 import {
@@ -75,7 +76,7 @@ function colorFor(category: string | undefined): string | undefined {
 }
 
 function isFuture(movement: Movement): boolean {
-  return monthRelation(movementMonth(movement)) === 'future'
+  return monthRelation(movementMonth(movement, ledgerSettings.cardCycleDay)) === 'future'
 }
 
 function displayAmount(movement: Movement): number {

@@ -5,6 +5,7 @@ import ConfirmDialog from '@/components/common/ConfirmDialog.svelte'
 import FieldError from '@/components/common/FieldError.svelte'
 import HugeiconsIcon from '@/components/common/Icon.svelte'
 import { Button } from '@/components/ui/button'
+// month controls reuse the shared Button / Select primitives
 import {
   Dialog,
   DialogContent,
@@ -21,9 +22,12 @@ import { splitEqualShares, splitEvenlyAcrossParticipants } from '@/domain/calcul
 import { activeCategoryNames, findCategory } from '@/domain/categories'
 import {
   accountForPaymentMethod,
+  addMonths,
+  billingMonth,
   buildIncome,
   buildPurchase,
   categoryOf,
+  currentYM,
   EXPENSE_PAYMENT_METHODS,
   type FundingAccount,
   fundingAccountOf,
@@ -37,9 +41,12 @@ import {
   type PurchaseShare,
   paymentMethodOf,
   purchaseGroup,
+  settledDebtTotals,
 } from '@/domain/ledger'
 import { addCurrency, formatCurrency, formatPlainCurrency, parseCurrency } from '@/lib/currency'
+import { formatMonthLabel } from '@/lib/dates'
 import { type FinanceAction, finance } from '@/lib/stores/finance.svelte'
+import { ledgerSettings } from '@/lib/stores/ledger-settings.svelte'
 import { toastUndo } from '@/lib/undo-toast'
 import { createUnsavedGuard } from '@/lib/unsaved-changes.svelte'
 import type { SplitMode, SplitPerson } from './split-types'
@@ -48,6 +55,7 @@ import TransactionSplitEditor from './TransactionSplitEditor.svelte'
 interface FormState {
   type: 'Expense' | 'Income'
   date: string
+  month: string
   amount: string
   description: string
   category: string
@@ -73,10 +81,11 @@ function initialForm(
 ): FormState {
   if (movement?.kind === 'income') {
     const detected = paymentMethodOf(movement)
-    const method = detected === 'Voucher Income' || detected === 'Salary' ? detected : 'Transfer'
+    const method = detected === 'Voucher' || detected === 'Salary' ? detected : 'Transfer'
     return {
       type: 'Income',
       date: movement.date,
+      month: movement.month ?? '',
       amount: formatPlainCurrency(incomeAmount(movement)),
       description: movement.description,
       category: categoryOf(movement) ?? 'Income',
@@ -95,6 +104,7 @@ function initialForm(
     return {
       type: 'Expense',
       date: movement.date,
+      month: movement.month ?? '',
       amount: formatPlainCurrency(amount),
       description: movement.description,
       category: categoryOf(movement) ?? defaultCategory,
@@ -108,6 +118,7 @@ function initialForm(
   return {
     type: 'Expense',
     date: localYMD(),
+    month: '',
     amount: '',
     description: '',
     category: defaultCategory,
@@ -133,7 +144,7 @@ function sharesOf(movements: Movement[]): PurchaseShare[] {
 }
 
 const financeState = $derived(finance.state)
-const defaultCategory = $derived(activeCategoryNames(financeState.categories)[0] ?? 'Other')
+const defaultCategory = 'Other'
 const editGroup = $derived(editMovement ? purchaseGroup(editMovement, financeState.movements) : [])
 const editRoot = $derived(
   editMovement?.kind === 'purchase'
@@ -158,6 +169,9 @@ let splitMode = $state<SplitMode>(
   untrack(() => detectSplitMode(initialShares, parseCurrency(form.amount))),
 )
 let showCsvImport = $state(false)
+let monthEditing = $state(false)
+let monthTrigger = $state<HTMLElement | null>(null)
+let monthButton = $state<HTMLElement | null>(null)
 let error = $state<string | null>(null)
 
 const draftSignature = (): string =>
@@ -210,6 +224,37 @@ let touched = $state({
 })
 let touchedPeople = $state<Record<string, boolean>>({})
 
+const autoMonth = $derived(
+  form.date
+    ? billingMonth(
+        form.date,
+        form.type === 'Expense' ? form.account : 'checking',
+        ledgerSettings.cardCycleDay,
+      )
+    : '',
+)
+const manualMonth = $derived(form.month && form.month !== autoMonth ? form.month : '')
+const effectiveMonth = $derived(manualMonth || autoMonth)
+const installmentCount = $derived(Math.max(1, Number.parseInt(form.installmentTotal, 10) || 1))
+const monthSummaryLabel = $derived(
+  installmentCount > 1 ? 'First installment counts in' : 'Counts in',
+)
+const monthOptions = $derived.by(() => {
+  const targets = [
+    autoMonth || currentYM(),
+    currentYM(),
+    ...(manualMonth ? [manualMonth] : []),
+  ].sort()
+  const start = addMonths(targets[0], -1)
+  const end = addMonths(targets[targets.length - 1], 12)
+  const options: string[] = []
+  let month = start
+  while (month <= end && options.length < 120) {
+    options.push(month)
+    month = addMonths(month, 1)
+  }
+  return options
+})
 const dateError = $derived(form.date ? null : 'Date is required')
 const amountError = $derived(amount > 0 ? null : 'Amount must be greater than 0')
 const descriptionError = $derived(form.description.trim() ? null : 'Description is required')
@@ -305,13 +350,26 @@ function handleMethodChange(value: string | undefined) {
   changeMethod((value ?? 'Debit/PIX') as PaymentMethod)
 }
 
+async function openMonthEditor() {
+  monthEditing = true
+  await tick()
+  monthTrigger?.focus()
+}
+
+async function closeMonthEditor() {
+  if (!monthEditing) return
+  monthEditing = false
+  await tick()
+  monthButton?.focus()
+}
+
 function handleSave() {
   error = null
   if (!canSubmit) return
 
   if (form.type === 'Income') {
     const method: IncomePaymentMethod =
-      form.method === 'Salary' || form.method === 'Voucher Income' ? form.method : 'Transfer'
+      form.method === 'Salary' || form.method === 'Voucher' ? form.method : 'Transfer'
     const result = buildIncome({
       id: editRoot?.id ?? crypto.randomUUID(),
       date: form.date,
@@ -320,6 +378,7 @@ function handleSave() {
       account: accountForPaymentMethod(method) as 'checking' | 'voucher' | 'cash',
       method,
       category: 'Income',
+      ...(manualMonth ? { month: manualMonth } : {}),
       ...(editRoot?.importId ? { importId: editRoot.importId } : {}),
     })
     if (!result.ok) {
@@ -330,6 +389,49 @@ function handleSave() {
     return
   }
 
+  const shares =
+    form.account === 'payable'
+      ? []
+      : activeSplit
+          .filter((person) => person.name.trim() && person.amount > 0)
+          .map((person) => ({ counterparty: person.name.trim(), amount: person.amount }))
+
+  if (editMovement) {
+    const settled = settledDebtTotals(
+      financeState.movements,
+      editGroup.map((movement) => movement.id),
+    )
+    const shareTotals = new Map<string, number>()
+    for (const share of shares) {
+      shareTotals.set(
+        share.counterparty,
+        addCurrency(shareTotals.get(share.counterparty) ?? 0, share.amount),
+      )
+    }
+    for (const [person, settledAmount] of settled.receivable) {
+      const nextAmount = shareTotals.get(person) ?? 0
+      if (addCurrency(nextAmount, -settledAmount) < -0.004) {
+        error = `${person} already settled ${formatCurrency(settledAmount)}; cannot reduce this split below that amount.`
+        return
+      }
+    }
+    const settledPayable = [...settled.payable.entries()].filter(([, value]) => value > 0.004)
+    if (settledPayable.length > 0 && form.account !== 'payable') {
+      error = 'This purchase has a settled debt to the payer; keep it as paid by someone else.'
+      return
+    }
+    for (const [person, settledAmount] of settledPayable) {
+      if (form.counterparty.trim() !== person) {
+        error = `${person} already settled this debt; keep them as the payer.`
+        return
+      }
+      if (addCurrency(amount, -settledAmount) < -0.004) {
+        error = `${person} already settled ${formatCurrency(settledAmount)}; cannot reduce this debt below that amount.`
+        return
+      }
+    }
+  }
+
   const result = buildPurchase({
     id: editRoot?.kind === 'purchase' ? editRoot.id : crypto.randomUUID(),
     date: form.date,
@@ -338,12 +440,8 @@ function handleSave() {
     category: form.category,
     account: form.account,
     ...(form.account === 'payable' ? { counterparty: form.counterparty.trim() } : {}),
-    shares:
-      form.account === 'payable'
-        ? []
-        : activeSplit
-            .filter((person) => person.name.trim() && person.amount > 0)
-            .map((person) => ({ counterparty: person.name.trim(), amount: person.amount })),
+    ...(manualMonth ? { month: manualMonth } : {}),
+    shares,
     installments: Math.max(1, Number.parseInt(form.installmentTotal, 10) || 1),
     ...(editRoot?.importId ? { importId: editRoot.importId } : {}),
   })
@@ -456,6 +554,81 @@ function commit(movements: Movement[]) {
           {/if}
         </div>
       </div>
+
+      {#if monthEditing}
+        <div class="space-y-1">
+          <Label for="tx-month" class="text-xs">Counts in month</Label>
+          <Select
+            type="single"
+            value={effectiveMonth}
+            onOpenChange={(isOpen) => {
+              if (!isOpen) void closeMonthEditor()
+            }}
+            onValueChange={(value) => {
+              form.month = value && value !== autoMonth ? value : ''
+              void closeMonthEditor()
+            }}
+          >
+            <SelectTrigger id="tx-month" class="w-full min-w-0" bind:ref={monthTrigger}>
+              {manualMonth
+                ? formatMonthLabel(manualMonth)
+                : autoMonth
+                  ? `Automatic · ${formatMonthLabel(autoMonth)}`
+                  : 'Choose month'}
+            </SelectTrigger>
+            <SelectContent>
+              {#if autoMonth}
+                <SelectItem value={autoMonth}>
+                  Automatic · {formatMonthLabel(autoMonth)}
+                </SelectItem>
+              {/if}
+              {#each monthOptions.filter((month) => month !== autoMonth) as month (month)}
+                <SelectItem value={month}>{formatMonthLabel(month)}</SelectItem>
+              {/each}
+            </SelectContent>
+          </Select>
+          <Button
+            variant="link"
+            size="xs"
+            class="h-8 px-1 text-[11px]"
+            onclick={() => void closeMonthEditor()}
+          >
+            Done
+          </Button>
+        </div>
+      {:else if effectiveMonth}
+        <div
+          class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-0.5 text-[11px] text-muted-foreground"
+        >
+          <span>
+            {monthSummaryLabel} {formatMonthLabel(effectiveMonth)}{manualMonth ? ' · manual' : ''}
+          </span>
+          <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
+            {#if manualMonth}
+              <Button
+                variant="link"
+                size="xs"
+                class="h-8 px-1 text-[11px]"
+                onclick={() => {
+                  form.month = ''
+                }}
+              >
+                {autoMonth ? 'Reset to automatic' : 'Clear month'}
+              </Button>
+            {/if}
+            <Button
+              variant="link"
+              size="xs"
+              class="h-8 px-1 text-[11px]"
+              disabled={!form.date && !manualMonth}
+              bind:ref={monthButton}
+              onclick={() => void openMonthEditor()}
+            >
+              Change month
+            </Button>
+          </span>
+        </div>
+      {/if}
 
       <div class="space-y-1">
         <Label for="tx-description" class="text-xs">Description</Label>
